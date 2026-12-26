@@ -45,6 +45,13 @@
 - **الشكل:** طولي أو عرضي، ألوان قابلة للتعديل وثيمات جاهزة (نيون، أحمر غيمنغ، ماتريكس، ذهبي…).
 - بيكتشف اللعبة لحاله وبيطلع وقت تلعب بس (أو دايماً، أو مطفي).
 
+#### الجديد بنسخة 3.2.1
+- **سحب أنعم**: النافذة ما عادت تعلق تحت الماوس لما تحركها، حتى لو في شي متحرك وراها.
+- **الصفحات بتطلع كاملة**: المربعات الزجاجية صارت تطلع مع الصفحة بنفس اللحظة، مو بعدها.
+- **أسرع لما الجهاز مشغول**: ويندوز كان يشغّل البرنامج بأولوية أوطى من باقي البرامج. صارت عادية، وبترجع توطى لحالها وقت اللعب لما تكون نافذة البرنامج مسكّرة.
+- **تصليحات**: لون الخلفية ورا العناوين صار بمكانه الصح، والكبسة بين أسطر القائمة الجانبية ما عادت تضيع، واسم الكرت والمعالج بيطلع من أول ما تفتح.
+- **الاسم الجديد بكل مكان**: إذا الملف عندك لسا اسمه GameHUD.exe، بيصير Vitrio.exe لحاله هو واختصاراته.
+
 #### الجديد بنسخة 3.2
 - **الزجاج بياخد لون يلي وراه**: صار ياخد لون النوافذ المفتوحة ورا البرنامج، مو بس سطح المكتب. الألوان مغبّشة والصورة ما بتطلع من جهازك وما بتنحفظ، ووقت اللعب بيوقف لحاله. بتقدر تطفيه من الإعدادات: «ياخد لون النوافذ يلي وراه».
 - **لعبك يوم بيوم**: الساعات صارت مكتوبة فوق كل يوم من آخر 7 أيام. اكبس على اليوم بتشوف شو لعبت فيه، وقديش، ومن أي ساعة لأي ساعة.
@@ -175,6 +182,13 @@
 - **RAM/VRAM app manager:** see which apps use memory and close them right from the panel.
 - **Looks:** vertical or horizontal layout, custom colors and presets.
 - Auto-detects games and shows only while you play (or always, or off).
+
+#### New in 3.2.1
+- **Smoother dragging**: the window no longer gets stuck under the mouse when you move it, even with something moving behind it.
+- **Pages appear whole**: the glass cards now come together with their page, not after it.
+- **Quicker on a busy PC**: Windows used to run the program at a lower priority than the others. It's normal now, and drops by itself while you play with the program's window closed.
+- **Fixes**: the background colour behind the headings is in its right place, a click between two rows of the sidebar is no longer lost, and the names of the graphics card and processor show as soon as you open the program.
+- **The new name everywhere**: if your file is still called GameHUD.exe, it becomes Vitrio.exe by itself, along with its shortcuts.
 
 #### New in 3.2
 - **The glass takes the colour of what's behind it**: the windows open behind the program too, not only the desktop. The colours are blurred, the picture never leaves your PC and isn't saved, and it stops by itself while you play. You can switch it off in the settings: “Takes the colour of the windows behind it”.
