@@ -95,6 +95,7 @@ public static class WallHost
 
     public static int Run()
     {
+        Pace.Set(true); // a picture on the desktop never takes anything from the programs in front of it
         _out = Console.OpenStandardOutput();
         using var orders = new StreamReader(Console.OpenStandardInput(), new UTF8Encoding(false));
         using var status = new Timer(_ => Report(), null, 1000, 1000);

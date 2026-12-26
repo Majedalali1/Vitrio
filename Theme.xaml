@@ -72,11 +72,12 @@
     <!-- Sidebar navigation -->
     <Style x:Key="Nav" TargetType="RadioButton">
         <Setter Property="Foreground" Value="{DynamicResource Dim}"/>
-        <Setter Property="Margin" Value="0,2"/>
         <Setter Property="Cursor" Value="Hand"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="RadioButton">
+                    <!-- The gap between two rows belongs to them: a click there isn't lost. -->
+                    <Border Background="Transparent" Padding="0,2">
                     <Border x:Name="bd" CornerRadius="{DynamicResource RoundBtn}" Padding="12,7" Background="Transparent" BorderThickness="1" BorderBrush="Transparent">
                         <Grid>
                             <Border x:Name="bar" Width="3" Height="16" CornerRadius="2" Background="{DynamicResource NavBar}"
@@ -86,6 +87,7 @@
                                 <ContentPresenter VerticalAlignment="Center"/>
                             </StackPanel>
                         </Grid>
+                    </Border>
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">

@@ -262,11 +262,12 @@ public partial class App : Application, IHudHost
         if (wp >= 0 && wp + 1 < e.Args.Length && int.TryParse(e.Args[wp + 1], out int oldPid))
             try { using var old = Process.GetProcessById(oldPid); old.WaitForExit(15000); } catch { }
 
-        string[] testModes = { "--behindtest", "--shots", "--nettest", "--boosttest", "--dualtest", "--phonetest", "--updatetest", "--dltest", "--remotetest", "--ctltest", "--battest", "--welcometest", "--widgetshots", "--panelshots", "--stresstest", "--scantest", "--aitest", "--chattest", "--themetest", "--backuptest", "--wallbench", "--walltest", "--walllive", "--walljobs", "--wallmake", "--greettest", "--greetlive", "--filmtest", "--wallfilm", "--glasstest", "--docshots", "--praytest", "--reporttest" };
+        string[] testModes = { "--behindtest", "--smoothtest", "--shots", "--nettest", "--boosttest", "--dualtest", "--phonetest", "--updatetest", "--dltest", "--remotetest", "--ctltest", "--battest", "--welcometest", "--widgetshots", "--panelshots", "--stresstest", "--scantest", "--aitest", "--chattest", "--themetest", "--backuptest", "--wallbench", "--walltest", "--walllive", "--walljobs", "--wallmake", "--greettest", "--greetlive", "--filmtest", "--wallfilm", "--glasstest", "--docshots", "--praytest", "--reporttest" };
         string? testMode = e.Args.FirstOrDefault(testModes.Contains);
         bool testRun = testMode != null;
         _testRun = testRun;
         if (testRun) GlassBehind.Only = new(); // a test never looks at the user's windows
+        else Pace.Set(false);
         if (testRun) EtwService.SessionName = "GameHUD-Test" + testMode;   // different tests may run side by side
         _mutex = new Mutex(true, testRun ? @"Global\GameHUD_Test" + testMode : @"Global\GameHUD_SingleInstance", out bool first);
         if (!first)
@@ -515,6 +516,8 @@ public partial class App : Application, IHudHost
         if (rpt >= 0 && rpt + 1 < e.Args.Length) { _timer.Stop(); Settings.NoSave = true; _ = ReportTest(e.Args[rpt + 1]); return; }
         int bh = Array.IndexOf(e.Args, "--behindtest");
         if (bh >= 0 && bh + 1 < e.Args.Length) { _timer.Stop(); Settings.NoSave = true; _ = BehindTest(e.Args[bh + 1]); return; }
+        int sm = Array.IndexOf(e.Args, "--smoothtest");
+        if (sm >= 0 && sm + 1 < e.Args.Length) { _timer.Stop(); Settings.NoSave = true; _ = SmoothTest(e.Args[sm + 1]); return; }
         int gl = Array.IndexOf(e.Args, "--glasstest");
         if (gl >= 0 && gl + 1 < e.Args.Length) { _timer.Stop(); Settings.NoSave = true; _ = GlassTest(e.Args[gl + 1], (e.Args.ElementAtOrDefault(gl + 2) ?? "home").Split(',')); return; }
         int ds = Array.IndexOf(e.Args, "--docshots");
@@ -744,7 +747,7 @@ public partial class App : Application, IHudHost
         _stepLog.Clear();
         _stepWatch.Restart();
         _tickStep = "start";
-        try { TickCore(); ShowTrayLevel(); }
+        try { TickCore(); ShowTrayLevel(); if (!_testRun) Pace.Set(GameRunning && _panel == null && _assistant == null); }
         finally
         {
             Step("end");
@@ -1538,6 +1541,7 @@ public partial class App : Application, IHudHost
 
     void OpenPanel(string? page = null)
     {
+        Pace.Set(false);
         if (_panel == null || !_panel.IsLoaded)
         {
             _panel = new ControlPanel(this);
@@ -1734,6 +1738,7 @@ public partial class App : Application, IHudHost
                 E("MultipleInstancesPolicy", "IgnoreNew"),
                 E("DisallowStartIfOnBatteries", "false"),
                 E("StopIfGoingOnBatteries", "false"),
+                E("Priority", "5"), // like any other program; without this, less important than all of them
                 E("ExecutionTimeLimit", "PT0S")),
             E("Actions", A("Context", "Author"), E("Exec", E("Command", $"\"{exe}\""), E("Arguments", "--tray")))).ToString();
     }
@@ -1745,7 +1750,7 @@ public partial class App : Application, IHudHost
         try
         {
             string xml = TaskRoot().GetTask("GameHUD").Xml, exe = Environment.ProcessPath ?? "";
-            if (!xml.Contains(System.Security.SecurityElement.Escape(exe), StringComparison.OrdinalIgnoreCase) || !xml.Contains("<ExecutionTimeLimit>PT0S<")) CreateStartupTask();
+            if (!xml.Contains(System.Security.SecurityElement.Escape(exe), StringComparison.OrdinalIgnoreCase) || !xml.Contains("<ExecutionTimeLimit>PT0S<") || !xml.Contains("<Priority>5<")) CreateStartupTask();
         }
         catch (Exception ex) { Log(ex); }
     }

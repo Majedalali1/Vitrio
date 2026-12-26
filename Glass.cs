@@ -459,6 +459,7 @@ public sealed class GlassLayer : FrameworkElement
         p.Children.Add(p.Hole);
         b.SetValue(PieceProperty, p);
         _all.Add(p);
+        InvalidateArrange(); // its card comes after the page was laid out: without this it waited for whatever changed next
     }
 
     public static void Forget(Border b)
@@ -469,6 +470,8 @@ public sealed class GlassLayer : FrameworkElement
     }
 
     public int Count => _all.Count;
+    /// <summary>How many cards are there to be seen and have no glass yet.</summary>
+    internal int Missing => _waiting.Count(b => b.IsVisible) + _all.OfType<Piece>().Count(p => p.At.IsEmpty && p.For.IsVisible && p.For.ActualWidth > 1 && p.For.ActualHeight > 1);
 
     /// <summary>Puts every piece where its card is now.</summary>
     void Fit()
@@ -586,7 +589,10 @@ public sealed class GlassBack : FrameworkElement
         var at = PointToScreen(new Point(0, 0));
         var all = new Rect((m.Left - at.X) / k, (m.Top - at.Y) / k, Math.Max(1, m.Right - m.Left) / k, Math.Max(1, m.Bottom - m.Top) / k);
         dc.PushClip(new RectangleGeometry(new Rect(RenderSize)));
-        dc.DrawRectangle(_pic.Brush, null, all);
+        // Moved there, not drawn there: such a brush always starts at 0,0, wherever the rectangle is.
+        dc.PushTransform(new TranslateTransform(all.X, all.Y));
+        dc.DrawRectangle(_pic.Brush, null, new Rect(all.Size));
+        dc.Pop();
         dc.DrawRectangle(_tint, null, new Rect(RenderSize));
         dc.Pop();
     }

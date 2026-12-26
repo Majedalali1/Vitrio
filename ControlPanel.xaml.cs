@@ -146,6 +146,7 @@ public partial class ControlPanel : Window
             if (PageHome.Visibility == Visibility.Visible) UpdateHome();
             if (_behind != null) _behind.Game = _host.GameRunning;
             LogoImage.Source = App.LevelPicture(App.LevelOf(_host.Hw)) ?? LogoImage.Source;
+            NameHardware();
         };
         _widgetTimer.Start();
         _appsTimer.Start();
@@ -166,6 +167,7 @@ public partial class ControlPanel : Window
         int round = 2;
         DwmSetWindowAttribute(new WindowInteropHelper(this).Handle, 33, ref round, 4); // rounded corners
         PaintCaption();
+        if (_glass) FreeMove.On(this);
         InitDrop();
     }
 
@@ -245,10 +247,16 @@ public partial class ControlPanel : Window
 
     // ---------- Build ----------
 
+    /// <summary>Asked again as long as the panel is open: right after the start the names aren't known yet.</summary>
+    void NameHardware()
+    {
+        string names = $"{_host.Hw.GpuName}\n{_host.Hw.CpuName}";
+        if (HwText.Text != names) HwText.Text = names;
+    }
+
     void BuildStaticParts()
     {
-        var hw = _host.Hw;
-        HwText.Text = $"{hw.GpuName}\n{hw.CpuName}";
+        NameHardware();
         PawnIoCard.Visibility = _host.PawnIoInstalled ? Visibility.Collapsed : Visibility.Visible;
 
         foreach (var (label, val) in new[] { (Tr("فوق يمين"), "TopRight"), (Tr("فوق بالنص"), "TopCenter"), (Tr("فوق يسار"), "TopLeft"), (Tr("تحت يمين"), "BottomRight"), (Tr("تحت بالنص"), "BottomCenter"), (Tr("تحت يسار"), "BottomLeft") })

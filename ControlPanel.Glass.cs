@@ -19,6 +19,7 @@ public partial class ControlPanel
     /// <summary>For --glasstest. An empty picture: as if there were none.</summary>
     public static string? TestPicture;
     public int GlassPieces => SideGlass.Count + PageGlass.Count;
+    internal int GlassMissing => _glass ? SideGlass.Missing + PageGlass.Missing : 0;
     internal GlassBehind? Behind => _behind;
     internal GlassPicture? GlassNow => _pic;
     public string? GlassFrom { get; private set; }
@@ -97,6 +98,7 @@ public partial class ControlPanel
         PageGlass.Light(!side && PageScroll.IsMouseOver ? e.GetPosition(PageGlass) : null);
     }
 
+    /// <summary>At every move, not once for every picture: put off to the next one, two of three pictures never reached the screen.</summary>
     void GlassMoved()
     {
         if (_pic == null) return;
