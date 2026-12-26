@@ -34,15 +34,38 @@ public partial class ControlPanel
         catch { return false; }
     }
 
+    /// <summary>In place of the card's settings on a PC that has none: why, and the way to its driver if that is all that's missing.</summary>
+    FrameworkElement CannotCard()
+    {
+        var g = _host.Gpu;
+        var need = Drivers.Missing.FirstOrDefault(x => x.Site.Contains("nvidia.com"));
+        return Fixable(need != null ? "⚠ " + need.Text : Abilities.NoCard(_host.Hw.GpuName, g.Available, g.CanAny) ?? "", need?.Site);
+    }
+
+    /// <summary>A line of text, with the button that opens what it's missing.</summary>
+    FrameworkElement Fixable(string text, string? site)
+    {
+        var row = new DockPanel();
+        if (site != null)
+        {
+            var fix = new Button { Style = (Style)FindResource("Primary"), Content = Tr("إصلاح"), Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+            fix.Click += (_, _) => OpenSite(site);
+            DockPanel.SetDock(fix, Dock.Right);
+            row.Children.Add(fix);
+        }
+        row.Children.Add(new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center });
+        return row;
+    }
+
     void BuildGpu()
     {
         GpuPage.Children.Clear();
         _gpuTiles.Clear();
         _curveNow = null;
         var g = _host.Gpu;
-        if (!g.Available)
+        if (!g.CanAny)
         {
-            GpuPage.Children.Add(Card(new TextBlock { Text = g.Error ?? Tr("مو متاح على هالجهاز"), TextWrapping = TextWrapping.Wrap }));
+            GpuPage.Children.Add(Card(CannotCard()));
             return;
         }
         bool was = _loading;
@@ -111,17 +134,17 @@ public partial class ControlPanel
         ed.Children.Add(H2(Tf($"إعدادات «{Tr(p.Name)}»")));
         ed.Children.Add(new TextBlock { Text = Tr("التعديل هون بينحفظ بالبروفايل، وما بيوصل للكرت إلا لما تضغط «طبّق»."), Style = (Style)FindResource("DimText"), Margin = new Thickness(0, -4, 0, 12) });
         var grid = new UniformGrid { Columns = 2 };
-        if (g.PowerDefaultW > 0)
+        if (g.CanPower)
         {
             int minPct = (int)Math.Ceiling(g.PowerMinW * 100.0 / g.PowerDefaultW), maxPct = (int)Math.Floor(g.PowerMaxW * 100.0 / g.PowerDefaultW);
             grid.Children.Add(GpuSlider(Tr("حد الاستهلاك"), minPct, Math.Max(minPct + 1, maxPct), 1, Math.Clamp(p.PowerPct, minPct, maxPct),
                 v => $"{v:0}%  ({g.PowerDefaultW * v / 100:0} W)", v => p.PowerPct = (int)v,
                 Tr("أقل = حرارة وصوت أقل، مع نزول بسيط بالفريمات")));
         }
-        if (g.CoreMax > g.CoreMin)
+        if (g.CanCore)
             grid.Children.Add(GpuSlider(Tr("تردد الكرت"), Math.Max(g.CoreMin, -500), Math.Min(g.CoreMax, 500), 5, p.CoreOffset,
                 v => GpuTuner.Signed((int)v) + " MHz", v => p.CoreOffset = (int)v, Tr("زيد 15–30 كل مرة وجرّب لعبة ربع ساعة")));
-        if (g.MemMax > g.MemMin)
+        if (g.CanMem)
             grid.Children.Add(GpuSlider(Tr("تردد الذاكرة"), Math.Max(g.MemMin, -1000), Math.Min(g.MemMax, 3000), 50, p.MemOffset,
                 v => GpuTuner.Signed((int)v) + " MHz", v => p.MemOffset = (int)v, Tr("زيد 100–200 كل مرة؛ إذا نزلت الفريمات، رجّع")));
         if (g.MaxCoreClock > 1300)
@@ -139,7 +162,7 @@ public partial class ControlPanel
             var rb = SegButton(name, "gfan", p.FanMode == mode, () => { p.FanMode = mode; S.Save(); FansLive(p); BuildGpu(); });
             fanSegs.Children.Add(new Border { Background = (Brush)FindResource("Card2"), CornerRadius = (CornerRadius)FindResource("RoundGroup"), Margin = new Thickness(2), Child = rb });
         }
-        ed.Children.Add(fanSegs);
+        if (g.Fans > 0) ed.Children.Add(fanSegs);
         if (g.Fans == 0)
             ed.Children.Add(new TextBlock { Text = Tr("هالكرت ما بيسمح بالتحكم بالمراوح من التعريف."), Style = (Style)FindResource("DimText"), Margin = new Thickness(0, 8, 0, 0) });
         else if (p.FanMode == "Fixed")
@@ -262,7 +285,7 @@ public partial class ControlPanel
     {
         UpdateStress();
         var g = _host.Gpu;
-        if (!g.Available || _gpuTiles.Count < 5) return;
+        if (!g.CanAny || _gpuTiles.Count < 5) return;
         var warn = new List<string>();
         if (GpuTuner.AfterburnerRunning())
             warn.Add(Tr("⚠ MSI Afterburner شغّال، وهو كمان بيتحكم بالكرت والمراوح. سكّره (ومن إعداداته شيل تشغيله مع ويندوز) قبل ما تطبّق من هون، وإلا رح يتعاركوا."));

@@ -78,17 +78,14 @@ public partial class ControlPanel
             Text = Tr("حماية: إذا المعالج وصل 90° أو الكرت 85°، كل المراوح بتروح 100% مهما كان الإعداد. وإذا انقطعت قراءة الحرارة بيعتبرها 80°."),
             Style = (Style)FindResource("DimText"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0),
         });
-        BoardPage.Children.Add(Card(top));
+        // Nothing here to look after: say so, without switches that do nothing. (One that's on can still be switched off.)
+        _boardWhy = Why();
+        string? why = _boardWhy;
+        if (why == null || S.BoardFanControl) BoardPage.Children.Add(Card(top));
 
-        if (fans.Count == 0)
+        if (why != null)
         {
-            BoardPage.Children.Add(Card(new TextBlock
-            {
-                Text = _host.PawnIoInstalled
-                    ? Tr("عم نقرأ شريحة البورد… إذا ضل هيك، يعني البرنامج مو شغّال كأدمن أو البورد مو مدعومة.")
-                    : Tr("لازم تعريف PawnIO ليقدر البرنامج يقرأ البورد (موجود بصفحة البرامج والذاكرة)."),
-                TextWrapping = TextWrapping.Wrap,
-            }));
+            BoardPage.Children.Add(Card(Fixable(why, _host.PawnIoInstalled || Drivers.Laptop ? null : Drivers.PawnIo)));
             _loading = was;
             UpdateBoardLive();
             return;
@@ -175,14 +172,18 @@ public partial class ControlPanel
         UpdateBoardLive();
     }
 
+    string? _boardWhy;
+    string? Why() => Abilities.NoBoardFans(_host.PawnIoInstalled, Drivers.Laptop, _host.BoardSeen ? _host.BoardFans.Count(x => x.Controllable) : _host.BoardFans.Any(x => x.Controllable) ? 1 : null);
+
     void UpdateBoardLive()
     {
         var fans = _host.BoardFans;
+        if (_boardWhy != Why()) { BuildBoard(); return; }
         if (_boardCount == 0 && fans.Count > 0) { BuildBoard(); return; } // the board's chip just finished loading
         // A header got a fan plugged in (or the pump got recognised): show it.
         if (fans.Count(x => x.Controllable && !IsEmptyHeader(x)) != _boardLive.Count && _boardCount > 0 && !_loading) { BuildBoard(); return; }
         var warn = new List<string>();
-        if (!IsAdmin()) warn.Add(Tr("⚠ البرنامج مو شغّال كأدمن، فما بيقدر يغيّر سرعة المراوح."));
+        if (!IsAdmin() && _boardWhy == null) warn.Add(Tr("⚠ البرنامج مو شغّال كأدمن، فما بيقدر يغيّر سرعة المراوح."));
         if (AsusServiceState() is { State: "Running" })
             warn.Add(Tr("⚠ خدمة مراوح ASUS (FAN XPERT / AI Suite) شغّالة، وهي كمان بتكتب على نفس المراوح، فممكن ترجّع إعداداتها فوق إعداداتك. وقّفها إذا بدك Vitrio يتحكّم."));
         if (_host.BoardFanError is { } err && S.BoardFanControl) warn.Add(err);

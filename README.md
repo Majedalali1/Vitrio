@@ -45,6 +45,12 @@
 - **الشكل:** طولي أو عرضي، ألوان قابلة للتعديل وثيمات جاهزة (نيون، أحمر غيمنغ، ماتريكس، ذهبي…).
 - بيكتشف اللعبة لحاله وبيطلع وقت تلعب بس (أو دايماً، أو مطفي).
 
+#### الجديد بنسخة 3.3
+- **التعريفات الناقصة كلها**: البرنامج صار يفحص كل قطع الجهاز، وأي قطعة تعريفها ناقص أو مو شغّال بتطلع بالصفحة الرئيسية.
+- **زر «إصلاح»**: بدل «شوف». كبسة وحدة بتفتحلك صفحة التعريف دغري.
+- **بيعرف لحاله لما تركّب**: بعد تركيب PawnIO بتطلع حرارة المعالج خلال ثواني، بلا ما تسكّر البرنامج وتفتحه.
+- **بيعرف شو بيقدر جهازك**: إذا الكرت أو المراوح أو الإضاءة ما بيسمحوا بالتحكم، متل اللابتوبات، بيقلك ليش بدل ما يطلعلك أزرار ما بتعمل شي. وبتلاقي الخلاصة بصفحة «فحص الجهاز».
+
 #### الجديد بنسخة 3.2.1
 - **سحب أنعم**: النافذة ما عادت تعلق تحت الماوس لما تحركها، حتى لو في شي متحرك وراها.
 - **الصفحات بتطلع كاملة**: المربعات الزجاجية صارت تطلع مع الصفحة بنفس اللحظة، مو بعدها.
@@ -182,6 +188,12 @@
 - **RAM/VRAM app manager:** see which apps use memory and close them right from the panel.
 - **Looks:** vertical or horizontal layout, custom colors and presets.
 - Auto-detects games and shows only while you play (or always, or off).
+
+#### New in 3.3
+- **Every missing driver**: the program now checks all the devices in your PC, and any whose driver is missing or not working shows on the home page.
+- **A "Fix" button**: instead of "Show". One click opens the driver's page.
+- **It notices the install by itself**: once PawnIO is installed the CPU temperature appears within seconds, without closing and reopening the program.
+- **It knows what your PC allows**: if the graphics card, fans or lights can't be controlled, as on laptops, it tells you why instead of showing buttons that do nothing. The PC check page has the summary.
 
 #### New in 3.2.1
 - **Smoother dragging**: the window no longer gets stuck under the mouse when you move it, even with something moving behind it.

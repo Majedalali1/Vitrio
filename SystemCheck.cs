@@ -28,7 +28,7 @@ public static class SystemCheck
     static readonly Regex IntegratedGpu = new(@"Radeon\(TM\) Graphics|Radeon Graphics|UHD Graphics|Iris|Intel\(R\) Graphics|Vega \d+ Graphics", RegexOptions.IgnoreCase);
     static readonly Regex DiscreteGpu = new(@"NVIDIA|GeForce|Radeon RX|Radeon Pro|Arc ", RegexOptions.IgnoreCase);
 
-    public static List<CheckResult> Run(Settings s, NetSnapshot net, bool pawnIo)
+    public static List<CheckResult> Run(Settings s, NetSnapshot net, bool pawnIo, Abilities? can = null)
     {
         var list = new List<CheckResult>();
         void Add(Func<CheckResult?> check)
@@ -48,7 +48,9 @@ public static class SystemCheck
         Add(CheckMemoryIntegrity);
         Add(() => CheckNetwork(net));
         if (!pawnIo)
-            list.Add(new CheckResult { Level = CheckLevel.Info, Title = Tr("حرارة المعالج مش ظاهرة"), Detail = Tr("محتاج تعريف PawnIO المجاني (pawnio.eu) لقراءة حرارة وطاقة المعالج.") });
+            list.Add(new CheckResult { Level = CheckLevel.Info, Title = Tr("حرارة المعالج مش ظاهرة"), Detail = Tr("محتاج تعريف PawnIO المجاني (pawnio.eu) لقراءة حرارة وطاقة المعالج."), FixLabel = Tr("إصلاح"), Fix = Open(Drivers.PawnIo) });
+        Add(() => { list.AddRange(DriverRows()); return null; });
+        list.AddRange(can?.Rows() ?? new());
         return list.OrderByDescending(r => r.Level).ToList();
     }
 
@@ -66,7 +68,10 @@ public static class SystemCheck
         return result;
     }
 
-    static bool IsLaptop()
+    /// <summary>A fix that is a page to open.</summary>
+    public static Func<string> Open(string site) => () => { ControlPanel.OpenSite(site); return Tr("انفتحت الصفحة."); };
+
+    public static bool IsLaptop()
     {
         try
         {
@@ -76,6 +81,17 @@ public static class SystemCheck
         }
         catch { }
         return false;
+    }
+
+    static List<CheckResult> DriverRows()
+    {
+        var need = Drivers.From(Drivers.Ask().Devices);
+        if (need.Count == 0) return new() { new CheckResult { Level = CheckLevel.Ok, Title = Tr("التعريفات كلها مثبّتة"), Detail = Tr("ويندوز ما عنده ولا قطعة ناقصها تعريف.") } };
+        return need.Select(x => new CheckResult
+        {
+            Level = CheckLevel.Warn, Title = x.Text, FixLabel = Tr("إصلاح"), Fix = Open(x.Site),
+            Detail = x.Site == Drivers.Windows ? Tr("بيفتحلك التحديثات الاختيارية بويندوز، وهي بتجيب أغلب التعريفات. إذا ما لقيته هونيك، بيكون بصفحة جهازك على موقع الشركة.") : Tr("بيفتحلك صفحة التعريفات بموقع الشركة."),
+        }).ToList();
     }
 
     static CheckResult? CheckDisplayAdapter()
@@ -337,6 +353,7 @@ public static class SystemCheck
                     Level = CheckLevel.Info,
                     Title = Tf($"تعريف الكرت عمره {months} شهر"),
                     Detail = Tf($"التعاريف الجديدة بتصلّح مشاكل وبتحسّن أداء الألعاب الجديدة. حدّثه من {(name.Contains("NVIDIA", StringComparison.OrdinalIgnoreCase) ? Tr("تطبيق NVIDIA") : "AMD Adrenalin")}."),
+                    FixLabel = Tr("إصلاح"), Fix = Open(Drivers.CardSite(name)),
                 };
             return new CheckResult { Level = CheckLevel.Ok, Title = Tr("تعريف الكرت جديد"), Detail = $"{HardwareService.ShortGpu(name)} · {date:yyyy-MM-dd}" };
         }

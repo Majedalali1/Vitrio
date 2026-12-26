@@ -1,3 +1,4 @@
+using Microsoft.Win32;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using LibreHardwareMonitor.Hardware;
@@ -53,7 +54,24 @@ public sealed class HardwareService : IDisposable
 
     public HwSnapshot Latest => _latest;
     public bool Ready { get; private set; }
-    public bool PawnIoInstalled { get; private set; } = true;
+    /// <summary>The board was asked at least once: no fans now means there are none for us.</summary>
+    public bool BoardSeen { get; private set; }
+    volatile bool _driver = true;
+    /// <summary>The PawnIO driver, which the processor's temperature and the board's chip are read through.</summary>
+    public bool PawnIoInstalled => _driver;
+    /// <summary>Asked by ourselves: the library looks once, when it starts, and never notices an install after that. Replaced in --drivertest.</summary>
+    public static Func<bool> DriverThere = () =>
+    {
+        foreach (var view in new[] { RegistryView.Registry64, RegistryView.Registry32 })
+        {
+            using var root = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, view);
+            using var key = root.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\PawnIO");
+            if (key?.GetValue("DisplayVersion") is string v && Version.TryParse(v, out _)) return true;
+        }
+        return false;
+    };
+    /// <summary>How many times the processor and the board were opened again, for --drivertest.</summary>
+    public int Reopened { get; private set; }
 
     public HardwareService(Func<(IReadOnlyList<IHardware> Board, Func<HwSnapshot> Read)>? test = null)
     {
@@ -69,21 +87,30 @@ public sealed class HardwareService : IDisposable
         {
             if (_test != null) { var made = _test(); _sio.AddRange(made.Board); read = made.Read; }
             else Open();
-            foreach (var h in _sio)
-                if (FanMemory.Chip(h) is { } chip && FanMemory.Knows(chip))
-                    foreach (var ctl in h.Sensors.Where(x => x.SensorType == SensorType.Control && x.Control != null))
-                        if (ctl.Index < FanMemory.Held(chip).Length) _headers.Add((ctl, chip, FanMemory.Held(chip)));
-            FanGuard.BoardLeft(_sio);
+            FindHeaders();
         }
         catch (Exception ex) { App.Note(ex); }
         Ready = true;
 
+        long look = 0, again = 0;
         while (!_stop)
         {
+            // Installed while we run: open what needs the driver again, and once more if it wasn't awake yet.
+            long t = Environment.TickCount64;
+            if (_test == null && !_driver && t >= look)
+            {
+                look = t + 3000;
+                bool there = false;
+                try { there = DriverThere(); } catch { }
+                if (there) { Thread.Sleep(1500); Reopen(); _driver = true; again = t + 15000; }
+            }
+            else if (again != 0 && t >= again) { again = 0; if (_latest.CpuTemp == null) Reopen(); }
+
             HwSnapshot? now = null;
             try { _latest = now = read(); } catch { }
             float? cpu = Fresh(ref _cpuSeen, now?.CpuTemp), gpu = Fresh(ref _gpuSeen, now?.GpuTemp);
             try { ReadBoard(); } catch { }
+            BoardSeen = true;
             try { DriveBoardFans(cpu, gpu); } catch (Exception ex) { FanError = Tr("⚠ البورد رفضت القيمة: ") + ex.Message; }
             Thread.Sleep(1000);
         }
@@ -98,12 +125,51 @@ public sealed class HardwareService : IDisposable
         return seen.At != 0 && t - seen.At < 5000 ? seen.Value : null;
     }
 
+    void FindHeaders()
+    {
+        foreach (var h in _sio)
+            if (FanMemory.Chip(h) is { } chip && FanMemory.Knows(chip))
+                foreach (var ctl in h.Sensors.Where(x => x.SensorType == SensorType.Control && x.Control != null))
+                    if (ctl.Index < FanMemory.Held(chip).Length) _headers.Add((ctl, chip, FanMemory.Held(chip)));
+        FanGuard.BoardLeft(_sio);
+    }
+
+    /// <summary>The processor and the board from the start, as the library first saw them without the driver. The graphics card is left alone.</summary>
+    void Reopen()
+    {
+        if (_computer is not { } pc) return;
+        lock (_fanLock)
+        {
+            try
+            {
+                BoardSeen = false;
+                ReleaseFans();
+                _headers.Clear(); _boardFans = new(); _sio.Clear(); _cpu = _board = null;
+                pc.IsCpuEnabled = false; pc.IsMotherboardEnabled = false;
+                pc.IsMotherboardEnabled = true; pc.IsCpuEnabled = true;
+                Find();
+                FindHeaders();
+            }
+            catch (Exception ex) { App.Note(ex); }
+            Reopened++;
+        }
+    }
+
     void Open()
     {
-        try { PawnIoInstalled = LibreHardwareMonitor.PawnIo.PawnIo.IsInstalled; } catch { }
+        try { _driver = DriverThere(); } catch { }
         _computer = new Computer { IsCpuEnabled = true, IsGpuEnabled = true, IsMotherboardEnabled = true };
         _computer.Open();
-        _board = _computer.Hardware.FirstOrDefault(h => h.HardwareType == HardwareType.Motherboard);
+        Find();
+        _gpu = _computer.Hardware
+            .Where(h => h.HardwareType is HardwareType.GpuNvidia or HardwareType.GpuAmd or HardwareType.GpuIntel)
+            .OrderByDescending(GpuScore)
+            .FirstOrDefault();
+    }
+
+    void Find()
+    {
+        _board = _computer!.Hardware.FirstOrDefault(h => h.HardwareType == HardwareType.Motherboard);
         if (_board != null)
         {
             BoardName = _board.Name;
@@ -111,10 +177,6 @@ public sealed class HardwareService : IDisposable
             SuperIoName = _sio.FirstOrDefault()?.Name;
         }
         _cpu = _computer.Hardware.FirstOrDefault(h => h.HardwareType == HardwareType.Cpu);
-        _gpu = _computer.Hardware
-            .Where(h => h.HardwareType is HardwareType.GpuNvidia or HardwareType.GpuAmd or HardwareType.GpuIntel)
-            .OrderByDescending(GpuScore)
-            .FirstOrDefault();
     }
 
     // ---------- motherboard fans ----------

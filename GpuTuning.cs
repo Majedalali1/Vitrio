@@ -96,6 +96,11 @@ public sealed class GpuTuner
     public uint MaxCoreClock;
     public uint Fans, FanMin = 30, FanMax = 100;
     bool _newOffsets;
+    /// <summary>What this card lets programs set: laptops often allow none of it.</summary>
+    public bool CanPower => PowerDefaultW > 0 && PowerMaxW > PowerMinW;
+    public bool CanCore => CoreMax > CoreMin;
+    public bool CanMem => MemMax > MemMin;
+    public bool CanAny => Available && (CanPower || CanCore || CanMem || Fans > 0);
     /// <summary>Profile whose fan curve is running (null = the card's own fan control).</summary>
     public GpuProfile? CurveProfile { get; private set; }
     public bool FansOurs { get; private set; }
@@ -211,10 +216,11 @@ public sealed class GpuTuner
         void Step(string what, int rc)
         {
             if (rc == 0) lines.Add("✓ " + what);
+            else if (rc == 3) lines.Add($"• {what}: {ErrorText(rc)}"); // the card has no such setting: nothing went wrong
             else { ok = false; lines.Add($"✗ {what}: {ErrorText(rc)}"); }
         }
 
-        if (PowerDefaultW > 0)
+        if (CanPower)
         {
             uint w = (uint)Math.Clamp(PowerDefaultW * p.PowerPct / 100.0, PowerMinW, PowerMaxW);
             Step(Tf($"حد الاستهلاك {w} W"), Nv.nvmlDeviceSetPowerManagementLimit(_dev, w * 1000));
@@ -225,14 +231,14 @@ public sealed class GpuTuner
         if (_newOffsets)
         {
             var c = Offset(0); c.clockOffsetMHz = core;
-            Step(Tf($"تردد الكرت {Signed(core)} MHz"), Nv.nvmlDeviceSetClockOffsets(_dev, ref c));
+            if (CanCore) Step(Tf($"تردد الكرت {Signed(core)} MHz"), Nv.nvmlDeviceSetClockOffsets(_dev, ref c));
             var m = Offset(2); m.clockOffsetMHz = mem;
-            Step(Tf($"تردد الذاكرة {Signed(mem)} MHz"), Nv.nvmlDeviceSetClockOffsets(_dev, ref m));
+            if (CanMem) Step(Tf($"تردد الذاكرة {Signed(mem)} MHz"), Nv.nvmlDeviceSetClockOffsets(_dev, ref m));
         }
         else
         {
-            Step(Tf($"تردد الكرت {Signed(core)} MHz"), Nv.nvmlDeviceSetGpcClkVfOffset(_dev, core));
-            Step(Tf($"تردد الذاكرة {Signed(mem)} MHz"), Nv.nvmlDeviceSetMemClkVfOffset(_dev, mem));
+            if (CanCore) Step(Tf($"تردد الكرت {Signed(core)} MHz"), Nv.nvmlDeviceSetGpcClkVfOffset(_dev, core));
+            if (CanMem) Step(Tf($"تردد الذاكرة {Signed(mem)} MHz"), Nv.nvmlDeviceSetMemClkVfOffset(_dev, mem));
         }
 
         if (p.MaxClock > 0)
@@ -254,7 +260,7 @@ public sealed class GpuTuner
     {
         var st = Read();
         if (st == null) return true; // can't tell: don't second-guess
-        if (PowerDefaultW > 0)
+        if (CanPower)
         {
             uint w = (uint)Math.Clamp(PowerDefaultW * p.PowerPct / 100.0, PowerMinW, PowerMaxW);
             if (Math.Abs((int)st.PowerLimitW - (int)w) > 2) return false;

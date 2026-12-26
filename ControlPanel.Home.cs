@@ -318,10 +318,12 @@ public partial class ControlPanel
     {
         var box = new StackPanel();
         box.Children.Add(H2(Tr("الكرت")));
-        if (!_host.Gpu.Available)
+        if (!_host.Gpu.CanAny)
         {
-            box.Children.Add(new TextBlock { Text = _host.Gpu.Error ?? Tr("مو متاح"), Style = (Style)FindResource("DimText") });
-            return Card(box);
+            box.Children.Add(CannotCard());
+            var no = Card(box);
+            no.Margin = new Thickness(0, 0, 10, 12);
+            return no;
         }
         _homeGpuLine = new TextBlock { Style = (Style)FindResource("DimText"), Margin = new Thickness(0, 0, 0, 10) };
         box.Children.Add(_homeGpuLine);
@@ -352,14 +354,13 @@ public partial class ControlPanel
     {
         if (_homeAlerts == null) return;
         _homeAlerts.Children.Clear();
-        void Row(string text, string? button, string? page, bool warn = true)
+        void Row(string text, string? button, string? page, bool warn = true, Action? act = null)
         {
             var d = new DockPanel { Margin = new Thickness(0, 3, 0, 3) };
-            if (button != null && page != null)
+            if (button != null && (page != null || act != null))
             {
                 var b = new Button { Style = (Style)FindResource("Btn"), Content = button, Padding = new Thickness(12, 4, 12, 4) };
-                string p = page;
-                b.Click += (_, _) => ShowPage(p);
+                b.Click += (_, _) => { if (act != null) act(); else ShowPage(page!); };
                 DockPanel.SetDock(b, Dock.Right);
                 d.Children.Add(b);
             }
@@ -368,7 +369,9 @@ public partial class ControlPanel
         }
         int n = 0;
         if (_host.AvailableUpdate is { } upd && upd.Tag != S.SkipVersion) { Row(Tf($"⬆ في نسخة جديدة من Vitrio ({upd.Tag})"), Tr("شو الجديد"), "general"); n++; }
-        if (!_host.PawnIoInstalled) { Row(Tr("⚠ تعريف PawnIO مو مثبّت: حرارة المعالج ومراوح البورد ما بينقروا"), Tr("شوف"), "apps"); n++; }
+        foreach (var need in Drivers.Missing.Take(5)) { Row("⚠ " + need.Text, Tr("إصلاح"), null, act: () => OpenSite(need.Site)); n++; }
+        if (Drivers.Missing.Count > 5) { Row(Tf($"⚠ و{Drivers.Missing.Count - 5} تعريفات غيرهن"), Tr("شوفهن كلهن"), "check"); n++; }
+        if (!_host.PawnIoInstalled) { Row(Drivers.Laptop ? Tr("⚠ تعريف PawnIO مو مثبّت: حرارة المعالج ما بتنقرا. مجاني واختياري.") : Tr("⚠ تعريف PawnIO مو مثبّت: حرارة المعالج ومراوح البورد ما بينقروا. مجاني واختياري."), Tr("إصلاح"), null, act: GetDriver); n++; }
         if (GpuTuner.AfterburnerRunning()) { Row(Tr("⚠ MSI Afterburner شغّال وعم يتحكم بالكرت"), Tr("شوف"), "gpu"); n++; }
         if (_homeJunk > 0) { Row(Tf($"🗑 {_homeJunk} زبالة بتشتغل مع ويندوز وبرنامجها انمسح"), Tr("نظّف"), "tools"); n++; }
         if (!S.SaveAuto) { Row(Tr("💾 النسخ التلقائي لملفات الحفظ مطفي"), Tr("شغّله"), "saves"); n++; }

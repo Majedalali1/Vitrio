@@ -158,6 +158,7 @@
                                     <TextBlock x:Name="WelcomeStatus" Style="{StaticResource DimText}" TextWrapping="Wrap" Text="{g:Tr 'برق على المذربورد والرامات والتبريد والكرت لما يفتح ويندوز، وبعدين بيرجع الضو متل ما كان.'}"/>
                                 </StackPanel>
                             </DockPanel>
+                            <StackPanel x:Name="LightFound" Margin="0,10,0,0"/>
                             <CheckBox x:Name="WelcomeLightSwitch" Style="{StaticResource Switch}" Margin="0,10,0,0" Click="WelcomeLight_Click">
                                 <StackPanel>
                                     <TextBlock Text="{g:Tr 'شغّل البرق مع كل إقلاع'}" FontWeight="SemiBold"/>

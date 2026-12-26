@@ -16,7 +16,7 @@
     <AssemblyName>Vitrio</AssemblyName>
     <AssemblyTitle>Vitrio</AssemblyTitle>
     <Product>Vitrio</Product>
-    <Version>3.2.1</Version>
+    <Version>3.3.0</Version>
     <ApplicationIcon>Assets/app.ico</ApplicationIcon>
   </PropertyGroup>
 

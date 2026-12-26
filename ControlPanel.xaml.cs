@@ -18,6 +18,7 @@ public interface IHudHost
     void PrayerChanged(bool city);
     HwSnapshot Hw { get; }
     bool PawnIoInstalled { get; }
+    bool BoardSeen { get; }
     NetSnapshot Net { get; }
     GameBoost Boost { get; }
     SessionTracker Sessions { get; }
@@ -147,6 +148,8 @@ public partial class ControlPanel : Window
             if (_behind != null) _behind.Game = _host.GameRunning;
             LogoImage.Source = App.LevelPicture(App.LevelOf(_host.Hw)) ?? LogoImage.Source;
             NameHardware();
+            if (IsVisible && !_host.GameRunning) Drivers.Look();
+            if (_hadDriver != _host.PawnIoInstalled || _hadNeeds != Needs()) DriverChanged();
         };
         _widgetTimer.Start();
         _appsTimer.Start();
@@ -207,6 +210,7 @@ public partial class ControlPanel : Window
         if (NavSaves.IsChecked == true) BuildSaves();
         if (NavClean.IsChecked == true) { BuildClean(); UpdateShaderInfo(); }
         if (NavBoard.IsChecked == true) BuildBoard();
+        if (NavLight.IsChecked == true) LookForLights();
         if (NavWall.IsChecked == true) BuildWall();
         if (NavWidgets.IsChecked == true) BuildWidgets();
         PageAlerts.Visibility = NavAlerts.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
@@ -254,10 +258,25 @@ public partial class ControlPanel : Window
         if (HwText.Text != names) HwText.Text = names;
     }
 
+    bool _hadDriver = true;
+    string _hadNeeds = "";
+    static string Needs() => string.Join("|", Drivers.Missing.Select(x => x.Text)) + Drivers.Laptop;
+
+    /// <summary>The PawnIO driver got installed (or the sensors just said there's none): what asks for it comes or goes at once.</summary>
+    void DriverChanged()
+    {
+        _hadDriver = _host.PawnIoInstalled;
+        _hadNeeds = Needs();
+        PawnIoCard.Visibility = _hadDriver ? Visibility.Collapsed : Visibility.Visible;
+        FillHomeAlerts();
+        if (PageBoard.Visibility == Visibility.Visible) BuildBoard();
+        if (PageGpu.Visibility == Visibility.Visible && !_host.Gpu.CanAny) BuildGpu();
+    }
+
     void BuildStaticParts()
     {
         NameHardware();
-        PawnIoCard.Visibility = _host.PawnIoInstalled ? Visibility.Collapsed : Visibility.Visible;
+        DriverChanged();
 
         foreach (var (label, val) in new[] { (Tr("فوق يمين"), "TopRight"), (Tr("فوق بالنص"), "TopCenter"), (Tr("فوق يسار"), "TopLeft"), (Tr("تحت يمين"), "BottomRight"), (Tr("تحت بالنص"), "BottomCenter"), (Tr("تحت يسار"), "BottomLeft") })
         {
@@ -599,10 +618,12 @@ public partial class ControlPanel : Window
         }
     }
 
-    void PawnIo_Click(object sender, RoutedEventArgs e)
-    {
-        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://pawnio.eu") { UseShellExecute = true }); } catch { }
-    }
+    void PawnIo_Click(object sender, RoutedEventArgs e) => GetDriver();
+
+    /// <summary>Opens a page in the browser; replaced in --drivertest.</summary>
+    public static Action<string> OpenSite = u => { try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(u) { UseShellExecute = true }); } catch { } };
+
+    static void GetDriver() => OpenSite(Drivers.PawnIo);
 
     void Exit_Click(object sender, RoutedEventArgs e) => _host.ExitApp();
 
@@ -809,6 +830,22 @@ public partial class ControlPanel : Window
         S.WelcomeLight = WelcomeLightSwitch.IsChecked == true;
         _host.SettingsChanged(false);
     }
+
+    /// <summary>Asked each time the page opens: is there anything here to light up?</summary>
+    async void LookForLights()
+    {
+        var (server, devices) = await Task.Run(TestLights ?? WelcomeLight.Look);
+        LightFound.Children.Clear();
+        LightFound.Children.Add(devices.Count > 0
+            ? Fixable(Tf($"✓ بيقدر يتحكم بـ{devices.Count}: ") + string.Join(Tr("، "), devices.Distinct()), null)
+            : server || Drivers.Laptop ? Fixable(Tr("ما في إضاءة ARGB بيقدر يتحكم فيها على هالجهاز."), null)
+            : Fixable(Tr("OpenRGB مو شغّال. إذا عندك إضاءة ARGB نزّله، وإذا ما عندك ما في داعي."), Drivers.OpenRgb));
+        WelcomeTestButton.Visibility = devices.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        WelcomeLightSwitch.IsEnabled = devices.Count > 0 || !server || S.WelcomeLight; // OpenRGB may start later, with Windows
+    }
+
+    /// <summary>For --drivertest.</summary>
+    public static Func<(bool, List<string>)>? TestLights;
 
     async void WelcomeTest_Click(object sender, RoutedEventArgs e)
     {

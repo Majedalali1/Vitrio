@@ -64,6 +64,7 @@ public partial class App : Application, IHudHost
     public Settings Settings => _settings;
     public HwSnapshot Hw => _docHw ?? _hw?.Latest ?? new HwSnapshot();
     public bool PawnIoInstalled => _hw?.PawnIoInstalled ?? true;
+    public bool BoardSeen => _hw?.BoardSeen ?? false;
     public IReadOnlyList<BoardFan> BoardFans => _hw?.BoardFans ?? Array.Empty<BoardFan>();
     public string? BoardFanError => _hw?.FanError;
     public void IdentifyFan(string key) { if (!_testRun) _hw?.Identify(key); }
@@ -233,7 +234,13 @@ public partial class App : Application, IHudHost
         _panel?.RefreshLab();
         return msg;
     }
-    public List<CheckResult> RunSystemCheck() => SystemCheck.Run(_settings, Net, PawnIoInstalled);
+    public List<CheckResult> RunSystemCheck() => SystemCheck.Run(_settings, Net, PawnIoInstalled, Can());
+
+    Abilities Can()
+    {
+        var (server, lights) = (ControlPanel.TestLights ?? WelcomeLight.Look)();
+        return new(Hw.GpuName, Gpu.Available, Gpu.CanPower, Gpu.CanCore || Gpu.CanMem, Gpu.Fans > 0, PawnIoInstalled, Drivers.Ask().Laptop, BoardSeen ? BoardFans.Count(x => x.Controllable) : null, server, lights.Count);
+    }
 
     public void ShowReport(SessionStats s)
     {
@@ -262,7 +269,7 @@ public partial class App : Application, IHudHost
         if (wp >= 0 && wp + 1 < e.Args.Length && int.TryParse(e.Args[wp + 1], out int oldPid))
             try { using var old = Process.GetProcessById(oldPid); old.WaitForExit(15000); } catch { }
 
-        string[] testModes = { "--behindtest", "--smoothtest", "--shots", "--nettest", "--boosttest", "--dualtest", "--phonetest", "--updatetest", "--dltest", "--remotetest", "--ctltest", "--battest", "--welcometest", "--widgetshots", "--panelshots", "--stresstest", "--scantest", "--aitest", "--chattest", "--themetest", "--backuptest", "--wallbench", "--walltest", "--walllive", "--walljobs", "--wallmake", "--greettest", "--greetlive", "--filmtest", "--wallfilm", "--glasstest", "--docshots", "--praytest", "--reporttest" };
+        string[] testModes = { "--drivertest", "--behindtest", "--smoothtest", "--shots", "--nettest", "--boosttest", "--dualtest", "--phonetest", "--updatetest", "--dltest", "--remotetest", "--ctltest", "--battest", "--welcometest", "--widgetshots", "--panelshots", "--stresstest", "--scantest", "--aitest", "--chattest", "--themetest", "--backuptest", "--wallbench", "--walltest", "--walllive", "--walljobs", "--wallmake", "--greettest", "--greetlive", "--filmtest", "--wallfilm", "--glasstest", "--docshots", "--praytest", "--reporttest" };
         string? testMode = e.Args.FirstOrDefault(testModes.Contains);
         bool testRun = testMode != null;
         _testRun = testRun;
@@ -298,6 +305,7 @@ public partial class App : Application, IHudHost
             StartGpuProfile();
         }
         _boost = new GameBoost(_settings);
+        if (testMode == "--drivertest") HardwareService.DriverThere = () => false;
         _hw = new HardwareService();
         BoardFansChanged();
         _net = new NetworkService(_settings);
@@ -516,6 +524,8 @@ public partial class App : Application, IHudHost
         if (rpt >= 0 && rpt + 1 < e.Args.Length) { _timer.Stop(); Settings.NoSave = true; _ = ReportTest(e.Args[rpt + 1]); return; }
         int bh = Array.IndexOf(e.Args, "--behindtest");
         if (bh >= 0 && bh + 1 < e.Args.Length) { _timer.Stop(); Settings.NoSave = true; _ = BehindTest(e.Args[bh + 1]); return; }
+        int drv = Array.IndexOf(e.Args, "--drivertest");
+        if (drv >= 0 && drv + 1 < e.Args.Length) { _timer.Stop(); Settings.NoSave = true; _ = DriverTest(e.Args[drv + 1]); return; }
         int sm = Array.IndexOf(e.Args, "--smoothtest");
         if (sm >= 0 && sm + 1 < e.Args.Length) { _timer.Stop(); Settings.NoSave = true; _ = SmoothTest(e.Args[sm + 1]); return; }
         int gl = Array.IndexOf(e.Args, "--glasstest");

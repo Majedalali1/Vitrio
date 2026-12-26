@@ -29,6 +29,21 @@ public static class WelcomeLight
         finally { Volatile.Write(ref _busy, 0); }
     }
 
+    /// <summary>Is OpenRGB there, and which devices' lights can it set?</summary>
+    public static (bool Server, List<string> Devices) Look()
+    {
+        var names = new List<string>();
+        using var rgb = TryConnect();
+        if (rgb == null) return (false, names);
+        try
+        {
+            for (int i = 0, n = rgb.Count(); i < n; i++)
+                if (rgb.Get(i) is { Leds.Length: > 0 } d && d.Modes.Any(m => m.Name.Equals("Direct", StringComparison.OrdinalIgnoreCase))) names.Add(d.Name.Trim());
+        }
+        catch { }
+        return (true, names);
+    }
+
     static OpenRgb? TryConnect() { try { return new OpenRgb(); } catch { return null; } }
 
     /// <summary>At logon: wait (up to 4 min) for the SDK server, and for L-Connect to have applied its effect.</summary>
