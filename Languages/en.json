@@ -1563,5 +1563,9 @@
 "هاد كل اللي بالبلاغ:": "This is all that's in the report:",
 "افتح صفحة الإرسال": "Open the page to send it",
 "انسخ البلاغ": "Copy the report",
-"الصفحة على GitHub، وبدها حساب مجاني. البلاغ بيشوفه الكل، فلا تكتب فيه شي خاص. اسمك ومجلداتك وعناوين الشبكة منشيلها من الخطأ لحالنا.": "The page is on GitHub and needs a free account. Everyone can see the report, so don't write anything private. Your name, folders and network addresses are taken out of the error for you."
+"الصفحة على GitHub، وبدها حساب مجاني. البلاغ بيشوفه الكل، فلا تكتب فيه شي خاص. اسمك ومجلداتك وعناوين الشبكة منشيلها من الخطأ لحالنا.": "The page is on GitHub and needs a free account. Everyone can see the report, so don't write anything private. Your name, folders and network addresses are taken out of the error for you.",
+"ما في مكان كافي على القرص للتحديث. فضّي شوي مساحة وجرّب كمان مرة.": "There isn't enough space on the drive for the update. Free some space and try again.",
+"ملف التحديث عم يستعمله برنامج تاني. استنى شوي وجرّب كمان مرة.": "Another program is using the update file. Wait a moment and try again.",
+"ما قدرنا ننزّل التحديث. تأكد من النت وجرّب كمان مرة.": "The update couldn't be downloaded. Check your internet and try again.",
+"ما زبط التحديث. جرّب كمان مرة، وإذا ضل هيك بلّغنا من «بلّغ عن مشكلة».": "The update didn't work. Try again, and if it keeps happening, tell us with “Report a problem”."
 }

@@ -18,7 +18,7 @@ public sealed record ReleaseInfo(Version Version, string Tag, string Notes, stri
 }
 
 /// <summary>
-/// Updates from the project's GitHub Releases: when a newer release with a GameHUD.exe is published,
+/// Updates from the project's GitHub Releases: when a newer release with an exe is published,
 /// the app offers it; on "yes" it downloads it, checks it, swaps the exe and restarts.
 /// </summary>
 public static class Updater
@@ -128,14 +128,38 @@ public static class Updater
         }
     }
 
+    static string Folder => Path.Combine(Path.GetTempPath(), "Vitrio-update");
+
+    /// <summary>Takes away what earlier downloads left, except one that's going on. Until 3.2 the folder had the old name.</summary>
+    internal static void Tidy()
+    {
+        foreach (var dir in new[] { Folder, Path.Combine(Path.GetTempPath(), "GameHUD-update") })
+            try
+            {
+                if (!Directory.Exists(dir)) continue;
+                foreach (var f in Directory.GetFiles(dir, "*.exe")) try { File.Delete(f); } catch (Exception) { }
+                Directory.Delete(dir); // only goes if it's empty
+            }
+            catch (Exception) { }
+    }
+
+    /// <summary>What went wrong with an update, in plain words.</summary>
+    internal static string Say(Exception ex) => ex switch
+    {
+        IOException { HResult: unchecked((int)0x80070070) or unchecked((int)0x80070027) } => Tr("ما في مكان كافي على القرص للتحديث. فضّي شوي مساحة وجرّب كمان مرة."),
+        IOException { HResult: unchecked((int)0x80070020) or unchecked((int)0x80070021) } => Tr("ملف التحديث عم يستعمله برنامج تاني. استنى شوي وجرّب كمان مرة."),
+        IOException or OperationCanceledException or System.Net.Http.HttpRequestException => Tr("ما قدرنا ننزّل التحديث. تأكد من النت وجرّب كمان مرة."),
+        _ => Tr("ما زبط التحديث. جرّب كمان مرة، وإذا ضل هيك بلّغنا من «بلّغ عن مشكلة»."),
+    };
+
     /// <summary>Downloads, verifies and installs the update, then starts the new version. Returns an error, or null on success.</summary>
     public static async Task<string?> Install(ReleaseInfo r, IProgress<double> progress, bool downloadOnly = false)
     {
         string exe = Environment.ProcessPath ?? "";
         if (!exe.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) return Tr("ما لقيت مكان البرنامج.");
-        string dir = Path.Combine(Path.GetTempPath(), "GameHUD-update");
-        Directory.CreateDirectory(dir);
-        string tmp = Path.Combine(dir, "GameHUD.exe");
+        Tidy();
+        Directory.CreateDirectory(Folder);
+        string tmp = Path.Combine(Folder, $"Vitrio-{Environment.ProcessId}.exe"); // a name of its own, so two copies of the program never want the same file
 
         await Fetch(r.AssetUrl, r.Size, tmp, progress);
 
@@ -148,10 +172,10 @@ public static class Updater
             if (!hash.Equals(r.Sha256, StringComparison.OrdinalIgnoreCase)) return Tr("الملف اللي نزل مش مطابق للنسخة المنشورة، ما ركّبته.");
         }
 
-        if (downloadOnly) return null; // checks only (used by --updatetest)
+        if (downloadOnly) { File.Delete(tmp); return null; } // checks only (used by --updatetest)
 
         // A running exe can be renamed but not overwritten: move it aside, put the new one in its place.
-        string old = Path.Combine(Path.GetDirectoryName(exe)!, "GameHUD.old.exe");
+        string old = Path.Combine(Path.GetDirectoryName(exe)!, "Vitrio.old.exe");
         try { File.Delete(old); } catch { }
         File.Move(exe, old);
         try { File.Move(tmp, exe); }

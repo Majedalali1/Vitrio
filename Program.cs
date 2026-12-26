@@ -14,6 +14,8 @@ public static class Program
         if (args.Length > 0 && args[0] == "--fanguard") return FanGuard.Run(args);
         if (args.Length > 0 && args[0] == "--fanguard-start") return FanGuard.Launch(args);
         if (args.Length > 0 && args[0].StartsWith("--fantest")) return FanTest.Run(args);
+        if (args.Length > 1 && args[0] == "--renametest") return Renamed.Test(args);
+        if (Renamed.Usual(args) && Renamed.MoveOver(Environment.ProcessPath ?? "", args)) return 0;
         return Hud();
     }
 

@@ -182,7 +182,9 @@ public partial class App : Application, IHudHost
     public async Task<string?> InstallUpdate(IProgress<double> progress)
     {
         if (_update == null) return Tr("ما في تحديث.");
-        var err = await Updater.Install(_update, progress);
+        string? err;
+        try { err = await Updater.Install(_update, progress); }
+        catch (Exception ex) { Log(ex); return Updater.Say(ex); }
         if (err == null) ExitApp();
         return err;
     }
@@ -279,7 +281,7 @@ public partial class App : Application, IHudHost
         AppDomain.CurrentDomain.UnhandledException += (_, ex) => Log(ex.ExceptionObject as Exception);
 
         // Updates are installed by renaming the running exe aside; clean those copies up.
-        foreach (var leftover in new[] { "GameHUD.old.exe", "GameHUD.prev.exe" })
+        foreach (var leftover in new[] { "Vitrio.old.exe", "GameHUD.old.exe", "GameHUD.prev.exe" })
             try { File.Delete(Path.Combine(AppContext.BaseDirectory, leftover)); } catch { }
 
         if (!testRun) RestoreNote = Backup.ApplyPending(Settings.Dir); // before anything reads those files
@@ -644,6 +646,11 @@ public partial class App : Application, IHudHost
         if (shots >= 0 && shots + 1 < e.Args.Length) { Screenshots(e.Args[shots + 1]); return; }
 
         RepairStartupTask();
+        _ = Task.Delay(20_000).ContinueWith(_ =>
+        {
+            try { Renamed.Finish(Environment.ProcessPath ?? "", Renamed.Folders, Renamed.Pinned, StartsWithWindows); Updater.Tidy(); }
+            catch (Exception ex) { Log(ex); }
+        });
         if (_settings.DualNetEnabled && !_dual.Start()) { _settings.DualNetEnabled = false; _settings.Save(); }
         if (_settings.PhoneEnabled && _phone.Start() && _settings.PhoneRemote) StartTunnel();
         _ = BackgroundChecks(e.Args.Contains("--updated"));
@@ -1741,6 +1748,14 @@ public partial class App : Application, IHudHost
             if (!xml.Contains(System.Security.SecurityElement.Escape(exe), StringComparison.OrdinalIgnoreCase) || !xml.Contains("<ExecutionTimeLimit>PT0S<")) CreateStartupTask();
         }
         catch (Exception ex) { Log(ex); }
+    }
+
+    /// <summary>Whether the task that starts us with Windows leads to this file. If it can't be asked, say yes: then the file stays.</summary>
+    bool StartsWithWindows(string exe)
+    {
+        if (!StartupEnabled()) return false;
+        try { return ((string)TaskRoot().GetTask("GameHUD").Xml).Contains(System.Security.SecurityElement.Escape(exe), StringComparison.OrdinalIgnoreCase); }
+        catch (Exception ex) { Log(ex); return true; }
     }
 
     static int RunSchtasks(out string output, params string[] args)
