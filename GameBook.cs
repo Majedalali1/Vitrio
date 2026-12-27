@@ -513,7 +513,7 @@ public sealed class GameBook
         {
             total++;
             string text = BookWords.Plain(c.X);
-            var count = words.Select(w => BookWords.Count(text, w.Plain)).ToArray();
+            var count = words.Select(w => BookWords.Count(text, w.Plain) is > 0 and var n ? n : BookWords.Bare(w.Plain) is { } bare ? BookWords.Count(text, bare) : 0).ToArray();
             double name = c.N.Append(c.T).Max(n => BookWords.Name(words, n));
             if (name > 0 || count.Any(n => n > 0)) hits.Add((c, count, name));
         }
@@ -537,7 +537,16 @@ public sealed class GameBook
     }
 
     /// <summary>The page whose name, of two words and more, stands in the question as it is: that name and the page's others.</summary>
-    public (string Said, List<string> Names)? Whole(string question) => WholePage(question) is { } w ? (w.Said, w.Page.N.Append(w.Page.T).ToList()) : null;
+    public (string Said, List<string> Names)? Whole(string question)
+    {
+        if (WholePage(question) is { } w) return (w.Said, w.Page.N.Append(w.Page.T).ToList());
+        // One word is asked about and it's somebody's name ("وين بلايد"): that one, not a thing that's called after it.
+        if (!Arabic || !File.Exists(CardsFile) || BookWords.Of(question) is not { Count: 1 } one || one[0].Plain.Length < 4) return null;
+        var names = new List<string>();
+        foreach (var c in Lines<BookCard>(CardsFile).Where(c => c.K == "wiki"))
+            if (c.N.Any(n => BookWords.Of(n) is { Count: 1 } own && (own[0].Plain == one[0].Plain || own[0].Plain == BookWords.Bare(one[0].Plain)))) names.AddRange(c.N.Append(c.T));
+        return names.Count == 0 ? null : (one[0].Plain, names);
+    }
 
     (string Said, BookCard Page)? WholePage(string question)
     {
@@ -847,8 +856,11 @@ public static class BookWords
         return said == 0 ? 0 : 0.5 * said / all + 0.5 * used;
     }
 
+    /// <summary>The word without a "to", "in" or "and" glued to its front ("لنوكرون"); null when there's none.</summary>
+    public static string? Bare(string w) => w.Length >= 5 && w[0] is 'ب' or 'ل' or 'و' or 'ف' && w.Length >= 5 && w[1] >= '\u0600' ? w[1..] : null;
+
     static double Alike(Word a, Word b) =>
-        a.Plain == b.Plain ? 1 : a.Bones.Length >= 3 && a.Bones == b.Bones ? 0.9
+        a.Plain == b.Plain || Bare(a.Plain) is { } bare && bare == b.Plain ? 1 : Bare(a.Plain) is { } r && Bones(r) is { Length: >= 3 } rb && rb == b.Bones ? 0.85 : a.Bones.Length >= 3 && a.Bones == b.Bones ? 0.9
         : a.Bones.Length == 2 && a.Bones == b.Bones && a.Plain[0] >= '\u0600' != b.Plain[0] >= '\u0600' && Math.Abs(a.Plain.Length - b.Plain.Length) <= 2 ? 0.6 : 0;
 
     static readonly (Regex Asked, Regex Line)[] Kinds =
@@ -914,12 +926,16 @@ public static partial class GameAssistant
             : Tr("ما لقيتها بالمعلومات المحفوظة. جرّب اكتب الاسم متل ما هو باللعبة."));
     }
 
+    static readonly Regex Way = new(@"بوصل|أوصل|اوصل|نوصل|بفوت|أفوت|افوت|أدخل|ادخل|بدخل|بروح|get (in)?to|reach", RegexOptions.IgnoreCase);
+
     /// <summary>"Where is…", "how many bosses…": answered from the list of the game's places, and pointed at on its map. Null when it's another question.</summary>
     static string? Placed(GameBook book, string question, AiRun run)
     {
         if (GamePlaces.In(book.Dir) is not { } places || places.Find(question, book.NamesFor, book.Whole) is not { } found) return null;
         MapPointer.Wanted = (book.Dir, found);
         run.Exact = places.Facts(found);
+        // "How do I get to Nokron" wants the way, and the page has it.
+        if (found.Name != null && Way.IsMatch(question) && book.Answer(question, null, run) is { } way) return way + "\n\n" + Tr("🗺 افتح خريطة اللعبة وبأشّرلك.");
         string say = places.Say(found);
         // What the pages add to it: how to get in there, what to do for it.
         if (found.Name != null && book.HowTo(found.Name, run) is { Length: > 0 } more) say = say.Replace("\n\n🗺", "\n\n" + more + "\n\n🗺");

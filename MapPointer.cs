@@ -14,7 +14,7 @@ namespace Vitrio;
 public sealed class MapPointer
 {
     readonly Settings _s;
-    string _dir = "", _asking = "";
+    string _dir = "";
     IntPtr _hwnd;
     Thread? _eye;
     volatile bool _leave, _front;

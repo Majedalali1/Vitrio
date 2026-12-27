@@ -138,11 +138,11 @@ public sealed class GamePlaces
         // Said by its whole name, that's what is meant, also when the name has a word like "sword" or "key" in it.
         if (whole?.Invoke(question) is { } it && (kind == null || WordsOf(kind.Asked.Replace(it.Said, " ")).Count > 0))
         {
-            if (it.Names.FirstOrDefault(_byName.ContainsKey) is { } known)
+            if (it.Names.Where(_byName.ContainsKey).OrderByDescending(n => _byName[n].Any(p => p.Kind == "WorldBosses")).FirstOrDefault() is { } known)
             {
                 // "Golden Seeds in Limgrave": only those there.
-                var there = area == null || Called.Any(c => c.Said.IsMatch(it.Said)) ? new() : _byName[known].Where(p => p.Region == area || p.Where == area).ToList();
-                return new Found(there.Count > 0 ? there : _byName[known], null, null, known);
+                var there = area == null || Called.Any(c => c.Said.IsMatch(it.Said)) ? new() : Of(known).Where(p => p.Region == area || p.Where == area).ToList();
+                return new Found(there.Count > 0 ? there : Of(known), null, null, known);
             }
             // It has a page but no spot of its own: the page answers.
             if (best.Fit < 1 && (area == null || kind == null && !(which && Inside.IsMatch(question)))) return null;
@@ -153,11 +153,18 @@ public sealed class GamePlaces
         // Written in the game's own words, every one of them has to be in the name: "Blasphemous Blade" isn't "Blade of Mercy".
         if (best.Fit is > 0 and < 1 && words.Where(w => w.Plain.Length > 3 && w.Plain[0] < '\u0600').Any(w => !BookWords.Plain(best.Name).Contains(w.Plain))) best = ("", 0);
         bool named = best.Fit >= 0.7 || best.Fit >= 0.62 && kind == null && area == null;
-        if (named && (area == null || best.Fit > 0.9)) return new Found(_byName[best.Name], null, null, best.Name);
+        if (named && (area == null || best.Fit > 0.9)) return new Found(Of(best.Name), null, null, best.Name);
         if (kind == null && !(which && area != null && Inside.IsMatch(question))) return null;
         bool In(GamePlace p) => area == null || p.Region == area || p.Where == area;
         var hits = All.Where(p => (kind?.Has(p) ?? Usual.Any(u => Groups.First(g => g.Key == u).Has(p))) && In(p)).ToList();
         return hits.Count == 0 ? null : new Found(hits, kind, area, null);
+    }
+
+    /// <summary>Where a thing is. The grace that appears after a boss carries the boss's name: it isn't a second place.</summary>
+    List<GamePlace> Of(string name)
+    {
+        var all = _byName[name];
+        return all.Any(p => p.Kind == "WorldBosses") ? all.Where(p => p.Kind != "WorldGraces").ToList() : all;
     }
 
     static string Ltr(string s) => "\u2068" + s + "\u2069";
