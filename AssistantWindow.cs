@@ -10,7 +10,7 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 
-namespace GameHUD;
+namespace Vitrio;
 
 /// <summary>
 /// The assistant's chat, as a panel on the side of the game's screen. It shows up without taking the focus from

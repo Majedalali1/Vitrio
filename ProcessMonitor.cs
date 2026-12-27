@@ -3,7 +3,7 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 
-namespace GameHUD;
+namespace Vitrio;
 
 /// <summary>One app (all its processes grouped by exe name) and how much RAM / VRAM it holds.</summary>
 public sealed class AppUsage
@@ -29,7 +29,7 @@ public static class ProcessMonitor
         "ShellExperienceHost", "TextInputHost", "LockApp", "spoolsv", "WUDFHost", "WmiPrvSE", "smartscreen", "ApplicationFrameHost",
         "SystemSettingsBroker", "UserOOBEBroker", "Widgets", "WidgetService", "PhoneExperienceHost", "CompPkgSrv", "dasHost",
         "nvcontainer", "NVDisplay.Container", "nvsphelper64", "NVIDIA Web Helper", "atiesrxx", "atieclxx", "amdfendrsr", "RadeonSoftware",
-        "AggregatorHost", "MoUsoCoreWorker", "TiWorker", "TrustedInstaller", "msedgewebview2", "GameHUD", "Vitrio", "claude", "Claude", "node",
+        "AggregatorHost", "MoUsoCoreWorker", "TiWorker", "TrustedInstaller", "msedgewebview2", "Vitrio", "claude", "Claude", "node",
         "PawnIOService", "RTSS", "MSIAfterburner", "EncoderServer", "RTSSHooksLoader64", "vmmem", "vmcompute", "wslservice", "WmiApSrv",
     };
 

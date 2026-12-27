@@ -4,7 +4,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
-namespace GameHUD;
+namespace Vitrio;
 
 /// <summary>
 /// Finds the city that prayer times are for: by name, by coordinates, or where the PC is. Asked only when the user presses the button,

@@ -1,7 +1,7 @@
 using System.IO;
 using System.Text.Json;
 
-namespace GameHUD;
+namespace Vitrio;
 
 public partial class App
 {
@@ -25,7 +25,7 @@ public partial class App
         ExitApp();
     }
 
-    /// <summary>--wallfilm &lt;log&gt; &lt;clip&gt; &lt;project.json&gt; [&lt;already filmed.mp4&gt;]: a scene of Wallpaper Engine's into a video, then deleting. Into GAMEHUD_WALLS; the clip goes into the recycle bin as a copy.</summary>
+    /// <summary>--wallfilm &lt;log&gt; &lt;clip&gt; &lt;project.json&gt; [&lt;already filmed.mp4&gt;]: a scene of Wallpaper Engine's into a video, then deleting. Into VITRIO_WALLS; the clip goes into the recycle bin as a copy.</summary>
     async void WallFilms(string log, string clip, string project, string? made)
     {
         using var o = new StreamWriter(log) { AutoFlush = true };
@@ -36,9 +36,9 @@ public partial class App
         var walls = new Wallpapers(_settings, a => Dispatcher.BeginInvoke(a));
         try
         {
-            if (Environment.GetEnvironmentVariable("GAMEHUD_WALLS") is not { Length: > 0 }) throw new Exception("GAMEHUD_WALLS must be set: nothing goes into the user's own folders");
+            if (Environment.GetEnvironmentVariable("VITRIO_WALLS") is not { Length: > 0 }) throw new Exception("VITRIO_WALLS must be set: nothing goes into the user's own folders");
             var w = _settings.Wall = new WallSettings { On = true, Full = WallDo.Keep, Covered = WallDo.Keep, Open = WallDo.Keep, Sound = true, Volume = 1, OtherSound = WallDo.Keep };
-            walls.FilmSeconds = double.TryParse(Environment.GetEnvironmentVariable("GAMEHUD_FILM"), out double sec) ? sec : 0;
+            walls.FilmSeconds = double.TryParse(Environment.GetEnvironmentVariable("VITRIO_FILM"), out double sec) ? sec : 0;
             bool was = Wallpapers.EngineRunning();
             var pick = new WallPick("Test: a/b", project, null);
             int Files() => Directory.Exists(Wallpapers.Own) ? Directory.GetFiles(Wallpapers.Own).Length : 0;
@@ -110,7 +110,7 @@ public partial class App
         int Mine() { if (walls!.Pid != 0) known = walls.Pid; try { using var p = System.Diagnostics.Process.GetProcessById(known); return known != 0 && !p.HasExited ? 1 : 0; } catch (ArgumentException) { return 0; } }
         try
         {
-            if (Environment.GetEnvironmentVariable("GAMEHUD_WALLS") is not { Length: > 0 }) throw new Exception("GAMEHUD_WALLS must be set: nothing goes into the user's own folders"); // Gather would move the user's own videos
+            if (Environment.GetEnvironmentVariable("VITRIO_WALLS") is not { Length: > 0 }) throw new Exception("VITRIO_WALLS must be set: nothing goes into the user's own folders"); // Gather would move the user's own videos
             string F(string n) => Path.Combine(clips, n);
             var w = _settings.Wall = new WallSettings { On = true, Full = WallDo.Keep, Covered = WallDo.Keep, Open = WallDo.Keep, Sound = true, Volume = 1, OtherSound = WallDo.Keep };
             w.Items.AddRange(new[] { "h264_1440.mp4", "t_sound.mp4", "t_20.gif", "h264_2160.mp4" }.Select((n, k) => new WallItem { Id = "i" + k, Name = n, File = F(n), Sound = n == "t_sound.mp4" }));
@@ -181,7 +181,7 @@ public partial class App
             Is("and goes on after it", await Till(() => S() is { Paused: false, Shown: > 50 }, 5), S()?.Shown);
 
             // Moved to another folder while it's playing.
-            string from = Path.Combine(Wallpapers.Thumbs, "a", "GameHUD"), into = Path.Combine(Wallpapers.Thumbs, "b");
+            string from = Path.Combine(Wallpapers.Thumbs, "a", "Vitrio"), into = Path.Combine(Wallpapers.Thumbs, "b");
             Directory.CreateDirectory(from); Directory.CreateDirectory(into);
             string was = Path.Combine(from, "Playing (2560x1440 180).mp4");
             File.Copy(F("h264_1440.mp4"), was, true);
@@ -189,7 +189,7 @@ public partial class App
             w.Screens["*"] = "mv"; w.Limit = 0; walls.Apply();
             Is("one of the HUD's own plays", await Till(() => S() is { Shown: > 100 }, 8), S()?.Shown);
             string? no = walls.Settle(into);
-            Is("another folder: always one of its own inside it", no == null && Wallpapers.Own == Path.Combine(into, "GameHUD") && walls.Elsewhere().Count == 1, $"{Wallpapers.Own} {no}");
+            Is("another folder: always one of its own inside it", no == null && Wallpapers.Own == Path.Combine(into, "Vitrio") && walls.Elsewhere().Count == 1, $"{Wallpapers.Own} {no}");
             var (moved, why) = await walls.Gather((_, _, _) => { }, default);
             Is("moved while playing: the old file is gone", moved == 1 && why == null && !File.Exists(was) && File.Exists(w.Find("mv")!.File) && w.Find("mv")!.File.StartsWith(into) && !w.Removed.Contains(was), $"{moved} {why}");
             await Task.Delay(1500);
@@ -214,8 +214,8 @@ public partial class App
         bool Ours(nint h) { GetWindowThreadProcessId(h, out int p); return h != 0 && p == pid; }
         for (nint top = 0; (top = FindWindowExW(0, top, null, null)) != 0;)
         {
-            if (FindWindowExW(top, 0, "GameHUDWallpaper", null) is var a && Ours(a)) return a;
-            for (nint sub = 0; (sub = FindWindowExW(top, sub, "WorkerW", null)) != 0;) if (FindWindowExW(sub, 0, "GameHUDWallpaper", null) is var b && Ours(b)) return b;
+            if (FindWindowExW(top, 0, "VitrioWallpaper", null) is var a && Ours(a)) return a;
+            for (nint sub = 0; (sub = FindWindowExW(top, sub, "WorkerW", null)) != 0;) if (FindWindowExW(sub, 0, "VitrioWallpaper", null) is var b && Ours(b)) return b;
         }
         return 0;
     }
@@ -230,7 +230,7 @@ public partial class App
         var walls = new Wallpapers(_settings, a => Dispatcher.BeginInvoke(a)) { Quiet = true };
         try
         {
-            if (Environment.GetEnvironmentVariable("GAMEHUD_WALLS") is not { Length: > 0 }) throw new Exception("GAMEHUD_WALLS must be set: nothing goes into the user's own folders");
+            if (Environment.GetEnvironmentVariable("VITRIO_WALLS") is not { Length: > 0 }) throw new Exception("VITRIO_WALLS must be set: nothing goes into the user's own folders");
             var w = _settings.Wall = new WallSettings();
             var names = new[] { "t_144.mkv", "t_sound.mp4", "t_20.gif", "t_4k.png", "hevc_4320.mp4", "t_bad.mp4", "t_vp9.webm" };
             var (added, refused, had) = await walls.Import(names.Select(n => (Path.Combine(clips, n), (string?)null)).ToList());
@@ -270,7 +270,7 @@ public partial class App
         ExitApp();
     }
 
-    /// <summary>--wallmake &lt;log&gt; &lt;picture&gt;…: the ready-made ones and living pictures, on the real card, into GAMEHUD_WALLS.</summary>
+    /// <summary>--wallmake &lt;log&gt; &lt;picture&gt;…: the ready-made ones and living pictures, on the real card, into VITRIO_WALLS.</summary>
     async void WallMakes(string log, string[] pictures)
     {
         using var o = new StreamWriter(log) { AutoFlush = true };
@@ -280,7 +280,7 @@ public partial class App
         var walls = new Wallpapers(_settings, a => Dispatcher.BeginInvoke(a)) { Quiet = true };
         try
         {
-            if (Environment.GetEnvironmentVariable("GAMEHUD_WALLS") is not { Length: > 0 }) throw new Exception("GAMEHUD_WALLS must be set: nothing goes into the user's own folders");
+            if (Environment.GetEnvironmentVariable("VITRIO_WALLS") is not { Length: > 0 }) throw new Exception("VITRIO_WALLS must be set: nothing goes into the user's own folders");
             var w = _settings.Wall = new WallSettings();
             var hex = Scenes.Find("hex")!;
             double last = -1; bool forward = true;
@@ -326,7 +326,7 @@ public partial class App
             string first = Wallpapers.Own, second = Path.Combine(Wallpapers.Thumbs, "second");
             int all = w.Items.Count;
             Directory.CreateDirectory(second);
-            Is("another place", walls.Settle(second) == null && Wallpapers.Own == Path.Combine(second, "GameHUD") && walls.Elsewhere().Count == all, $"{walls.Elsewhere().Count} of {all} still in the old one");
+            Is("another place", walls.Settle(second) == null && Wallpapers.Own == Path.Combine(second, "Vitrio") && walls.Elsewhere().Count == all, $"{walls.Elsewhere().Count} of {all} still in the old one");
             using (var stop = new CancellationTokenSource())
             {
                 var (some, why) = await walls.Gather((n, _, _) => { if (n == 2) stop.Cancel(); }, stop.Token);
@@ -341,10 +341,10 @@ public partial class App
             var (fresh, _) = await walls.Make(hex, 720, 120, _ => { }, default);
             Is("new ones go there", fresh?.File.StartsWith(second) == true, fresh?.File);
             string cannot = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe");
-            Is("a place that can't be written to: says so, nothing changes", walls.Settle(cannot) is { Length: > 0 } said4 && w.Place == Path.Combine(second, "GameHUD"), w.Place);
-            w.Place = "Q:\\not there\\GameHUD"; walls.Apply();
+            Is("a place that can't be written to: says so, nothing changes", walls.Settle(cannot) is { Length: > 0 } said4 && w.Place == Path.Combine(second, "Vitrio"), w.Place);
+            w.Place = "Q:\\not there\\Vitrio"; walls.Apply();
             Is("a drive that's gone: the usual place", Directory.Exists("Q:\\") || Wallpapers.Own == first, Wallpapers.Own);
-            Is("bad places are dropped", new WallSettings { Place = "abc" }.Clean().Place == "" && new WallSettings { Place = "E:\\" }.Clean().Place == "" && new WallSettings { Place = "E:\\GameHUD" }.Clean().Place == "E:\\GameHUD");
+            Is("bad places are dropped", new WallSettings { Place = "abc" }.Clean().Place == "" && new WallSettings { Place = "E:\\" }.Clean().Place == "" && new WallSettings { Place = "E:\\Vitrio" }.Clean().Place == "E:\\Vitrio");
             Is("back to the usual one", walls.Settle("") == null && w.Place == "" && Wallpapers.Own == first);
         }
         catch (Exception ex) { bad++; o.WriteLine("FAIL " + ex); }
@@ -453,7 +453,7 @@ public partial class App
         Is("one card only, too slow: still that one", Pick("auto", I(240, ("Small", 29)), 2, l => true, new() { ("Small", 2) }) == 2);
 
         // ---- which wallpaper ----
-        string dir = Path.Combine(Path.GetTempPath(), "gamehud-walltest-" + Environment.ProcessId);
+        string dir = Path.Combine(Path.GetTempPath(), "vitrio-walltest-" + Environment.ProcessId);
         Directory.CreateDirectory(dir);
         try
         {

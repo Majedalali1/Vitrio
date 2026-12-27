@@ -8,7 +8,7 @@ using System.Security.Principal;
 using System.Text;
 using System.Text.Json;
 
-namespace GameHUD;
+namespace Vitrio;
 
 /// <summary>What a wallpaper does while something else goes on; the strongest one wins.</summary>
 public enum WallDo { Keep, Mute, Pause, Stop }
@@ -71,7 +71,7 @@ public sealed class WallSettings
     public List<string> Folders { get; set; } = new();
     /// <summary>Files the user took off the list (so a folder doesn't bring them back).</summary>
     public List<string> Removed { get; set; } = new();
-    /// <summary>Folder for the ones made here or downloaded ("" = GameHUD among the user's videos).</summary>
+    /// <summary>Folder for the ones made here or downloaded ("" = Vitrio among the user's videos).</summary>
     public string Place { get; set; } = "";
     /// <summary>same: one wallpaper on every screen. each: one per screen. span: one across them all.</summary>
     public string Layout { get; set; } = "same";
@@ -181,7 +181,7 @@ public sealed class Wallpapers : IDisposable
     public Wallpapers(Settings s, Action<Action> ui) { _s = s; _ui = ui; _place = s.Wall.Place; }
 
     public WallSettings W => _s.Wall;
-    public static string Thumbs => Environment.GetEnvironmentVariable("GAMEHUD_WALLS") is { Length: > 0 } d ? d : Path.Combine(Settings.Dir, "walls");
+    public static string Thumbs => Environment.GetEnvironmentVariable("VITRIO_WALLS") is { Length: > 0 } d ? d : Path.Combine(Settings.Dir, "walls");
     public static string Thumb(WallItem i) => Path.Combine(Thumbs, i.Id + ".jpg");
 
     /// <summary>What it's doing, in words ("" = playing), and the numbers per screen.</summary>
@@ -816,22 +816,22 @@ public sealed class Wallpapers : IDisposable
     static volatile string _place = "";
 
     /// <summary>In a folder that the HUD keeps its own in, this one or an earlier one.</summary>
-    static bool Ours(WallItem i) => Path.GetDirectoryName(i.File) is { } d && (d.Equals(Usual, StringComparison.OrdinalIgnoreCase) || d.Equals(Own, StringComparison.OrdinalIgnoreCase) || Path.GetFileName(d).Equals("GameHUD", StringComparison.OrdinalIgnoreCase));
+    static bool Ours(WallItem i) => Path.GetDirectoryName(i.File) is { } d && (d.Equals(Usual, StringComparison.OrdinalIgnoreCase) || d.Equals(Own, StringComparison.OrdinalIgnoreCase) || Path.GetFileName(d) is { } n && (n.Equals("Vitrio", StringComparison.OrdinalIgnoreCase) || n.Equals(Renamed.Was, StringComparison.OrdinalIgnoreCase)));
 
     /// <summary>The HUD's own that are still in an earlier place.</summary>
     public List<WallItem> Elsewhere() => W.Items.Where(i => Ours(i) && !Own.Equals(Path.GetDirectoryName(i.File), StringComparison.OrdinalIgnoreCase) && File.Exists(i.File)).ToList();
 
-    /// <summary>From now on they go into a folder "GameHUD" in there ("" = back to the usual place). Returns what's wrong with it, if anything. On the UI thread.</summary>
+    /// <summary>From now on they go into a folder "Vitrio" in there ("" = back to the usual place). Returns what's wrong with it, if anything. On the UI thread.</summary>
     public string? Settle(string folder)
     {
         if (folder != "")
         {
             // Always a folder of its own: everything in it joins the list, and nobody wants a whole drive in there.
-            if (!Path.GetFileName(folder.TrimEnd('\\')).Equals("GameHUD", StringComparison.OrdinalIgnoreCase)) folder = Path.Combine(folder, "GameHUD");
+            if (!Path.GetFileName(folder.TrimEnd('\\')).Equals("Vitrio", StringComparison.OrdinalIgnoreCase)) folder = Path.Combine(folder, "Vitrio");
             try
             {
                 Directory.CreateDirectory(folder);
-                string probe = Path.Combine(folder, $"GameHUD-{Environment.ProcessId}.tmp");
+                string probe = Path.Combine(folder, $"Vitrio-{Environment.ProcessId}.tmp");
                 using (File.Create(probe, 1, FileOptions.DeleteOnClose)) { }
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) { return Tr("ما بقدر اكتب بهالمجلد: ") + ex.Message; }
@@ -899,7 +899,7 @@ public sealed class Wallpapers : IDisposable
         return (moved, error);
     }
 
-    static string Usual => Environment.GetEnvironmentVariable("GAMEHUD_WALLS") is { Length: > 0 } d ? Path.Combine(d, "made") : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyVideos), "GameHUD");
+    static string Usual => Environment.GetEnvironmentVariable("VITRIO_WALLS") is { Length: > 0 } d ? Path.Combine(d, "made") : Renamed.Videos;
 
     static string FreeName(string dir, string name)
     {
@@ -1007,7 +1007,7 @@ public sealed class Wallpapers : IDisposable
         if (!File.Exists(art.Picture)) return (null, NoPicture);
         var (w, h) = SceneSize(540, W.Layout, Screens());
         double fit = Math.Min(1, 960.0 / Math.Max(w, h));
-        string to = Path.Combine(Path.GetTempPath(), $"GameHUD-look-{Environment.ProcessId}-{++_tries}.mp4");
+        string to = Path.Combine(Path.GetTempPath(), $"Vitrio-look-{Environment.ProcessId}-{++_tries}.mp4");
         if (W.Cards.Count == 0) await ReadCards();
         var said = await Heavy(new() { Do = "scene", File = art.ToString(), To = to, Luid = await Strongest(), W = (int)(w * fit / 2) * 2, H = (int)(h * fit / 2) * 2, Fps = 30 }, _ => { }, stop);
         return said.Error == null ? (to, null) : (null, said.Error == WallProcess.Broke || said.Error == WallProcess.Stuck ? Tr("كرتك ما قدر يرسمها.") : said.Error);
@@ -1015,7 +1015,7 @@ public sealed class Wallpapers : IDisposable
     int _tries;
     static string NoPicture => Tr("الصورة مو موجودة بمكانها.");
 
-    const string Unfinished = "GameHUD-making.mp4";
+    const string Unfinished = "Vitrio-making.mp4";
 
     readonly List<CancellationTokenSource> _heavy = new();
     /// <summary>A job that keeps the card busy for a while: over at once when a game starts.</summary>

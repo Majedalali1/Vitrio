@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 
-namespace GameHUD;
+namespace Vitrio;
 
 /// <summary>
 /// How important we are to Windows. Whatever its start task starts runs as less important than every other program, with the disk

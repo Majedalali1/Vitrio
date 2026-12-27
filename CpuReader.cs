@@ -1,6 +1,6 @@
 using LibreHardwareMonitor.Hardware;
 
-namespace GameHUD;
+namespace Vitrio;
 
 /// <summary>The processor's numbers. One reading that fails doesn't take its name along, and a temperature that got stuck isn't shown as if it were new.</summary>
 public sealed class CpuReader

@@ -4,7 +4,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 
-namespace GameHUD;
+namespace Vitrio;
 
 /// <summary>The save backups page: each game's save folder, its copies, back up now, put one back.</summary>
 public partial class ControlPanel

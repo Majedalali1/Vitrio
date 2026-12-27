@@ -2,11 +2,11 @@ using System.IO;
 using System.Windows;
 using System.Windows.Threading;
 
-namespace GameHUD;
+namespace Vitrio;
 
 /// <summary>
 /// --docshots folder: the pictures of the README. Everything on them is made up: no settings, games, playtime or programs of
-/// this PC, and behind the glass is one of the program's own drawings. GAMEHUD_LANG picks the language, GAMEHUD_WALLS must be a
+/// this PC, and behind the glass is one of the program's own drawings. VITRIO_LANG picks the language, VITRIO_WALLS must be a
 /// folder of its own (the small pictures of the wallpapers go there). Nothing is saved and nothing is set on the PC.
 /// </summary>
 public partial class App
@@ -27,7 +27,7 @@ public partial class App
         var log = new List<string>();
         try
         {
-            string walls = Environment.GetEnvironmentVariable("GAMEHUD_WALLS") is { Length: > 0 } w ? w : throw new InvalidOperationException("GAMEHUD_WALLS is not set");
+            string walls = Environment.GetEnvironmentVariable("VITRIO_WALLS") is { Length: > 0 } w ? w : throw new InvalidOperationException("VITRIO_WALLS is not set");
             Directory.CreateDirectory(walls);
             foreach (var s in Scenes.All)
                 using (var from = GetResourceStream(new Uri($"pack://application:,,,/Assets/scenes/{s.Id}.jpg")).Stream)

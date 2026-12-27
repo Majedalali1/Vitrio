@@ -2,7 +2,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Text.Json;
 
-namespace GameHUD;
+namespace Vitrio;
 
 /// <summary>
 /// Automatic game mode. While a game runs: the game gets High CPU priority, the apps the user picked are
@@ -20,7 +20,7 @@ public sealed class GameBoost
         "UbisoftConnect", "upc", "UplayWebCore", "GalaxyClient", "XboxPcApp", "gamingservices", "gamingservicesnet", "RockstarService",
         "Launcher", "SocialClubHelper", "EasyAntiCheat", "EasyAntiCheat_EOS", "BEService", "javelin", "FACEIT", "faceitservice",
         "Discord", "TeamSpeak", "ts3client_win64", "Mumble", "obs64", "obs32", "Medal", "nvcontainer", "NVIDIA Overlay", "NVIDIA Share",
-        "NVIDIA App", "RadeonSoftware", "AMDRSServ", "audiodg", "GameHUD", "Vitrio", "explorer", "dwm", "csrss", "svchost", "System",
+        "NVIDIA App", "RadeonSoftware", "AMDRSServ", "audiodg", "Vitrio", "explorer", "dwm", "csrss", "svchost", "System",
     };
 
     /// <summary>Background apps that download/sync and are safe to pause.</summary>
@@ -34,7 +34,7 @@ public sealed class GameBoost
     readonly Dictionary<int, string> _frozen = new();   // pid → name
     int _gamePid;
     int _ticks;
-    static readonly string StatePath = Path.Combine(Path.GetDirectoryName(Settings.FilePath)!, "frozen.json");
+    static string StatePath => Path.Combine(Path.GetDirectoryName(Settings.FilePath)!, "frozen.json");
 
     public GameBoost(Settings s) => _s = s;
 
@@ -184,7 +184,7 @@ public sealed class GameBoost
 
     record FrozenEntry(int Pid, string Name);
 
-    /// <summary>If GameHUD was closed or crashed while apps were frozen, unfreeze them now.</summary>
+    /// <summary>If Vitrio was closed or crashed while apps were frozen, unfreeze them now.</summary>
     public static void ResumeLeftovers()
     {
         try

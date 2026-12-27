@@ -3,7 +3,7 @@ using System.IO;
 using System.Net.Http;
 using System.Text.Json;
 
-namespace GameHUD;
+namespace Vitrio;
 
 public sealed class SpeedResult
 {
@@ -19,7 +19,7 @@ public sealed class SpeedResult
 public static class SpeedTest
 {
     const string Base = "https://speed.cloudflare.com/";
-    static readonly string FilePath = Path.Combine(Path.GetDirectoryName(Settings.FilePath)!, "speedtests.json");
+    static string FilePath => Path.Combine(Path.GetDirectoryName(Settings.FilePath)!, "speedtests.json");
 
     public static List<SpeedResult> History { get; } = Load();
 

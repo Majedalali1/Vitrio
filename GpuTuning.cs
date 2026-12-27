@@ -2,7 +2,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
 
-namespace GameHUD;
+namespace Vitrio;
 
 /// <summary>One saved set of graphics card settings.</summary>
 public sealed class GpuProfile
@@ -46,7 +46,7 @@ public sealed class GpuProfile
     }
 }
 
-/// <summary>What GameHUD does with one motherboard fan header.</summary>
+/// <summary>What Vitrio does with one motherboard fan header.</summary>
 public sealed class BoardFanConfig
 {
     public string Key { get; set; } = "";
@@ -83,7 +83,7 @@ public sealed record GpuState(uint PowerLimitW, uint PowerDrawW, int CoreOffset,
 /// <summary>
 /// Power limit, clock offsets, a max-clock cap and fan control for NVIDIA cards, through NVIDIA's own
 /// documented management library (nvml.dll, installed with the driver). Changing anything needs admin.
-/// None of it outlives a reboot; the fans go back to the card's own control when GameHUD exits.
+/// None of it outlives a reboot; the fans go back to the card's own control when Vitrio exits.
 /// </summary>
 public sealed class GpuTuner
 {
@@ -110,7 +110,7 @@ public sealed class GpuTuner
     DateTime _lastFanSet;
 
     /// <summary>Written while untested overclocked settings are on; gone once the PC has stayed up a while.</summary>
-    public static readonly string PendingFile = Path.Combine(Settings.Dir, "gpu-pending.txt");
+    public static string PendingFile => Path.Combine(Settings.Dir, "gpu-pending.txt");
 
     public GpuTuner()
     {

@@ -4,7 +4,7 @@ using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 
-namespace GameHUD;
+namespace Vitrio;
 
 public partial class App
 {
@@ -27,7 +27,7 @@ public partial class App
                 await Task.Delay(1500);
                 me.Refresh();
                 var was = me.TotalProcessorTime;
-                var e = new Greeting(g?.Name ?? "GameHUD", "استمتع باللعبة يا غالي", art, a, b, 7);
+                var e = new Greeting(g?.Name ?? "Vitrio", "استمتع باللعبة يا غالي", art, a, b, 7);
                 var w = new GreetWindow(e, Wallpapers.Screens()[0].Rect, true);
                 var over = new TaskCompletionSource();
                 w.Closed += (_, _) => over.SetResult();
@@ -92,7 +92,7 @@ public partial class App
                 Is("finds the time played", GameLibrary.Played(log, "Phantom Blade Zero", "x") is { Minutes: 150 } p && p.Last == now.AddDays(-1));
                 Is("a game's picture and colours", art != null, $"{g?.Name}: {art?.PixelWidth}×{art?.PixelHeight}, {Hex(a)} {Hex(b)}");
 
-                var shows = new List<(string Name, string Line, BitmapSource? Art)> { (g?.Name ?? "GameHUD", "استمتع باللعبة يا غالي", art) };
+                var shows = new List<(string Name, string Line, BitmapSource? Art)> { (g?.Name ?? "Vitrio", "استمتع باللعبة يا غالي", art) };
                 foreach (var other in games.Where(x => x != g).Take(1)) shows.Add((other.Name, "اشتقنالك، إلك 5 أيام ما لعبتها", GameLibrary.Picture(other, other.Exe)));
                 shows.Add(("لعبة اسمها طويل كتير كتير لدرجة ما بتوسع باللوحة أبداً مهما صغّرناها", "الليل طويل، خود راحتك", null));
                 for (int k = 0; k < shows.Count; k++)

@@ -10,7 +10,7 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 
-namespace GameHUD;
+namespace Vitrio;
 
 /// <summary>Look → live wallpapers: the list, where each one goes, and when they stop.</summary>
 public partial class ControlPanel

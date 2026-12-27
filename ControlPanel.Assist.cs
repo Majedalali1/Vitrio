@@ -4,7 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 
-namespace GameHUD;
+namespace Vitrio;
 
 /// <summary>The assistant's page: the Gemini key, how to get one, and how it behaves.</summary>
 public partial class ControlPanel

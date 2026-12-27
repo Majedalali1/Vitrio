@@ -4,7 +4,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 
-namespace GameHUD;
+namespace Vitrio;
 
 public partial class App
 {

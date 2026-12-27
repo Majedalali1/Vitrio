@@ -4,7 +4,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
 
-namespace GameHUD;
+namespace Vitrio;
 
 /// <summary>What a window shows, picture by picture, straight from the card (Windows.Graphics.Capture).</summary>
 sealed unsafe class WindowTap : IDisposable
@@ -469,7 +469,7 @@ static unsafe class EngineFilm
 
     public static string Run(string exe, string project, string to, int w, int h, double seconds, Action<double> step, CancellationToken stop)
     {
-        string name = $"GameHUD-{Environment.ProcessId}-{Environment.TickCount64 % 1_000_000}", raw = Path.ChangeExtension(to, ".film.mp4");
+        string name = $"Vitrio-{Environment.ProcessId}-{Environment.TickCount64 % 1_000_000}", raw = Path.ChangeExtension(to, ".film.mp4");
         bool was = Wallpapers.EngineRunning();
         Process? engine = null;
         nint tied = 0;

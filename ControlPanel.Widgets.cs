@@ -5,7 +5,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Shapes;
 
-namespace GameHUD;
+namespace Vitrio;
 
 /// <summary>The "Widgets" page: the list of desktop widgets, adding new ones, and editing the selected one with a live preview.</summary>
 public partial class ControlPanel

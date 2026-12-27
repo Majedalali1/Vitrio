@@ -1,0 +1,40 @@
+# Builds Vitrio.exe and VitrioSetup.exe from the source, on GitHub's machines. The files are in the run's "Artifacts".
+name: Build
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Program
+        run: dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=none -o publish
+      - name: Inno Setup
+        shell: pwsh
+        run: |
+          Invoke-WebRequest https://github.com/jrsoftware/issrc/releases/download/is-7_1_1/innosetup-7.1.1-x64.exe -OutFile inno.exe
+          if ((Get-FileHash inno.exe).Hash -ne '8A5A6711C3766A6E5FB74F280BA0E3551E719CE94538D901FDBD1F8F9920B3F0') { throw 'not the file we expect' }
+          Start-Process .\inno.exe '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/CURRENTUSER',"/DIR=$env:RUNNER_TEMP\inno" -Wait
+      - name: Setup
+        shell: pwsh
+        run: |
+          pip install pillow==11.3.0
+          python tools/setup-art.py publish/art
+          $v = ([xml](Get-Content Vitrio.csproj)).Project.PropertyGroup.Version | Where-Object { $_ }
+          & "$env:RUNNER_TEMP\inno\ISCC.exe" "/DVersion=$v" tools\setup.iss
+          if ($LASTEXITCODE) { throw 'setup' }
+          Get-FileHash publish\*.exe | Format-List
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Vitrio
+          path: publish/*.exe

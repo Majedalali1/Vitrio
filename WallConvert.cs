@@ -1,7 +1,7 @@
 using System.IO;
 using System.Runtime.InteropServices;
 
-namespace GameHUD;
+namespace Vitrio;
 
 /// <summary>Makes a lighter copy of a video, all on the graphics card: for a card that can't keep up with the original.</summary>
 public static unsafe class WallConvert

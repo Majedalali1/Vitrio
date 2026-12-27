@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-<a href="../../releases/latest"><b>⬇️ تحميل / Download Vitrio.exe</b></a><br><br>
+<a href="../../releases/latest"><b>⬇️ تحميل / Download Vitrio</b></a><br><br>
 <a href="../../releases"><img src="https://img.shields.io/github/downloads/Majedalali1/Vitrio/total?label=downloads" alt="Downloads"></a>
 </p>
 
@@ -45,7 +45,9 @@
 - **الشكل:** طولي أو عرضي، ألوان قابلة للتعديل وثيمات جاهزة (نيون، أحمر غيمنغ، ماتريكس، ذهبي…).
 - بيكتشف اللعبة لحاله وبيطلع وقت تلعب بس (أو دايماً، أو مطفي).
 
-#### الجديد بنسخة 3.3.1
+#### الجديد بنسخة 3.4
+- **ملف تنصيب**: `VitrioSetup.exe` بيثبّت البرنامج وبيعمل أيقونة، وبتشيله من إعدادات ويندوز متل أي برنامج. إذا البرنامج عندك أصلاً، ما بدك تعمل شي.
+- **الاسم الجديد بكل مكان**: مجلدات الإعدادات ونسخ الحفظ والخلفيات صارت كلها باسم Vitrio. بتنتقل لحالها أول ما تفتح البرنامج، وما بيضيع منها شي.
 - **اسم المعالج ما عاد يروح**: كان يختفي ويصير «CPU» إذا فشلت قراءة وحدة. صار ثابت.
 - **حرارة المعالج ما بتوقف على رقم قديم**: على معالجات Intel كان يضل آخر رقم معروض كأنه جديد إذا وقفت القراءة. هلق بيشيله، وبيضل يحاول لحاله لحد ما ترجع.
 - **سرعة المعالج**: صارت تظهر على Intel، وصار رقمها أدق على AMD.
@@ -61,7 +63,7 @@
 - **الصفحات بتطلع كاملة**: المربعات الزجاجية صارت تطلع مع الصفحة بنفس اللحظة، مو بعدها.
 - **أسرع لما الجهاز مشغول**: ويندوز كان يشغّل البرنامج بأولوية أوطى من باقي البرامج. صارت عادية، وبترجع توطى لحالها وقت اللعب لما تكون نافذة البرنامج مسكّرة.
 - **تصليحات**: لون الخلفية ورا العناوين صار بمكانه الصح، والكبسة بين أسطر القائمة الجانبية ما عادت تضيع، واسم الكرت والمعالج بيطلع من أول ما تفتح.
-- **الاسم الجديد بكل مكان**: إذا الملف عندك لسا اسمه GameHUD.exe، بيصير Vitrio.exe لحاله هو واختصاراته.
+- **الاسم الجديد بكل مكان**: إذا الملف عندك لسا بالاسم القديم، بيصير Vitrio.exe لحاله هو واختصاراته.
 
 #### الجديد بنسخة 3.2
 - **الزجاج بياخد لون يلي وراه**: صار ياخد لون النوافذ المفتوحة ورا البرنامج، مو بس سطح المكتب. الألوان مغبّشة والصورة ما بتطلع من جهازك وما بتنحفظ، ووقت اللعب بيوقف لحاله. بتقدر تطفيه من الإعدادات: «ياخد لون النوافذ يلي وراه».
@@ -82,7 +84,7 @@
 - تصليح: البرنامج صار يعرف إن اللعبة شغالة حتى لو عليها حماية من الغش.
 
 #### الجديد بنسخة 3.0
-- **اسم وشعار جداد**: GameHUD صار اسمه Vitrio. إعداداتك وسجلك وخلفياتك ومحادثاتك بيضلّوا متل ما هن، وما بدك تعمل شي.
+- **اسم وشعار جداد**: البرنامج صار اسمه Vitrio. إعداداتك وسجلك وخلفياتك ومحادثاتك بيضلّوا متل ما هن، وما بدك تعمل شي.
 - **واجهة زجاجية**: خلفية سطح مكتبك بتبين من ورا البرنامج، والحواف بتكسر الضو متل الزجاج. بتخف أو بتطفي من الإعدادات، وما بتشتغل إلا والنافذة مفتوحة.
 - **ألوان من الشعار الجديد**: إذا بتحب الألوان القديمة، اختار ثيم «بنفسجي» وبترجع بكبسة.
 - **المراوح والمضخة بأمان**: إذا وقع البرنامج أو علّق أو تسكّر بالقوة، حارس صغير بيرجّع مراوح البورد وكرت الشاشة لإعدادها الأصلي لحاله. قبل هيك كانت تضل على آخر سرعة.
@@ -168,7 +170,9 @@
 - **ملاحظة:** هي نافذة شفافة فوق اللعبة، مش حقن داخل اللعبة — يعني بتشتغل بوضع **Borderless / Windowed Fullscreen**، مش بالـ Exclusive Fullscreen.
 
 ### التشغيل
-نزّل `Vitrio.exe` من صفحة [Releases](../../releases/latest) وشغّله — ملف واحد، ما بدو تنصيب ولا .NET.
+نزّل `VitrioSetup.exe` من صفحة [Releases](../../releases/latest) وافتحه. بيثبّت البرنامج وبيعمل أيقونة، وبتشيله من إعدادات ويندوز متل أي برنامج.
+
+ما بدك تثبيت؟ `Vitrio.exe` من نفس الصفحة بيشتغل لحاله، ملف واحد وما بدو .NET.
 
 ---
 
@@ -194,7 +198,9 @@
 - **Looks:** vertical or horizontal layout, custom colors and presets.
 - Auto-detects games and shows only while you play (or always, or off).
 
-#### New in 3.3.1
+#### New in 3.4
+- **A setup file**: `VitrioSetup.exe` installs the program with its shortcuts, and Windows' list of apps removes it again. If you already have the program, there's nothing you need to do.
+- **The new name everywhere**: the folders with your settings, save backups and wallpapers are all called Vitrio now. They move by themselves the first time you open the program, and nothing in them is lost.
 - **The processor's name stays**: it used to turn into "CPU" when a single reading failed.
 - **The CPU temperature no longer stops at an old number**: on Intel processors the last number stayed on screen as if it were new when the reading stopped. It's removed now, and the program keeps trying by itself until it's back.
 - **CPU clock speed**: it now shows on Intel, and is more accurate on AMD.
@@ -210,7 +216,7 @@
 - **Pages appear whole**: the glass cards now come together with their page, not after it.
 - **Quicker on a busy PC**: Windows used to run the program at a lower priority than the others. It's normal now, and drops by itself while you play with the program's window closed.
 - **Fixes**: the background colour behind the headings is in its right place, a click between two rows of the sidebar is no longer lost, and the names of the graphics card and processor show as soon as you open the program.
-- **The new name everywhere**: if your file is still called GameHUD.exe, it becomes Vitrio.exe by itself, along with its shortcuts.
+- **The new name everywhere**: if your file still has the old name, it becomes Vitrio.exe by itself, along with its shortcuts.
 
 #### New in 3.2
 - **The glass takes the colour of what's behind it**: the windows open behind the program too, not only the desktop. The colours are blurred, the picture never leaves your PC and isn't saved, and it stops by itself while you play. You can switch it off in the settings: “Takes the colour of the windows behind it”.
@@ -231,7 +237,7 @@
 - Fixed: the program now sees that a game is running even if it has an anti-cheat.
 
 #### New in 3.0
-- **New name and icon**: GameHUD is now called Vitrio. Your settings, history, wallpapers and chats stay as they are, and there's nothing you need to do.
+- **New name and icon**: the program is now called Vitrio. Your settings, history, wallpapers and chats stay as they are, and there's nothing you need to do.
 - **Glass look**: your desktop wallpaper shows through the program, and its edges bend the light like real glass. Make it lighter or switch it off in Settings. It only runs while the window is open.
 - **Colours from the new icon**: if you prefer the old ones, pick the “Purple” theme and they're back in one click.
 - **Safer fans and pump**: if the program crashes, hangs or is forced to close, a small guard gives the motherboard's and the graphics card's fans back to their own control by itself. Before, they stayed at their last speed.
@@ -317,7 +323,11 @@
 - **Note:** Vitrio is a transparent overlay window, not an injected hook, so it works in **borderless / windowed fullscreen**, not exclusive fullscreen.
 
 ### Install
-Grab `Vitrio.exe` from [Releases](../../releases/latest) and run it — single self-contained file, no installer or .NET needed.
+Get `VitrioSetup.exe` from [Releases](../../releases/latest) and open it. It installs the program with its shortcuts, and Windows' list of apps removes it again.
+
+Rather not install anything? `Vitrio.exe` on the same page runs by itself: a single file, no .NET needed.
+
+What the program sends over the internet, and when: [PRIVACY.md](PRIVACY.md).
 
 ### Build from source
 Requires the [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0).
@@ -326,7 +336,12 @@ Requires the [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0).
 dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=none -o publish
 ```
 
-The exe lands in `publish/Vitrio.exe`.
+The exe lands in `publish/Vitrio.exe`. The setup is made from it with [Inno Setup](https://jrsoftware.org/isinfo.php) 7:
+
+```bash
+python tools/setup-art.py publish/art
+ISCC /DVersion=3.4.0 tools\setup.iss
+```
 
 For UI work without UAC (no CPU temps / FPS), build with `-p:NoAdmin=true`; `Vitrio.exe --shots <dir>` saves screenshots of the HUD and panels.
 

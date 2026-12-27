@@ -1,7 +1,7 @@
 using System.Windows;
 using System.Windows.Media;
 
-namespace GameHUD;
+namespace Vitrio;
 
 /// <summary>Temperatures, memory and ping of the last ten minutes, one value every ten seconds. Kept in memory only.</summary>
 public sealed class Trend

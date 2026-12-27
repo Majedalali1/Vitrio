@@ -5,7 +5,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Interop;
 using System.Windows.Media;
 
-namespace GameHUD;
+namespace Vitrio;
 
 /// <summary>"How did that session go?" — shown when a game closes, and from the Sessions page.</summary>
 public sealed class SessionReportWindow : Window

@@ -1,6 +1,6 @@
 using System.Text.RegularExpressions;
 
-namespace GameHUD;
+namespace Vitrio;
 
 /// <summary>A named set of colours: what differs from the app's own, for the dark and the light look each.</summary>
 public sealed class UserTheme

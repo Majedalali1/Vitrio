@@ -2,7 +2,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Text.Json;
 
-namespace GameHUD;
+namespace Vitrio;
 
 public enum DisplayMode { Auto, Always, Off }
 
@@ -148,7 +148,7 @@ public sealed class Settings
     public static string NewToken() => Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(12)).ToLowerInvariant();
 
     // ---- Play time / downloads ----
-    /// <summary>When GameHUD started counting play time (first install, or the first session we know of).</summary>
+    /// <summary>When Vitrio started counting play time (first install, or the first session we know of).</summary>
     public DateTime? InstalledAt { get; set; }
     /// <summary>Tray message when a store download finishes.</summary>
     public bool DownloadDoneAlert { get; set; } = true;
@@ -180,8 +180,8 @@ public sealed class Settings
     /// <summary>Exe paths of games seen recently (the system check looks at which drive they're on).</summary>
     public List<string> RecentGames { get; set; } = new();
 
-    public static readonly string Dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "GameHUD");
-    public static readonly string FilePath = Path.Combine(Dir, "settings.json");
+    public static string Dir => Renamed.Data;
+    public static string FilePath => Path.Combine(Dir, "settings.json");
     static readonly JsonSerializerOptions JsonOpts = new() { WriteIndented = true };
 
     public static Settings Load()

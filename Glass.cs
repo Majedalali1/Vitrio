@@ -8,7 +8,7 @@ using System.Windows.Media.Effects;
 using System.Windows.Media.Imaging;
 using System.Windows.Media.Media3D;
 
-namespace GameHUD;
+namespace Vitrio;
 
 /// <summary>
 /// The panel's liquid glass. Behind the window's content lies a still of the wallpaper, exactly where the wallpaper really is,

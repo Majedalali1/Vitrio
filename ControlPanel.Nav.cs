@@ -4,7 +4,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 
-namespace GameHUD;
+namespace Vitrio;
 
 /// <summary>Six sections in the sidebar, each with its pages as tabs on top, plus search (Ctrl+K) and light/dark.</summary>
 public partial class ControlPanel

@@ -1,7 +1,7 @@
 using System.Runtime.InteropServices;
 using System.Text;
 
-namespace GameHUD;
+namespace Vitrio;
 
 /// <summary>
 /// Stability test for an overclock (what Kombustor/OCCT do): a Direct3D 11 compute shader keeps the

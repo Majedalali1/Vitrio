@@ -6,7 +6,7 @@ using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
 
-namespace GameHUD;
+namespace Vitrio;
 
 /// <summary>What is said to the user when a game starts: something else every time, now and then something about them and this game.</summary>
 public static class Greetings
@@ -25,7 +25,7 @@ public static class Greetings
     public static List<string> About(double minutes, DateTime? last, DateTime now)
     {
         var l = new List<string>();
-        if (last is not { } was) { l.Add(Tr("رحلة حلوة يا غالي")); l.Add(Tr("يلا نشوف شو مخبّيتلنا")); return l; } // new to GameHUD, maybe not to them
+        if (last is not { } was) { l.Add(Tr("رحلة حلوة يا غالي")); l.Add(Tr("يلا نشوف شو مخبّيتلنا")); return l; } // new to Vitrio, maybe not to them
         int days = (now.Date - was.Date).Days, hours = (int)(minutes / 60);
         if (days >= 30) l.Add(Tr("وينك من زمان؟ اشتقنالك"));
         else if (days >= 3) l.Add(Few(days) ? Tf($"اشتقنالك، إلك {days} أيام ما لعبتها") : Tf($"اشتقنالك، إلك {days} يوم ما لعبتها"));

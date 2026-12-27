@@ -2,7 +2,7 @@ using System.Net;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
 
-namespace GameHUD;
+namespace Vitrio;
 
 public static class NetUtil
 {

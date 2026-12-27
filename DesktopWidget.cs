@@ -10,7 +10,7 @@ using System.Windows.Media.Effects;
 using System.Windows.Shapes;
 using Path = System.Windows.Shapes.Path;
 
-namespace GameHUD;
+namespace Vitrio;
 
 /// <summary>One desktop widget: what it shows, how it looks and where it sits.</summary>
 public sealed class WidgetConfig

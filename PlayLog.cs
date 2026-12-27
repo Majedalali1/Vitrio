@@ -1,7 +1,7 @@
 using System.IO;
 using System.Text.Json;
 
-namespace GameHUD;
+namespace Vitrio;
 
 /// <summary>
 /// Every stretch of play (game name + start/end), kept forever in playtime.json, for
@@ -20,7 +20,7 @@ public sealed class PlayLog
     public sealed record Bucket(string Label, double Minutes, string? TopGame);
     public sealed record Summary(Bucket[] Buckets, DateTime Since, double SessionMinutes, bool SessionLive, string? SessionGame);
 
-    static readonly string FilePath = Path.Combine(Settings.Dir, "playtime.json");
+    static string FilePath => Path.Combine(Settings.Dir, "playtime.json");
     readonly object _lock = new();
     readonly List<Entry> _entries;
     Entry? _open;
@@ -58,7 +58,7 @@ public sealed class PlayLog
         var now = DateTime.Now;
         lock (_lock)
         {
-            // The PC slept (or GameHUD hung) with the game open: that gap isn't play time. End the stretch where it stopped.
+            // The PC slept (or Vitrio hung) with the game open: that gap isn't play time. End the stretch where it stopped.
             if (_open != null && (now - _open.E).TotalSeconds > 20) Close(_open.E);
             if (gamePid != _openPid)
             {

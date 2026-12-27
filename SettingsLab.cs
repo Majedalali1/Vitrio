@@ -1,7 +1,7 @@
 using System.IO;
 using System.Text.Json;
 
-namespace GameHUD;
+namespace Vitrio;
 
 public sealed class LabRun
 {
@@ -43,7 +43,7 @@ public sealed class SettingsLab
     public enum Phase { Idle, RecordingA, WaitingForB, RecordingB }
 
     public const int RunSeconds = 60;
-    static readonly string FilePath = Path.Combine(Path.GetDirectoryName(Settings.FilePath)!, "lab.json");
+    static string FilePath => Path.Combine(Path.GetDirectoryName(Settings.FilePath)!, "lab.json");
     static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
 
     public Phase State { get; private set; }

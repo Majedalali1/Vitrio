@@ -1,7 +1,7 @@
 using System.IO;
 using LibreHardwareMonitor.Hardware;
 
-namespace GameHUD;
+namespace Vitrio;
 
 public static partial class FanTest
 {

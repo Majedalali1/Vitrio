@@ -1,6 +1,6 @@
 using LibreHardwareMonitor.Hardware;
 
-namespace GameHUD;
+namespace Vitrio;
 
 /// <summary>Long-term views built from the saved sessions: hardware health, upgrade advice, weekly summary.</summary>
 public static class Insights

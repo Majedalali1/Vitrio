@@ -3,7 +3,7 @@ using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using LibreHardwareMonitor.Hardware;
 
-namespace GameHUD;
+namespace Vitrio;
 
 public sealed class HwSnapshot
 {
@@ -196,7 +196,7 @@ public sealed class HardwareService : IDisposable
 
     // ---------- motherboard fans ----------
 
-    /// <summary>What GameHUD should do with each header (null or master switch off = leave them all to the board).</summary>
+    /// <summary>What Vitrio should do with each header (null or master switch off = leave them all to the board).</summary>
     public void SetFanPlan(bool on, List<BoardFanConfig>? configs)
     {
         _fanConfigs = configs?.Select(c => c.Copy()).ToList();

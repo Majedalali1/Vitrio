@@ -2,7 +2,7 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
 
-namespace GameHUD;
+namespace Vitrio;
 
 /// <summary>A wallpaper of the HUD's own: a drawing program (Scenes\id.hlsl) that repeats after so many seconds. Bits: how much detail its video needs, 1 = normal.</summary>
 public sealed record Scene(string Id, string Name, string Kind, double Seconds, double Bits = 1);
@@ -47,7 +47,7 @@ public static class Scenes
 
     public static string Source(string name)
     {
-        if (Environment.GetEnvironmentVariable("GAMEHUD_SCENES") is { Length: > 0 } dir) return File.ReadAllText(Path.Combine(dir, name + ".hlsl")); // while drawing them
+        if (Environment.GetEnvironmentVariable("VITRIO_SCENES") is { Length: > 0 } dir) return File.ReadAllText(Path.Combine(dir, name + ".hlsl")); // while drawing them
         using var s = typeof(Scenes).Assembly.GetManifestResourceStream("scene/" + name + ".hlsl") ?? throw new FileNotFoundException(name);
         return new StreamReader(s).ReadToEnd();
     }

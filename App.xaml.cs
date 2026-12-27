@@ -9,11 +9,12 @@ using System.Windows.Threading;
 using Forms = System.Windows.Forms;
 using Drawing = System.Drawing;
 
-namespace GameHUD;
+namespace Vitrio;
 
 public partial class App : Application, IHudHost
 {
     Mutex? _mutex;
+    Mutex? _mutexBefore;
     Settings _settings = new();
     HardwareService? _hw;
     NetworkService? _net;
@@ -275,12 +276,14 @@ public partial class App : Application, IHudHost
         _testRun = testRun;
         if (testRun) GlassBehind.Only = new(); // a test never looks at the user's windows
         else Pace.Set(false);
-        if (testRun) EtwService.SessionName = "GameHUD-Test" + testMode;   // different tests may run side by side
-        _mutex = new Mutex(true, testRun ? @"Global\GameHUD_Test" + testMode : @"Global\GameHUD_SingleInstance", out bool first);
+        if (testRun) EtwService.SessionName = "Vitrio-Test" + testMode;   // different tests may run side by side
+        _mutex = new Mutex(true, testRun ? @"Global\Vitrio_Test" + testMode : @"Global\Vitrio_SingleInstance", out bool first);
+        if (!testRun && first) _mutexBefore = new Mutex(true, Renamed.SingleBefore, out first); // a copy up to 3.3 counts, too
         if (!first)
         {
             // Already running: ask the running copy to open its window.
-            try { using var ev = EventWaitHandle.OpenExisting(@"Global\GameHUD_Show"); ev.Set(); } catch { }
+            foreach (var name in new[] { @"Global\Vitrio_Show", Renamed.ShowBefore })
+                try { using var ev = EventWaitHandle.OpenExisting(name); ev.Set(); } catch { }
             Shutdown();
             return;
         }
@@ -289,11 +292,13 @@ public partial class App : Application, IHudHost
         AppDomain.CurrentDomain.UnhandledException += (_, ex) => Log(ex.ExceptionObject as Exception);
 
         // Updates are installed by renaming the running exe aside; clean those copies up.
-        foreach (var leftover in new[] { "Vitrio.old.exe", "GameHUD.old.exe", "GameHUD.prev.exe" })
+        foreach (var leftover in new[] { "Vitrio.old.exe", Renamed.Was + ".old.exe", Renamed.Was + ".prev.exe" })
             try { File.Delete(Path.Combine(AppContext.BaseDirectory, leftover)); } catch { }
 
+        if (!testRun) Renamed.MoveFolders();
         if (!testRun) RestoreNote = Backup.ApplyPending(Settings.Dir); // before anything reads those files
         _settings = testMode == "--docshots" ? DocSettings() : Settings.Load();
+        if (!testRun && Renamed.Follow(_settings)) _settings.Save();
         PrayerTimes.Use(_settings.Prayer ??= new());
         ApplyTheme();
         if (!testRun)
@@ -373,7 +378,7 @@ public partial class App : Application, IHudHost
             // Serve the phone page for a while (to check it in a browser), then exit.
             _settings.PhoneToken = Settings.NewToken(); // in memory only: the installed copy may be serving the real one
             _phone!.Start();
-            File.WriteAllText(Path.Combine(Path.GetTempPath(), "gamehud-phone-url.txt"), $"http://localhost:{_settings.PhonePort}/{_settings.PhoneToken}/");
+            File.WriteAllText(Path.Combine(Path.GetTempPath(), "vitrio-phone-url.txt"), $"http://localhost:{_settings.PhonePort}/{_settings.PhoneToken}/");
             var stop = new DispatcherTimer { Interval = TimeSpan.FromSeconds(phoneSecs) };
             stop.Tick += (_, _) => { stop.Stop(); ExitApp(); };
             stop.Start();
@@ -464,7 +469,7 @@ public partial class App : Application, IHudHost
             Settings.NoSave = true;
             if (e.Args.Contains("--light")) { _settings.Theme = "light"; ApplyTheme(); }
             if (e.Args.Contains("--cpu")) RenderOptions.ProcessRenderMode = RenderMode.SoftwareOnly;
-            if (Environment.GetEnvironmentVariable("GAMEHUD_DEMOWALL") is { Length: > 0 } dw) _settings.Wall = System.Text.Json.JsonSerializer.Deserialize<WallSettings>(File.ReadAllText(dw))!.Clean();
+            if (Environment.GetEnvironmentVariable("VITRIO_DEMOWALL") is { Length: > 0 } dw) _settings.Wall = System.Text.Json.JsonSerializer.Deserialize<WallSettings>(File.ReadAllText(dw))!.Clean();
             if (Array.IndexOf(e.Args, "--theme") is > 0 and var th && th + 1 < e.Args.Length)
             {
                 // Accent=#22C55E,Bg=#101010 — or "tint" at the end, for the rest to follow the main colour
@@ -473,7 +478,7 @@ public partial class App : Application, IHudHost
                 ApplyTheme();
             }
             var panel = new ControlPanel(this) { Left = -4000, Top = 40, ShowActivated = false };
-            if (Environment.GetEnvironmentVariable("GAMEHUD_LIVEPIC")?.Split('|') is { Length: 2 } lp) panel.LiveDemo(lp[0], lp[1]);
+            if (Environment.GetEnvironmentVariable("VITRIO_LIVEPIC")?.Split('|') is { Length: 2 } lp) panel.LiveDemo(lp[0], lp[1]);
             if (e.Args.Contains("--engine")) _ = panel.EngineDemo();
             panel.Show();
             if (e.Args.Contains("--update")) _ = CheckForUpdate().ContinueWith(_ => Dispatcher.Invoke(panel.RefreshUpdate));
@@ -481,12 +486,12 @@ public partial class App : Application, IHudHost
             if (pages.Contains("assistwin"))
             {
                 byte[]? shot = null; // no real screen in screenshots
-                var aw = new AssistantWindow(_settings, () => { }, IntPtr.Zero, "ELDEN RING NIGHTREIGN", "nightreign.exe", AiChats.Load(Environment.GetEnvironmentVariable("GAMEHUD_DEMOGAME") ?? "", ""), shot, false, () => { }) { Left = -3000 };
+                var aw = new AssistantWindow(_settings, () => { }, IntPtr.Zero, "ELDEN RING NIGHTREIGN", "nightreign.exe", AiChats.Load(Environment.GetEnvironmentVariable("VITRIO_DEMOGAME") ?? "", ""), shot, false, () => { }) { Left = -3000 };
                 aw.Show();
                 List<FrameworkElement> extra = new();
-                if (Environment.GetEnvironmentVariable("GAMEHUD_DEMOIMG") is { Length: > 0 } demo)
+                if (Environment.GetEnvironmentVariable("VITRIO_DEMOIMG") is { Length: > 0 } demo)
                     extra = aw.DemoMarks(File.ReadAllBytes(demo), "روح على العلامة الصفرا المضيئة:\n- امشِ شرقاً عالجسر الخشبي.\nMARK: [462, 565, 513, 600] مؤشر المهمة الرئيسية\nMARK?: [572, 349, 610, 366] باب مقفل\nMAR");
-                else if (Environment.GetEnvironmentVariable("GAMEHUD_DEMOGAME") == null) aw.Demo();
+                else if (Environment.GetEnvironmentVariable("VITRIO_DEMOGAME") == null) aw.Demo();
                 var at2 = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
                 at2.Tick += (_, _) => { at2.Stop(); SaveElementPng((FrameworkElement)aw.Content, Path.Combine(dir, "assistwin.png")); for (int k = 0; k < extra.Count; k++) SaveElementPng(extra[k], Path.Combine(dir, $"assist-extra{k}.png")); aw.Close(); if (pages.Length == 1) { panel.Close(); ExitApp(); } };
                 at2.Start();
@@ -661,7 +666,7 @@ public partial class App : Application, IHudHost
         RepairStartupTask();
         _ = Task.Delay(20_000).ContinueWith(_ =>
         {
-            try { Renamed.Finish(Environment.ProcessPath ?? "", Renamed.Folders, Renamed.Pinned, StartsWithWindows); Updater.Tidy(); }
+            try { Renamed.Finish(Environment.ProcessPath ?? "", Renamed.Folders, Renamed.Pinned, StartsWithWindows); Updater.Tidy(); Installed.TellWindows(); }
             catch (Exception ex) { Log(ex); }
         });
         if (_settings.DualNetEnabled && !_dual.Start()) { _settings.DualNetEnabled = false; _settings.Save(); }
@@ -677,7 +682,7 @@ public partial class App : Application, IHudHost
         else if (!silent || RestoreNote != null) OpenPanel(RestoreNote != null || e.Args.Contains("--general") ? "general" : null);
     }
 
-    // ---------- Backup of GameHUD's own files ----------
+    // ---------- Backup of Vitrio's own files ----------
 
     /// <summary>What came of a restore at this start, for the page to show.</summary>
     public string? RestoreNote { get; private set; }
@@ -691,7 +696,7 @@ public partial class App : Application, IHudHost
 
     public bool SameHardware(BackupInfo info) => info.Board != "" && info.Gpu is not ("" or "GPU") && info.Board == _hw.BoardName && info.Gpu == Hw.GpuName;
 
-    /// <summary>Restarts GameHUD, which puts the backup in place first.</summary>
+    /// <summary>Restarts Vitrio, which puts the backup in place first.</summary>
     public void RestoreFrom(string file, bool sameHardware)
     {
         _settings.Save();
@@ -712,12 +717,18 @@ public partial class App : Application, IHudHost
 
     void ListenForShowRequests()
     {
-        EventWaitHandle ev;
-        try { ev = new EventWaitHandle(false, EventResetMode.AutoReset, @"Global\GameHUD_Show"); }
+        try
+        {
+            var quit = new EventWaitHandle(false, EventResetMode.AutoReset, Installed.QuitEvent);
+            new Thread(() => { quit.WaitOne(); Dispatcher.BeginInvoke(ExitApp); }) { IsBackground = true }.Start();
+        }
+        catch (Exception ex) { Log(ex); } // then the setup asks the user to close the program
+        EventWaitHandle[] ev;
+        try { ev = new[] { @"Global\Vitrio_Show", Renamed.ShowBefore }.Select(n => new EventWaitHandle(false, EventResetMode.AutoReset, n)).ToArray(); }
         catch (Exception ex) { Log(ex); return; } // only means a second launch can't pop this window open
         var t = new Thread(() =>
         {
-            while (ev.WaitOne()) Dispatcher.BeginInvoke(() => OpenPanel());
+            while (WaitHandle.WaitAny(ev) >= 0) Dispatcher.BeginInvoke(() => OpenPanel());
         }) { IsBackground = true };
         t.Start();
     }
@@ -1183,7 +1194,7 @@ public partial class App : Application, IHudHost
     {
         if (File.Exists(GpuTuner.PendingFile))
         {
-            // Overclocked settings went on and GameHUD never got to a clean exit or 3 calm minutes: most likely a crash.
+            // Overclocked settings went on and Vitrio never got to a clean exit or 3 calm minutes: most likely a crash.
             GpuTuner.ClearPending();
             bool atStart = _settings.GpuApplyAtStart && _settings.GpuActive >= 0 && _settings.GpuProfiles[_settings.GpuActive].Overclocks;
             bool inGame = _settings.GpuGameProfile >= 0 && _settings.GpuProfiles[_settings.GpuGameProfile].Overclocks;
@@ -1698,14 +1709,16 @@ public partial class App : Application, IHudHost
 
     // ---------- Startup with Windows (scheduled task: starts elevated without a UAC prompt) ----------
 
-    public bool StartupEnabled() => RunSchtasks(out _, "/Query", "/TN", "GameHUD") == 0;
+    const string TaskName = "Vitrio";
+    static bool TaskThere(string name) => RunSchtasks(out _, "/Query", "/TN", name) == 0;
+    public bool StartupEnabled() => TaskThere(TaskName) || TaskThere(Renamed.Was);
 
     public void SetStartup(bool on)
     {
         if (on) Flash(CreateStartupTask() ? Tr("رح يشتغل لحاله مع ويندوز") : Tr("ما زبط تفعيل التشغيل مع ويندوز"));
         else
         {
-            RunSchtasks(out _, "/Delete", "/TN", "GameHUD", "/F");
+            foreach (var name in new[] { TaskName, Renamed.Was }) RunSchtasks(out _, "/Delete", "/TN", name, "/F");
             Flash(Tr("ما رح يشتغل مع ويندوز"));
         }
         Tick();
@@ -1722,11 +1735,11 @@ public partial class App : Application, IHudHost
         {
             using var me = System.Security.Principal.WindowsIdentity.GetCurrent();
             dynamic root = TaskRoot();
-            root.RegisterTask("GameHUD", StartupTask(exe, me.User!.Value, true), 6 /* create or update */, null, null, 3 /* as the one signed in */);
+            root.RegisterTask(TaskName, StartupTask(exe, me.User!.Value, true), 6 /* create or update */, null, null, 3 /* as the one signed in */);
             return true;
         }
         catch (Exception ex) { Log(ex); }
-        return RunSchtasks(out _, "/Create", "/TN", "GameHUD", "/TR", $"\"{exe}\" --tray", "/SC", "ONLOGON", "/RL", "HIGHEST", "/F") == 0;
+        return RunSchtasks(out _, "/Create", "/TN", TaskName, "/TR", $"\"{exe}\" --tray", "/SC", "ONLOGON", "/RL", "HIGHEST", "/F") == 0;
     }
 
     static dynamic TaskRoot()
@@ -1756,10 +1769,16 @@ public partial class App : Application, IHudHost
     /// <summary>If the startup task points at an old copy of the exe, or still has Windows' time limit, make it anew.</summary>
     void RepairStartupTask()
     {
-        if (!StartupEnabled()) return;
+        if (TaskThere(Renamed.Was))
+        {
+            // The one with the old name goes only when the new one is there.
+            if (CreateStartupTask()) RunSchtasks(out _, "/Delete", "/TN", Renamed.Was, "/F");
+            return;
+        }
+        if (!TaskThere(TaskName)) return;
         try
         {
-            string xml = TaskRoot().GetTask("GameHUD").Xml, exe = Environment.ProcessPath ?? "";
+            string xml = TaskRoot().GetTask(TaskName).Xml, exe = Environment.ProcessPath ?? "";
             if (!xml.Contains(System.Security.SecurityElement.Escape(exe), StringComparison.OrdinalIgnoreCase) || !xml.Contains("<ExecutionTimeLimit>PT0S<") || !xml.Contains("<Priority>5<")) CreateStartupTask();
         }
         catch (Exception ex) { Log(ex); }
@@ -1768,9 +1787,19 @@ public partial class App : Application, IHudHost
     /// <summary>Whether the task that starts us with Windows leads to this file. If it can't be asked, say yes: then the file stays.</summary>
     bool StartsWithWindows(string exe)
     {
-        if (!StartupEnabled()) return false;
-        try { return ((string)TaskRoot().GetTask("GameHUD").Xml).Contains(System.Security.SecurityElement.Escape(exe), StringComparison.OrdinalIgnoreCase); }
+        try { return new[] { TaskName, Renamed.Was }.Any(n => TaskThere(n) && ((string)TaskRoot().GetTask(n).Xml).Contains(System.Security.SecurityElement.Escape(exe), StringComparison.OrdinalIgnoreCase)); }
         catch (Exception ex) { Log(ex); return true; }
+    }
+
+    /// <summary>For when the program is uninstalled. A task that starts another copy stays.</summary>
+    public static void ForgetStartupTask(string exe)
+    {
+        foreach (var name in new[] { TaskName, Renamed.Was })
+        {
+            string xml;
+            try { xml = TaskRoot().GetTask(name).Xml; } catch (Exception) { continue; }
+            if (xml.Contains(System.Security.SecurityElement.Escape(exe), StringComparison.OrdinalIgnoreCase)) RunSchtasks(out _, "/Delete", "/TN", name, "/F");
+        }
     }
 
     static int RunSchtasks(out string output, params string[] args)
@@ -1891,7 +1920,7 @@ public partial class App : Application, IHudHost
                 log.AppendLine("shutdownOn: " + await Post("123456", "shutdownOn", null) + " setting=" + _settings.ShutdownWhenDone);
                 log.AppendLine("shutdownOff: " + await Post("123456", "shutdownOff", null) + " setting=" + _settings.ShutdownWhenDone);
                 log.AppendLine("pause again: " + await Post("123456", "pause", "Epic Games") + " -> " + Frozen());
-                DownloadWatcher.ResumeLeftovers(); // what a restarted GameHUD does
+                DownloadWatcher.ResumeLeftovers(); // what a restarted Vitrio does
                 log.AppendLine("after crash recovery: " + Frozen() + ", file left: " + File.Exists(Path.Combine(Settings.Dir, "paused-downloads.json")));
                 await Dispatcher.InvokeAsync(() => _downloads!.ResumeAll());
                 for (int i = 1; i <= 5; i++) log.AppendLine($"wrong pin {i}: " + await Post("11111" + i, "pause", "Epic Games"));
@@ -2233,7 +2262,7 @@ public partial class App : Application, IHudHost
         {
             Settings.NoSave = true;
             GameAssistant.Trace = L;
-            if (Environment.GetEnvironmentVariable("GAMEHUD_AIMODEL") is { Length: > 0 } force) { _settings.AiAutoModel = false; _settings.AiModel = force; }
+            if (Environment.GetEnvironmentVariable("VITRIO_AIMODEL") is { Length: > 0 } force) { _settings.AiAutoModel = false; _settings.AiModel = force; }
             L("models: " + string.Join(", ", await GameAssistant.Models(_settings)));
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(180));
             var sw = System.Diagnostics.Stopwatch.StartNew();
@@ -2273,7 +2302,7 @@ public partial class App : Application, IHudHost
 
     /// <summary>
     /// --chattest &lt;out&gt; &lt;game&gt; &lt;a.jpg&gt; &lt;question&gt; &lt;b.jpg&gt; &lt;question&gt;: asks, saves, reads the chat back from disk as after
-    /// a restart, and asks again with another picture. Needs GAMEHUD_CHATS, so the real chats aren't touched.
+    /// a restart, and asks again with another picture. Needs VITRIO_CHATS, so the real chats aren't touched.
     /// </summary>
     async void ChatTest(string outFile, string game, string imgA, string askA, string imgB, string askB)
     {
@@ -2281,7 +2310,7 @@ public partial class App : Application, IHudHost
         void L(string x) { lock (log) { log.AppendLine(x); File.WriteAllText(outFile, log.ToString()); } }
         try
         {
-            if (AiChats.TestRoot == null) { L("GAMEHUD_CHATS isn't set"); return; }
+            if (AiChats.TestRoot == null) { L("VITRIO_CHATS isn't set"); return; }
             Settings.NoSave = true;
             GameAssistant.Trace = x => { if (!x.StartsWith("  data")) L(x); };
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(100));
@@ -2321,7 +2350,7 @@ public partial class App : Application, IHudHost
             return string.Join(",", p.Threads.Cast<System.Diagnostics.ProcessThread>().Take(3)
                 .Select(t => t.ThreadState == System.Diagnostics.ThreadState.Wait ? t.WaitReason.ToString() : t.ThreadState.ToString()));
         }
-        var game = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("waitfor.exe", "GameHUDBoostTest /t 60") { CreateNoWindow = true, UseShellExecute = false })!;
+        var game = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("waitfor.exe", "VitrioBoostTest /t 60") { CreateNoWindow = true, UseShellExecute = false })!;
         var pad = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("ping.exe", "-t 127.0.0.1") { CreateNoWindow = true, UseShellExecute = false })!;
         Thread.Sleep(1500);
         var s = new Settings { BoostEnabled = true, BoostPriority = false, BoostFreezeDownloaders = false, BoostFreezeApps = new() { "PING" } };
@@ -2367,15 +2396,15 @@ public partial class App : Application, IHudHost
     bool _cleanedUp;
 
     /// <summary>
-    /// Everything that must happen before GameHUD goes away — also when Windows shuts down or logs off
+    /// Everything that must happen before Vitrio goes away — also when Windows shuts down or logs off
     /// (then there's no "exit" click): unfreeze apps and downloads, save the session and play time,
     /// give Windows its proxy settings back.
     /// </summary>
-    /// <summary>Lightning on the PC's lights, once per boot, when GameHUD starts with Windows.</summary>
+    /// <summary>Lightning on the PC's lights, once per boot, when Vitrio starts with Windows.</summary>
     static void StartWelcomeLight()
     {
         if (Environment.TickCount64 > 10 * 60_000) return;   // not a fresh start (e.g. restarted after an update)
-        string mark = Path.Combine(Path.GetTempPath(), "GameHUD-welcome.txt");
+        string mark = Path.Combine(Path.GetTempPath(), "Vitrio-welcome.txt");
         string boot = DateTime.Now.AddMilliseconds(-Environment.TickCount64).ToString("yyyyMMddHHmm");
         try { if (File.Exists(mark) && File.ReadAllText(mark) == boot) return; File.WriteAllText(mark, boot); } catch { }
         _ = Task.Run(() => WelcomeLight.Play(true));
@@ -2421,7 +2450,7 @@ public partial class App : Application, IHudHost
     protected override void OnExit(ExitEventArgs e)
     {
         Cleanup();
-        if (Missing is { IsEmpty: false } && Environment.GetEnvironmentVariable("GAMEHUD_LANGLOG") is { Length: > 0 } log) File.AppendAllLines(log, Missing.Keys.Select(k => Code + " " + k.Replace("\n", "\\n")));
+        if (Missing is { IsEmpty: false } && Environment.GetEnvironmentVariable("VITRIO_LANGLOG") is { Length: > 0 } log) File.AppendAllLines(log, Missing.Keys.Select(k => Code + " " + k.Replace("\n", "\\n")));
         base.OnExit(e);
     }
 }

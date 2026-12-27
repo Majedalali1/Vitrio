@@ -3,7 +3,7 @@ using System.IO.Compression;
 using System.Text.RegularExpressions;
 using Microsoft.Win32;
 
-namespace GameHUD;
+namespace Vitrio;
 
 /// <summary>A game's save folder and its backups.</summary>
 public sealed class SaveTarget
@@ -17,13 +17,13 @@ public sealed class SaveTarget
 }
 
 /// <summary>
-/// Copies of games' save files (zip per copy) in Documents\GameHUD Save Backups: automatically when a game
+/// Copies of games' save files (zip per copy) in Documents\Vitrio Save Backups: automatically when a game
 /// starts, or by hand, and put back with one click. The newest copies are kept, older ones are removed.
 /// </summary>
 public static class SaveBackups
 {
     public const int Keep = 15;
-    public static readonly string Root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "GameHUD Save Backups");
+    public static string Root => Renamed.Saves;
     const long MaxBytes = 1_500_000_000; // bigger than this isn't a save folder
 
     static string Local => Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);

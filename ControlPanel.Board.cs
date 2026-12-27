@@ -6,7 +6,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Shapes;
 
-namespace GameHUD;
+namespace Vitrio;
 
 /// <summary>Motherboard fan headers (CPU fan, pump, case fans): what FAN XPERT / Armoury Crate do, through the board's own chip.</summary>
 public partial class ControlPanel

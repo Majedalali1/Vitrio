@@ -8,7 +8,7 @@ using System.Text.Json;
 using Microsoft.Win32;
 using LibreHardwareMonitor.Hardware;
 
-namespace GameHUD;
+namespace Vitrio;
 
 /// <summary>
 /// What a fan header was set to before we touched it. The sensor library remembers that in the memory of the program that
@@ -148,7 +148,8 @@ public static class FanGuard
     public const int CardFixed = 1, CardCurve = 2;
 
     static readonly object Lock = new();
-    static string _dir = Settings.Dir;
+    static string? _own;
+    static string _dir { get => _own ?? Settings.Dir; set => _own = value; }
     static bool _test, _fake;
     static MemoryMappedFile? _shared;
     static MemoryMappedViewAccessor? _say;
@@ -159,8 +160,8 @@ public static class FanGuard
     static int _tries;
 
     static string HeldFile => Path.Combine(_dir, "fans-held.json");
-    static string Shared(int pid) => $@"Local\GameHUD_Fans_{pid}";
-    static string Watch(int pid) => $@"Local\GameHUD_FanGuard_{pid}";
+    static string Shared(int pid) => $@"Local\Vitrio_Fans_{pid}";
+    static string Watch(int pid) => $@"Local\Vitrio_FanGuard_{pid}";
 
     /// <summary>The guard of that program, or 0. For --fantest.</summary>
     public static int Of(int pid)
@@ -342,7 +343,13 @@ public static class FanGuard
     /// <summary>Only one process at a time puts fans back, so an old guard can't take away what a new start has just set.</summary>
     static bool Alone(Func<bool> work)
     {
-        using var one = new Mutex(false, _test ? @"Local\GameHUD_FanTestGiveBack" : @"Global\GameHUD_FanGiveBack");
+        if (!_test) return Alone(Renamed.FansBefore, () => Alone(@"Global\Vitrio_FanGiveBack", work)); // the guard of a copy up to 3.3 may still be at it
+        return Alone(@"Local\Vitrio_FanTestGiveBack", work);
+    }
+
+    static bool Alone(string name, Func<bool> work)
+    {
+        using var one = new Mutex(false, name);
         try { if (!one.WaitOne(20_000)) return false; } catch (AbandonedMutexException) { }
         try { return work(); }
         finally { one.ReleaseMutex(); }

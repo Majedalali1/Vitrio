@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text.Json.Serialization;
 
-namespace GameHUD;
+namespace Vitrio;
 
 /// <summary>A place that prayer times are worked out for.</summary>
 public sealed class PrayerCity

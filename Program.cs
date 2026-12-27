@@ -1,6 +1,6 @@
 using System.Runtime.CompilerServices;
 
-namespace GameHUD;
+namespace Vitrio;
 
 public static class Program
 {
@@ -16,6 +16,8 @@ public static class Program
         if (args.Length > 0 && args[0].StartsWith("--fantest")) return FanTest.Run(args);
         if (args.Length > 1 && args[0] == "--cputest") return FanTest.Cpu(args[1]);
         if (args.Length > 1 && args[0] == "--renametest") return Renamed.Test(args);
+        if (args.Length > 0 && args[0] is "--setup-done" or "--setup-remove") return Installed.Run(args);
+        if (Renamed.Usual(args) && Installed.HandOver(Environment.ProcessPath ?? "", args)) return 0;
         if (Renamed.Usual(args) && Renamed.MoveOver(Environment.ProcessPath ?? "", args)) return 0;
         return Hud();
     }

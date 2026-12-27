@@ -2,7 +2,7 @@ using System.Diagnostics;
 using System.IO;
 using Microsoft.Win32;
 
-namespace GameHUD;
+namespace Vitrio;
 
 /// <summary>A program Windows starts at sign-in (Run keys and Startup folders).</summary>
 public sealed class StartupItem
@@ -53,7 +53,7 @@ public static class StartupApps
         foreach (var it in items)
             if (it.ExePath != null) it.RamBytes = ram.GetValueOrDefault(Path.GetFileNameWithoutExtension(it.ExePath));
 
-        return items.Where(i => !i.Name.Contains("GameHUD", StringComparison.OrdinalIgnoreCase) && !i.Name.Contains("Vitrio", StringComparison.OrdinalIgnoreCase))
+        return items.Where(i => !i.Name.Contains("Vitrio", StringComparison.OrdinalIgnoreCase) && !i.Name.Contains(Renamed.Was, StringComparison.OrdinalIgnoreCase))
                     .OrderByDescending(i => i.Enabled).ThenByDescending(i => i.RamBytes).ToList();
     }
 
@@ -105,7 +105,7 @@ public static class StartupApps
                 try
                 {
                     string name = task.Name;
-                    if (name.Contains("GameHUD", StringComparison.OrdinalIgnoreCase) || name.Contains("Vitrio", StringComparison.OrdinalIgnoreCase)) continue;
+                    if (name.Contains("Vitrio", StringComparison.OrdinalIgnoreCase) || name.Contains(Renamed.Was, StringComparison.OrdinalIgnoreCase)) continue;
                     dynamic def = task.Definition;
                     bool atStart = false;
                     foreach (dynamic trig in def.Triggers)

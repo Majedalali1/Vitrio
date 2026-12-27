@@ -1,7 +1,7 @@
 using System.IO;
 using System.Runtime.InteropServices;
 
-namespace GameHUD;
+namespace Vitrio;
 
 /// <summary>A graphics card a wallpaper can run on.</summary>
 public sealed record GpuInfo(string Name, long Luid, bool Integrated, long MemoryMB, string Vendor);

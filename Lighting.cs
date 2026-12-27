@@ -3,7 +3,7 @@ using System.IO;
 using System.Net.Sockets;
 using System.Text;
 
-namespace GameHUD;
+namespace Vitrio;
 
 /// <summary>
 /// A lightning strike across the PC's lights when Windows starts, then the lights go back to what
@@ -167,7 +167,7 @@ sealed class OpenRgb : IDisposable
         _s.ReadTimeout = _s.WriteTimeout = 3000;
         Send(0, 40, BitConverter.GetBytes(3u));
         _proto = Math.Min(3u, BitConverter.ToUInt32(Receive(40), 0));
-        Send(0, 50, Encoding.ASCII.GetBytes("GameHUD\0"));
+        Send(0, 50, Encoding.ASCII.GetBytes("Vitrio\0"));
     }
 
     public void Dispose() { try { _tcp.Dispose(); } catch { } }

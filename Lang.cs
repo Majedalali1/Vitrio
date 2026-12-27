@@ -1,4 +1,4 @@
-global using static GameHUD.Lang;
+global using static Vitrio.Lang;
 using System.Collections.Concurrent;
 using System.Globalization;
 using System.IO;
@@ -6,7 +6,7 @@ using System.Text.Json;
 using System.Windows;
 using System.Windows.Markup;
 
-namespace GameHUD;
+namespace Vitrio;
 
 /// <summary>
 /// The program's language. Every text is written in the code in the Syrian dialect, inside Tr("…") or Tf($"…"); the other languages are
@@ -19,7 +19,7 @@ public static class Lang
     public static readonly (string Id, string Name)[] All = { (Dialect, "عربي (عامي)"), (Formal, "العربية الفصحى"), (English, "English") };
 
     /// <summary>Texts asked for that the table doesn't have (kept only while testing).</summary>
-    public static readonly ConcurrentDictionary<string, byte>? Missing = Environment.GetEnvironmentVariable("GAMEHUD_LANG") != null ? new() : null;
+    public static readonly ConcurrentDictionary<string, byte>? Missing = Environment.GetEnvironmentVariable("VITRIO_LANG") != null ? new() : null;
 
     public static readonly string Code = Find();
     static readonly Dictionary<string, string>? Words = Load(Code);
@@ -52,11 +52,11 @@ public static class Lang
 
     static string Find()
     {
-        if (Environment.GetEnvironmentVariable("GAMEHUD_LANG") is { } set && All.Any(l => l.Id == set)) return set;
+        if (Environment.GetEnvironmentVariable("VITRIO_LANG") is { } set && All.Any(l => l.Id == set)) return set;
         try
         {
             // Not from Settings: its own texts may be what is asking.
-            string file = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "GameHUD", "settings.json");
+            string file = Path.Combine(Renamed.Data, "settings.json");
             if (File.Exists(file))
             {
                 using var doc = JsonDocument.Parse(File.ReadAllText(file), new() { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip });

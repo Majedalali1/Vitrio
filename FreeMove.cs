@@ -2,7 +2,7 @@ using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Interop;
 
-namespace GameHUD;
+namespace Vitrio;
 
 /// <summary>
 /// WPF stops drawing at every step of a window that's dragged, starts again, and waits for the graphics card both times. With glass,

@@ -4,7 +4,7 @@ using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using Microsoft.Win32;
 
-namespace GameHUD;
+namespace Vitrio;
 
 /// <summary>Something that can be cleaned, with how much it would free.</summary>
 public sealed class CleanItem
@@ -125,7 +125,7 @@ public static class Cleanup
 
     // ---------- folders left behind by uninstalled programs ----------
 
-    static readonly Regex Keep = new(@"^(Microsoft.*|Windows.*|Common Files|Internet Explorer|Reference Assemblies|MSBuild|dotnet|Package Cache|Packages|NVIDIA.*|AMD|ATI.*|Intel|Realtek|ASUS|ModifiableWindowsApps|WindowsApps|Uninstall Information|USOShared|USOPrivate|ssh|regid.*|Application Verifier|Steam|Epic Games|EA Games|Electronic Arts|Ubisoft|Rockstar Games|GOG Galaxy|GameHUD|PawnIO|Git|nodejs|Python.*|Docker|VS Code|IIS.*|Mozilla Maintenance Service|Google|Lian-Li|LianLi|OpenRGB|Origin|Battle\.net|Riot.*|Proton|WinRAR|7-Zip|VideoLAN|obs-studio|Blackmagic Design|Adobe|Thermalright|Package.*|SoftwareDistribution|Comms|Desktop|Templates|Start Menu|Documents|Application Data|Default.*|regid)$", RegexOptions.IgnoreCase);
+    static readonly Regex Keep = new(@"^(Microsoft.*|Windows.*|Common Files|Internet Explorer|Reference Assemblies|MSBuild|dotnet|Package Cache|Packages|NVIDIA.*|AMD|ATI.*|Intel|Realtek|ASUS|ModifiableWindowsApps|WindowsApps|Uninstall Information|USOShared|USOPrivate|ssh|regid.*|Application Verifier|Steam|Epic Games|EA Games|Electronic Arts|Ubisoft|Rockstar Games|GOG Galaxy|Vitrio|PawnIO|Git|nodejs|Python.*|Docker|VS Code|IIS.*|Mozilla Maintenance Service|Google|Lian-Li|LianLi|OpenRGB|Origin|Battle\.net|Riot.*|Proton|WinRAR|7-Zip|VideoLAN|obs-studio|Blackmagic Design|Adobe|Thermalright|Package.*|SoftwareDistribution|Comms|Desktop|Templates|Start Menu|Documents|Application Data|Default.*|regid)$", RegexOptions.IgnoreCase);
 
     /// <summary>
     /// Folders in Program Files / ProgramData that no installed program, service or running process points at,

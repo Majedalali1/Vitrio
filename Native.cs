@@ -1,7 +1,7 @@
 using System.Runtime.InteropServices;
 using System.Text;
 
-namespace GameHUD;
+namespace Vitrio;
 
 public static class Native
 {

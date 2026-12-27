@@ -6,7 +6,7 @@ using System.Windows.Controls;
 using System.Windows.Interop;
 using System.Windows.Media;
 
-namespace GameHUD;
+namespace Vitrio;
 
 public partial class App
 {
@@ -14,7 +14,7 @@ public partial class App
 
     /// <summary>
     /// --smoothtest folder: how soon a page has its glass, how soon a menu is there, and how evenly the panel is drawn while it's
-    /// dragged and scrolled. GAMEHUD_PRIO=below: as a program that Windows' own start task runs. Only windows made here are looked at.
+    /// dragged and scrolled. VITRIO_PRIO=below: as a program that Windows' own start task runs. Only windows made here are looked at.
     /// </summary>
     async Task SmoothTest(string dir)
     {
@@ -27,22 +27,22 @@ public partial class App
         {
             Pace.AsStartTask();
             var was = Pace.Now();
-            if (Environment.GetEnvironmentVariable("GAMEHUD_PRIO") != "below")
+            if (Environment.GetEnvironmentVariable("VITRIO_PRIO") != "below")
             {
                 Pace.Set(false);
                 Is("as important as any other program, also for the disk and the memory", Pace.Now() == (ProcessPriorityClass.Normal, 2, 5), $"{was} -> {Pace.Now()}");
             }
-            string part = Environment.GetEnvironmentVariable("GAMEHUD_PART") ?? "";
-            if (Environment.GetEnvironmentVariable("GAMEHUD_PRIO") == "above") Process.GetCurrentProcess().PriorityClass = ProcessPriorityClass.AboveNormal;
-            if (Environment.GetEnvironmentVariable("GAMEHUD_PRIO") == "ui") Thread.CurrentThread.Priority = ThreadPriority.AboveNormal;
+            string part = Environment.GetEnvironmentVariable("VITRIO_PART") ?? "";
+            if (Environment.GetEnvironmentVariable("VITRIO_PRIO") == "above") Process.GetCurrentProcess().PriorityClass = ProcessPriorityClass.AboveNormal;
+            if (Environment.GetEnvironmentVariable("VITRIO_PRIO") == "ui") Thread.CurrentThread.Priority = ThreadPriority.AboveNormal;
             var now = DateTime.Now;
             _play = new PlayLog(Enumerable.Range(0, 7).Select(i => new PlayLog.Entry { G = "Game A", S = now.Date.AddDays(-i).AddHours(-5), E = now.Date.AddDays(-i).AddHours(-5).AddMinutes(40 + 30 * i) }).ToList());
-            if (Environment.GetEnvironmentVariable("GAMEHUD_GLASS") is { Length: > 0 } wall) ControlPanel.TestPicture = wall;
+            if (Environment.GetEnvironmentVariable("VITRIO_GLASS") is { Length: > 0 } wall) ControlPanel.TestPicture = wall;
             ControlPanel.Sample = (new() { new LibraryGame { Source = "Steam", Id = "1", Name = "Your game", LastPlayed = now.AddMinutes(-40), Minutes = 3720, Hero = ControlPanel.TestPicture } }, new());
             foreach (bool glass in new[] { true, false })
             {
                 string look = glass ? "glass" : "flat";
-                if (Environment.GetEnvironmentVariable("GAMEHUD_LOOK") is { Length: > 0 } only && only != look) continue;
+                if (Environment.GetEnvironmentVariable("VITRIO_LOOK") is { Length: > 0 } only && only != look) continue;
                 (_settings.Theme, _settings.Glass, _settings.GlassWindows) = ("dark", glass, true);
                 ApplyTheme();
                 GlassBehind.Only = new();

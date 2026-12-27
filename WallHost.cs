@@ -6,7 +6,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
 
-namespace GameHUD;
+namespace Vitrio;
 
 /// <summary>One wallpaper on one screen (or across all of them), as the HUD asks for it.</summary>
 public sealed class WallScreen
@@ -228,7 +228,7 @@ static unsafe class Desktop
     [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern nint GetModuleHandleW(string? name);
 
-    const string Class = "GameHUDWallpaper";
+    const string Class = "VitrioWallpaper";
     static readonly ConcurrentQueue<Action> Work = new();
     static uint _thread;
     static readonly object Gate = new();
@@ -311,7 +311,7 @@ static unsafe class Desktop
         nint instance = GetModuleHandleW(null);
         if (s.Window > 0)
         {
-            nint t = CreateWindowExW(0x08000088, Class, "GameHUD test", 0x80000000, s.X, s.Y, s.Window, s.Window * s.H / Math.Max(1, s.W), 0, 0, instance, 0); // no focus, no taskbar button, on top
+            nint t = CreateWindowExW(0x08000088, Class, "Vitrio test", 0x80000000, s.X, s.Y, s.Window, s.Window * s.H / Math.Max(1, s.W), 0, 0, instance, 0); // no focus, no taskbar button, on top
             return t;
         }
         var (parent, after, raised) = Place();

@@ -5,7 +5,7 @@ using System.Windows.Media;
 using System.Windows.Shapes;
 using System.Windows.Threading;
 
-namespace GameHUD;
+namespace Vitrio;
 
 /// <summary>General → the app's look: a colour wheel for every part of the app, for the dark and the light look each.</summary>
 public partial class ControlPanel

@@ -5,7 +5,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 
-namespace GameHUD;
+namespace Vitrio;
 
 /// <summary>Look → live wallpapers → a picture of your own, brought to life: pick it, choose what moves, look at it, make it.</summary>
 public partial class ControlPanel

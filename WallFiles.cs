@@ -4,7 +4,7 @@ using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 
-namespace GameHUD;
+namespace Vitrio;
 
 /// <summary>What can be a wallpaper, and how to open it.</summary>
 public static unsafe class WallFiles

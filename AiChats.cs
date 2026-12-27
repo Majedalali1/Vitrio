@@ -3,7 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 
-namespace GameHUD;
+namespace Vitrio;
 
 /// <summary>One line of the chat with the game assistant.</summary>
 public sealed class AiTurn
@@ -51,9 +51,9 @@ public sealed record AiChatInfo(string Dir, string Game, int Questions, DateTime
 public static class AiChats
 {
     /// <summary>Test runs keep their chats elsewhere.</summary>
-    public static string? TestRoot = Environment.GetEnvironmentVariable("GAMEHUD_CHATS");
+    public static string? TestRoot = Environment.GetEnvironmentVariable("VITRIO_CHATS");
 
-    public static string Root => TestRoot ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "GameHUD", "chats");
+    public static string Root => TestRoot ?? Path.Combine(Renamed.Data, "chats");
 
     static readonly object Gate = new();
     static readonly JsonSerializerOptions Json = new() { WriteIndented = true, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };

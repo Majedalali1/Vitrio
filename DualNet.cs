@@ -7,7 +7,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using Microsoft.Win32;
 
-namespace GameHUD;
+namespace Vitrio;
 
 /// <summary>One internet connection (Wi-Fi, cable, USB-tethered phone…).</summary>
 public sealed class NetLine
@@ -29,7 +29,7 @@ public sealed class NetLine
 /// through the line that has the most room, so the lines' speeds add up.
 ///
 /// Safety: Windows is pointed at the proxy through an auto-config (PAC) script that this same proxy serves
-/// and that ends in "DIRECT". If GameHUD is closed or crashes, the script can't be fetched and Windows
+/// and that ends in "DIRECT". If Vitrio is closed or crashes, the script can't be fetched and Windows
 /// simply connects directly — the internet never breaks. The old settings are restored when it stops.
 /// </summary>
 public sealed class DualNet : IDisposable
@@ -141,7 +141,7 @@ public sealed class DualNet : IDisposable
             };
             _s.Save();
         }
-        k.SetValue("AutoConfigURL", $"http://127.0.0.1:{Port}/gamehud.pac?{Environment.TickCount64}");
+        k.SetValue("AutoConfigURL", $"http://127.0.0.1:{Port}/vitrio.pac?{Environment.TickCount64}");
         NotifyWindows();
     }
 

@@ -9,7 +9,7 @@ using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 using System.Windows.Threading;
 
-namespace GameHUD;
+namespace Vitrio;
 
 public interface IHudHost
 {
@@ -60,7 +60,7 @@ public interface IHudHost
     string? RestoreNote { get; }
     Task BackupTo(string file);
     bool SameHardware(BackupInfo info);
-    /// <summary>Restarts GameHUD with the backup's settings.</summary>
+    /// <summary>Restarts Vitrio with the backup's settings.</summary>
     void RestoreFrom(string file, bool sameHardware);
     void ReopenPanel(string? page = null);
     /// <summary>Opens a saved assistant chat (its folder) beside the panel.</summary>

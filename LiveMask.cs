@@ -1,4 +1,4 @@
-namespace GameHUD;
+namespace Vitrio;
 
 /// <summary>Finds out what in a picture can move, for pictures that came without a mask: the sky by its smoothness from the top down, fire by its colour, and how near everything is by its height.</summary>
 public static class LiveMask

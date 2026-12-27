@@ -9,7 +9,7 @@ using System.Text.RegularExpressions;
 using Drawing = System.Drawing;
 using DrawingImaging = System.Drawing.Imaging;
 
-namespace GameHUD;
+namespace Vitrio;
 
 /// <summary>
 /// The in-game assistant: a screenshot of the game plus a question, sent to Google's Gemini (free tier), with
@@ -21,7 +21,7 @@ public static class GameAssistant
     public const string DefaultModel = "gemini-3.8-flash";
     static readonly string[] FallbackModels = { "gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite" };
     /// <summary>Test runs only: a stand-in server on this PC. The real key is never sent to it.</summary>
-    static readonly string? TestApi = Environment.GetEnvironmentVariable("GAMEHUD_AIAPI") is { } t && t.StartsWith("http://127.0.0.1:") ? t : null;
+    static readonly string? TestApi = Environment.GetEnvironmentVariable("VITRIO_AIAPI") is { } t && t.StartsWith("http://127.0.0.1:") ? t : null;
     static readonly string Api = TestApi ?? "https://generativelanguage.googleapis.com/v1beta";
 
     /// <summary>Sent through onText when an answer broke off and starts over: forget what was written so far.</summary>
@@ -34,7 +34,7 @@ public static class GameAssistant
 
     static GameAssistant()
     {
-        Wiki.DefaultRequestHeaders.UserAgent.ParseAdd("GameHUD/2.3 (game helper)");
+        Wiki.DefaultRequestHeaders.UserAgent.ParseAdd("Vitrio/2.3 (game helper)");
     }
 
     // ---------- the key, kept encrypted for this Windows user ----------
@@ -68,7 +68,7 @@ public static class GameAssistant
         {
             var input = new Blob { Size = data.Length, Data = h.AddrOfPinnedObject() };
             var output = new Blob();
-            bool ok = protect ? CryptProtectData(ref input, "GameHUD", IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, 1, ref output)
+            bool ok = protect ? CryptProtectData(ref input, "Vitrio", IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, 1, ref output)
                               : CryptUnprotectData(ref input, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, 1, ref output);
             if (!ok) throw new InvalidOperationException("DPAPI " + Marshal.GetLastWin32Error());
             var result = new byte[output.Size];

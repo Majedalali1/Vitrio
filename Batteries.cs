@@ -2,7 +2,7 @@ using System.IO;
 using System.Runtime.InteropServices;
 using Microsoft.Win32.SafeHandles;
 
-namespace GameHUD;
+namespace Vitrio;
 
 /// <summary>One wireless device's battery.</summary>
 /// <param name="Kind">"mouse", "pad", "keyboard", "headset" or "other" — picks the icon.</param>

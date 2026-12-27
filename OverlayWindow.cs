@@ -5,7 +5,7 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 
-namespace GameHUD;
+namespace Vitrio;
 
 /// <summary>Transparent, click-through, always-on-top HUD. Never takes focus from the game.</summary>
 public sealed class OverlayWindow : Window

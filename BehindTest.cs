@@ -5,14 +5,14 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 
-namespace GameHUD;
+namespace Vitrio;
 
 public partial class App
 {
     /// <summary>
     /// --behindtest folder: does the glass take the colours of the windows behind the panel, how soon, and what does it cost; do the
     /// menus look like the panel; what the home page tells of each day. Only windows made here are ever looked at, never the
-    /// user's, and the play time is made up. GAMEHUD_GLASS: the wallpaper to use. Nothing is saved.
+    /// user's, and the play time is made up. VITRIO_GLASS: the wallpaper to use. Nothing is saved.
     /// </summary>
     async Task BehindTest(string dir)
     {
@@ -34,13 +34,13 @@ public partial class App
             Is("a day: opened again within minutes is one stretch", d6.First(g => g.Game == "Game A").Times.Count == 1 && Math.Abs(d6.First(g => g.Game == "Game A").Minutes - 37) < .01);
             Is("a day without a game is empty", _play.Day(At(2, 0)).Count == 0 && _play.Day(At(5, 0)).Count == 0);
 
-            if (Environment.GetEnvironmentVariable("GAMEHUD_GLASS") is { Length: > 0 } wall) ControlPanel.TestPicture = wall;
+            if (Environment.GetEnvironmentVariable("VITRIO_GLASS") is { Length: > 0 } wall) ControlPanel.TestPicture = wall;
             ControlPanel.Sample = (new() { new LibraryGame { Source = "Steam", Id = "1", Name = Lang.Rtl ? "لعبتك" : "Your game", LastPlayed = now.AddMinutes(-40), Minutes = 3720, Hero = ControlPanel.TestPicture } }, new());
             Is("this Windows can do it", GlassBehind.Can);
             using var gpu = new VideoGpu(Dx.Cards().First().Luid);
             foreach (bool dark in new[] { true, false })
             {
-                if (Environment.GetEnvironmentVariable("GAMEHUD_LOOK") is { Length: > 0 } only && only != (dark ? "dark" : "light")) continue;
+                if (Environment.GetEnvironmentVariable("VITRIO_LOOK") is { Length: > 0 } only && only != (dark ? "dark" : "light")) continue;
                 string look = dark ? "dark" : "light";
                 _settings.Theme = look; _settings.Glass = true; _settings.GlassWindows = true;
                 ApplyTheme();
@@ -195,7 +195,7 @@ public partial class App
                 }
             }
 
-            if (Environment.GetEnvironmentVariable("GAMEHUD_LOOK") is null or "" or "flat")
+            if (Environment.GetEnvironmentVariable("VITRIO_LOOK") is null or "" or "flat")
             {
                 // Without glass: the same menus as plain cards, and nothing is looked at
                 _settings.Theme = "dark"; _settings.Glass = false;

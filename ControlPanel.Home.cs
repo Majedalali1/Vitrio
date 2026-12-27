@@ -3,7 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 
-namespace GameHUD;
+namespace Vitrio;
 
 /// <summary>The home page: the PC at a glance, the last game, the card's profile, and anything that needs you.</summary>
 public partial class ControlPanel

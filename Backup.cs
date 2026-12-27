@@ -4,19 +4,19 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
-namespace GameHUD;
+namespace Vitrio;
 
 public sealed record BackupInfo(DateTime When, string Version, string Board, string Gpu, int Chats, int Plays, int Themes);
 
 /// <summary>
-/// One file (a zip) with everything GameHUD knows: settings, themes, play time, sessions and the assistant's chats.
+/// One file (a zip) with everything Vitrio knows: settings, themes, play time, sessions and the assistant's chats.
 /// Left out: what belongs to this PC or is secret (the Gemini key, the phone link and its code, proxy settings).
 /// Restoring replaces the settings and only ever adds to the history: no chat or play time is lost by it.
-/// It's applied when GameHUD starts, before anything has read those files.
+/// It's applied when Vitrio starts, before anything has read those files.
 /// </summary>
 public static class Backup
 {
-    public const string Extension = ".gamehud";
+    public const string Extension = ".vitrio";
     const int Format = 1;
     const string Settings_ = "settings.json", About = "about.json";
     static readonly string[] History = { "playtime.json", "sessions.json", "speedtests.json" };
@@ -68,7 +68,7 @@ public static class Backup
                     }
                 Put(zip, About, JsonSerializer.SerializeToUtf8Bytes(new JsonObject
                 {
-                    ["App"] = "GameHUD", ["Format"] = Format, ["When"] = DateTime.Now, ["Version"] = Updater.Current.ToString(3), ["Board"] = board, ["Gpu"] = gpu,
+                    ["App"] = "Vitrio", ["Format"] = Format, ["When"] = DateTime.Now, ["Version"] = Updater.Current.ToString(3), ["Board"] = board, ["Gpu"] = gpu,
                     ["Chats"] = talks, ["Plays"] = plays, ["Themes"] = (settings["MyThemes"] as JsonArray)?.Count ?? 0,
                 }, Json));
             }
@@ -91,7 +91,7 @@ public static class Backup
         try
         {
             using var zip = ZipFile.OpenRead(file);
-            if (Parse(zip, About) is not JsonObject about || (string?)about["App"] != "GameHUD") return (null, Tr("هالملف مو نسخة احتياطية من Vitrio."));
+            if (Parse(zip, About) is not JsonObject about || (string?)about["App"] is not ("Vitrio" or Renamed.Was)) return (null, Tr("هالملف مو نسخة احتياطية من Vitrio."));
             if ((int)about["Format"]! > Format) return (null, Tr("هالنسخة معمولة بإصدار أجدد من Vitrio. حدّث البرنامج أول."));
             if (Parse(zip, Settings_) is not JsonObject settings || settings.Deserialize<Settings>() == null) return (null, Tr("الإعدادات اللي بالملف خربانة."));
             foreach (var name in History)

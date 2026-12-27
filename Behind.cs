@@ -2,7 +2,7 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Windows.Threading;
 
-namespace GameHUD;
+namespace Vitrio;
 
 /// <summary>
 /// What lies between the panel and the desktop: the windows behind it, as soft colours for the glass. Each is looked at on its

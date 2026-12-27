@@ -5,7 +5,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 
-namespace GameHUD;
+namespace Vitrio;
 
 /// <summary>Prayer times on the Alerts page: today's, the city they're for, and how they're worked out.</summary>
 public partial class ControlPanel

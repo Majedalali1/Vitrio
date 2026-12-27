@@ -1,7 +1,7 @@
 using System.Management;
 using System.Text.RegularExpressions;
 
-namespace GameHUD;
+namespace Vitrio;
 
 /// <summary>A device as Windows lists it: what kind, its PCI/USB name, and what's wrong with it (Windows' own code, 28 = no driver).</summary>
 public sealed record DeviceState(string Name, string Class, string Id, int Code, bool BasicDisplay = false);

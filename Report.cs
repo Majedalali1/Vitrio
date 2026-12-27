@@ -2,7 +2,7 @@ using System.IO;
 using System.Text;
 using System.Text.RegularExpressions;
 
-namespace GameHUD;
+namespace Vitrio;
 
 /// <summary>
 /// A problem written up for the project's page: what the person says, the versions, and the last error the program noted.

@@ -2,7 +2,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Text.Json;
 
-namespace GameHUD;
+namespace Vitrio;
 
 /// <summary>Summary of one play session, saved to sessions.json.</summary>
 public sealed class SessionStats
@@ -48,7 +48,7 @@ public sealed class SessionStats
 /// </summary>
 public sealed class SessionTracker
 {
-    static readonly string FilePath = Path.Combine(Path.GetDirectoryName(Settings.FilePath)!, "sessions.json");
+    static string FilePath => Path.Combine(Path.GetDirectoryName(Settings.FilePath)!, "sessions.json");
     static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
 
     readonly Settings _s;

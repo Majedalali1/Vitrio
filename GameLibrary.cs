@@ -4,7 +4,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.Win32;
 
-namespace GameHUD;
+namespace Vitrio;
 
 /// <summary>An installed game, from whichever store installed it.</summary>
 public sealed class LibraryGame
@@ -21,7 +21,7 @@ public sealed class LibraryGame
     public string? Icon;            // exe/ico for the others
     public DateTime? LastPlayed;
     public long SizeBytes;
-    public double Minutes;          // GameHUD's own play log
+    public double Minutes;          // Vitrio's own play log
     public bool Missing;            // its drive/folder isn't there right now
     public string Key => Source + ":" + Id;
     /// <summary>Installed and never played.</summary>
@@ -119,7 +119,7 @@ public static class GameLibrary
     }
 
     /// <summary>
-    /// Starts a game as the signed-in user (not as admin like GameHUD itself): through explorer, which also
+    /// Starts a game as the signed-in user (not as admin like Vitrio itself): through explorer, which also
     /// hands store links (steam://…) to the store's own app.
     /// </summary>
     /// <summary>The game this program belongs to.</summary>

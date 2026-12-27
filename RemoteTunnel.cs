@@ -7,19 +7,19 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
-namespace GameHUD;
+namespace Vitrio;
 
 /// <summary>
 /// Makes the phone screen reachable from anywhere (mobile data, another Wi-Fi) without touching the router:
 /// runs Cloudflare's official "cloudflared" in quick-tunnel mode, which gives a random https://….trycloudflare.com
 /// address that forwards to the local phone page. No account needed. The page itself is still protected by the
 /// secret token in the link, and it only shows numbers (nothing on the PC can be controlled from it).
-/// The address changes whenever the tunnel restarts (e.g. GameHUD restarts) — scan the new QR then.
+/// The address changes whenever the tunnel restarts (e.g. Vitrio restarts) — scan the new QR then.
 /// </summary>
 public sealed class RemoteTunnel : IDisposable
 {
-    static readonly string ExeFile = Path.Combine(Settings.Dir, "cloudflared.exe");
-    static readonly string LogFile = Path.Combine(Settings.Dir, "tunnel.log");
+    static string ExeFile => Path.Combine(Settings.Dir, "cloudflared.exe");
+    static string LogFile => Path.Combine(Settings.Dir, "tunnel.log");
     static readonly Regex UrlRx = new(@"https://[a-z0-9-]+\.trycloudflare\.com", RegexOptions.Compiled);
 
     readonly Settings _s;
@@ -218,11 +218,13 @@ public sealed class RemoteTunnel : IDisposable
     }
 
     /// <summary>A cloudflared left over from a crash would keep an old link alive; close ours.</summary>
-    static void KillStale()
+    static void KillStale() => KillStale(ExeFile);
+
+    internal static void KillStale(string exe)
     {
         foreach (var p in Process.GetProcessesByName("cloudflared"))
         {
-            try { if (string.Equals(p.MainModule?.FileName, ExeFile, StringComparison.OrdinalIgnoreCase)) p.Kill(); } catch { }
+            try { if (string.Equals(p.MainModule?.FileName, exe, StringComparison.OrdinalIgnoreCase)) p.Kill(); } catch { }
             p.Dispose();
         }
     }
@@ -233,7 +235,7 @@ public sealed class RemoteTunnel : IDisposable
         try
         {
             using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(5) };
-            http.DefaultRequestHeaders.UserAgent.ParseAdd($"GameHUD/{Updater.Current}");
+            http.DefaultRequestHeaders.UserAgent.ParseAdd($"Vitrio/{Updater.Current}");
             http.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
             using var doc = JsonDocument.Parse(await http.GetStringAsync("https://api.github.com/repos/cloudflare/cloudflared/releases/latest", ct));
             JsonElement? asset = null;

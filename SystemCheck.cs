@@ -5,7 +5,7 @@ using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using Microsoft.Win32;
 
-namespace GameHUD;
+namespace Vitrio;
 
 public enum CheckLevel { Ok, Info, Warn }
 

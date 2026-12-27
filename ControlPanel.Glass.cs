@@ -4,7 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 
-namespace GameHUD;
+namespace Vitrio;
 
 /// <summary>The panel in liquid glass: what's behind it, which colours become see-through, and the settings for it.</summary>
 public partial class ControlPanel

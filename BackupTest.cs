@@ -3,7 +3,7 @@ using System.IO.Compression;
 using System.Text;
 using System.Text.Json;
 
-namespace GameHUD;
+namespace Vitrio;
 
 public partial class App
 {
@@ -107,12 +107,14 @@ public partial class App
                 Check(what, e != "(accepted)" && Snapshot() == was, e);
             }
             void Zip(params (string Name, string Text)[] entries) { using var z = new ZipArchive(File.Create(bad), ZipArchiveMode.Create); foreach (var (n, t) in entries) { using var w = new StreamWriter(z.CreateEntry(n).Open()); w.Write(t); } }
-            const string about = "{\"App\":\"GameHUD\",\"Format\":1,\"When\":\"2026-12-01T00:00:00\"}";
+            const string about = "{\"App\":\"Vitrio\",\"Format\":1,\"When\":\"2026-12-01T00:00:00\"}";
             Refused("not a zip", () => File.WriteAllText(bad, "hello"));
             Refused("cut in half", () => File.WriteAllBytes(bad, File.ReadAllBytes(file)[..(int)(new FileInfo(file).Length / 2)]));
             Refused("one byte changed", () => { var x = File.ReadAllBytes(file); x[x.Length / 2] ^= 0xFF; File.WriteAllBytes(bad, x); });
             Refused("another zip", () => Zip(("readme.txt", "x")));
-            Refused("from a newer GameHUD", () => Zip(("about.json", about.Replace("1,", "9,")), ("settings.json", "{}")));
+            File.Delete(bad); Zip(("about.json", about.Replace("Vitrio", Renamed.Was)), ("settings.json", "{}"));
+            Check("one from before the new name is accepted", Backup.Check(bad) is { Error: null, Info: not null });
+            Refused("from a newer Vitrio", () => Zip(("about.json", about.Replace("1,", "9,")), ("settings.json", "{}")));
             Refused("broken settings", () => Zip(("about.json", about), ("settings.json", "{\"Scale\":\"big\"}")));
             Refused("settings that aren't", () => Zip(("about.json", about), ("settings.json", "[1]")));
             // Names that point elsewhere: nothing is ever unpacked by its name.

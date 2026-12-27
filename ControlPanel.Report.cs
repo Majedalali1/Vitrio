@@ -4,7 +4,7 @@ using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Media;
 
-namespace GameHUD;
+namespace Vitrio;
 
 /// <summary>Reporting a problem, on the General page: the person writes, sees all that's in the report, and sends it.</summary>
 public partial class ControlPanel

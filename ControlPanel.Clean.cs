@@ -2,7 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 
-namespace GameHUD;
+namespace Vitrio;
 
 /// <summary>The clean-up page: scan, tick what to clean, clean.</summary>
 public partial class ControlPanel

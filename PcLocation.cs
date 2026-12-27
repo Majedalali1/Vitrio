@@ -1,4 +1,4 @@
-namespace GameHUD;
+namespace Vitrio;
 
 /// <summary>
 /// Where Windows says this PC is (from the Wi-Fi networks around it, so a VPN doesn't change it). Windows asks the user the first time,

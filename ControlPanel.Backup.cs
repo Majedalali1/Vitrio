@@ -2,9 +2,9 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 
-namespace GameHUD;
+namespace Vitrio;
 
-/// <summary>General → one file with all of GameHUD's settings and history, and back from it.</summary>
+/// <summary>General → one file with all of Vitrio's settings and history, and back from it.</summary>
 public partial class ControlPanel
 {
     static string? _backupSaid; // stays when the panel reopens; at first, what came of a restore
@@ -51,7 +51,7 @@ public partial class ControlPanel
 
         Add(Tr("رجّع من ملف"), "Btn", async () =>
         {
-            var dlg = new Microsoft.Win32.OpenFileDialog { Title = Tr("اختار النسخة"), Filter = Tf($"نسخة Vitrio (*{Backup.Extension})|*{Backup.Extension}") };
+            var dlg = new Microsoft.Win32.OpenFileDialog { Title = Tr("اختار النسخة"), Filter = Tf($"نسخة Vitrio (*{Backup.Extension})|*{Backup.Extension}") + ";*" + Renamed.BackupBefore };
             if (dlg.ShowDialog(this) == true) await Restore(dlg.FileName, true);
         });
 

@@ -5,7 +5,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.Win32;
 
-namespace GameHUD;
+namespace Vitrio;
 
 /// <summary>One game store download in progress (or just finished).</summary>
 public sealed record DownloadInfo(string Store, string? Title, double Bps, long Done, long? Total, TimeSpan? Eta, string State, bool Finished, bool Paused = false)
@@ -49,7 +49,7 @@ public sealed class DownloadWatcher
     readonly Dictionary<string, Track> _tracks = new();
     readonly Dictionary<string, Dictionary<int, DateTime>> _recentPids = new(); // store -> processes that pulled data lately
     readonly Dictionary<string, List<PausedProc>> _paused = new();              // store -> processes we froze
-    static readonly string PausedPath = Path.Combine(Settings.Dir, "paused-downloads.json");
+    static string PausedPath => Path.Combine(Settings.Dir, "paused-downloads.json");
     public sealed record PausedProc(int Pid, string Name, string Store);
     readonly Dictionary<int, string?> _pidStore = new();
     readonly Settings _s;
@@ -166,7 +166,7 @@ public sealed class DownloadWatcher
     // ---------- Pause / resume (from the panel or the phone) ----------
     // A store's download is paused by freezing the store's processes that are pulling the data (the same way
     // game mode freezes background apps). The launcher window stops responding until it's resumed.
-    // Frozen processes are written to a file, so a crash or restart of GameHUD never leaves them frozen.
+    // Frozen processes are written to a file, so a crash or restart of Vitrio never leaves them frozen.
 
     DateTime _pausedCheck;
 
@@ -226,7 +226,7 @@ public sealed class DownloadWatcher
         catch { }
     }
 
-    /// <summary>Downloads paused by a GameHUD that was closed or crashed: let them continue.</summary>
+    /// <summary>Downloads paused by a Vitrio that was closed or crashed: let them continue.</summary>
     public static void ResumeLeftovers()
     {
         try
@@ -349,7 +349,7 @@ public sealed class DownloadWatcher
                 if (replay && Ts.Match(line) is { Success: true } ts && DateTime.TryParseExact(ts.Groups[1].Value, "yyyy-MM-dd HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var at) && (DateTime.Now - at).TotalHours > 12)
                     _app = null; // an old entry from a log we're reading for the first time
                 else if (replay && AcfDownloaded(app) is long acf && acf > _baseDone)
-                    _baseDone = acf; // the download was already going before GameHUD started; Steam saved its progress here
+                    _baseDone = acf; // the download was already going before Vitrio started; Steam saved its progress here
                 return;
             }
             if (app != _app) return;

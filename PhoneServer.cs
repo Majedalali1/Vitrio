@@ -6,7 +6,7 @@ using System.Net.Sockets;
 using System.Text;
 using System.Text.Json;
 
-namespace GameHUD;
+namespace Vitrio;
 
 /// <summary>
 /// The "second screen": a small web page on this PC that a phone on the same Wi-Fi opens (QR code), showing
@@ -15,7 +15,7 @@ namespace GameHUD;
 /// </summary>
 public sealed class PhoneServer : IDisposable
 {
-    const string RuleName = "GameHUD phone screen";
+    const string RuleName = "Vitrio phone screen";
     readonly Settings _s;
     readonly Func<object> _snapshot;
     HttpListener? _http;
@@ -91,11 +91,17 @@ public sealed class PhoneServer : IDisposable
     {
         try
         {
-            Run("netsh", $"advfirewall firewall delete rule name=\"{RuleName}\"");
+            ForgetFirewall();
             if (open)
                 Run("netsh", $"advfirewall firewall add rule name=\"{RuleName}\" dir=in action=allow protocol=TCP localport={_s.PhonePort} remoteip=localsubnet profile=any");
         }
         catch { }
+    }
+
+    /// <summary>For when the program is uninstalled: normally the rule goes as soon as the page is switched off.</summary>
+    public static void ForgetFirewall()
+    {
+        foreach (var name in new[] { RuleName, Renamed.RuleBefore }) Run("netsh", $"advfirewall firewall delete rule name=\"{name}\"");
     }
 
     static void Run(string exe, string args)
@@ -402,7 +408,7 @@ function toast(msg) {
   const el = $('toast'); el.textContent = msg; el.style.display = 'block';
   clearTimeout(toast.t); toast.t = setTimeout(() => el.style.display = 'none', 4000);
 }
-const PINKEY = 'gamehud-pin-' + location.pathname;
+const PINKEY = 'vitrio-pin-' + location.pathname;
 document.addEventListener('click', async ev => {
   const b = ev.target.closest('button[data-act]'); if (!b || busy) return;
   let pin = localStorage.getItem(PINKEY);

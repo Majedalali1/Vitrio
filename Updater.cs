@@ -6,7 +6,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
-namespace GameHUD;
+namespace Vitrio;
 
 /// <summary>One line of a release's notes: the words in bold it starts with, and the rest.</summary>
 public sealed record NewsLine(string Title, string Text);
@@ -29,7 +29,7 @@ public static class Updater
     static HttpClient NewClient()
     {
         var http = new HttpClient { Timeout = TimeSpan.FromMinutes(5) };
-        http.DefaultRequestHeaders.UserAgent.ParseAdd($"GameHUD/{Current}");
+        http.DefaultRequestHeaders.UserAgent.ParseAdd($"Vitrio/{Current}");
         http.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
         return http;
     }
@@ -42,10 +42,11 @@ public static class Updater
         var root = doc.RootElement;
         string tag = root.GetProperty("tag_name").GetString() ?? "";
         if (!Version.TryParse(tag.TrimStart('v', 'V'), out var v) || (!evenIfNotNewer && Normalize(v) <= Normalize(Current))) return null;
+        // The program itself, not VitrioSetup.exe, which is there for people who don't have it yet.
         foreach (var a in root.GetProperty("assets").EnumerateArray())
         {
             string name = a.GetProperty("name").GetString() ?? "";
-            if (!name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) continue;
+            if (!name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) || name.Contains("Setup", StringComparison.OrdinalIgnoreCase)) continue;
             string? digest = a.TryGetProperty("digest", out var d) && d.ValueKind == JsonValueKind.String ? d.GetString() : null;
             string notes = Body(root);
             return new ReleaseInfo(v, tag, notes, a.GetProperty("browser_download_url").GetString()!, a.GetProperty("size").GetInt64(),
@@ -133,7 +134,7 @@ public static class Updater
     /// <summary>Takes away what earlier downloads left, except one that's going on. Until 3.2 the folder had the old name.</summary>
     internal static void Tidy()
     {
-        foreach (var dir in new[] { Folder, Path.Combine(Path.GetTempPath(), "GameHUD-update") })
+        foreach (var dir in new[] { Folder, Path.Combine(Path.GetTempPath(), Renamed.Was + "-update") })
             try
             {
                 if (!Directory.Exists(dir)) continue;

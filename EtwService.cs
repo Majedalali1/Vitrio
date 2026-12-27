@@ -3,7 +3,7 @@ using Microsoft.Diagnostics.Tracing;
 using Microsoft.Diagnostics.Tracing.Parsers;
 using Microsoft.Diagnostics.Tracing.Session;
 
-namespace GameHUD;
+namespace Vitrio;
 
 public readonly record struct FpsStats(double? Fps, double? FrameTimeMs, double? Low1);
 
@@ -20,7 +20,7 @@ public sealed class EtwService : IDisposable
     static readonly Guid DXGKRNL = new("802EC45A-1E99-4B83-9920-87C98277BA9D");
     static readonly Guid KNET = new("7DD42A49-5329-4832-8DFD-43D979153A88");
     /// <summary>Test runs use their own session so they don't stop the running app's one.</summary>
-    public static string SessionName = "GameHUD-Session";
+    public static string SessionName = "Vitrio-Session";
     const double KeepMs = 12_000;
 
     TraceEventSession? _session;
@@ -45,6 +45,7 @@ public sealed class EtwService : IDisposable
     {
         try
         {
+            if (!SessionName.Contains("Test")) try { using var before = TraceEventSession.GetActiveSession(Renamed.SessionBefore); before?.Stop(true); } catch (Exception) { } // left by a crash of a copy up to 3.3
             _session = new TraceEventSession(SessionName) { StopOnDispose = true };
             _session.EnableProvider(KNET, TraceEventLevel.Informational, 0x30); // IPv4 | IPv6
             _session.EnableProvider(DXGI, TraceEventLevel.Informational, ulong.MaxValue);

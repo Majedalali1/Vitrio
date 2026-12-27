@@ -5,7 +5,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 
-namespace GameHUD;
+namespace Vitrio;
 
 /// <summary>The game library page: every installed game from every store, as cover cards; click to play.</summary>
 public partial class ControlPanel

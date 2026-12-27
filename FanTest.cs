@@ -4,7 +4,7 @@ using System.Reflection;
 using System.Runtime.CompilerServices;
 using LibreHardwareMonitor.Hardware;
 
-namespace GameHUD;
+namespace Vitrio;
 
 /// <summary>
 /// --fantest &lt;empty folder&gt;: a made-up board whose settings live in a file, driven by the real fan code and the library's
@@ -58,7 +58,7 @@ public static partial class FanTest
 
     static void Locked(string dir, Action<byte[]> work)
     {
-        using var one = new Mutex(false, @"Local\GameHUD_FakeBoard");
+        using var one = new Mutex(false, @"Local\Vitrio_FakeBoard");
         try { one.WaitOne(); } catch (AbandonedMutexException) { }
         try
         {
@@ -348,9 +348,9 @@ public static partial class FanTest
                 dynamic service = Activator.CreateInstance(Type.GetTypeFromProgID("Schedule.Service", true)!)!;
                 service.Connect();
                 string xml = App.StartupTask(@"C:\Users\تجربة & Co\Vitrio.exe", me.User!.Value, true);
-                service.GetFolder("\\").RegisterTask("GameHUD test", xml, 1 /* only check */, null, null, 3);
+                service.GetFolder("\\").RegisterTask("Vitrio test", xml, 1 /* only check */, null, null, 3);
                 Check("start task: Windows accepts it, without a time limit and as important as other programs", xml.Contains("<Priority>5<") && xml.Contains("<ExecutionTimeLimit>PT0S<") && xml.Contains(System.Security.SecurityElement.Escape(@"C:\Users\تجربة & Co\Vitrio.exe")));
-                string there = ""; try { there = service.GetFolder("\\").GetTask("GameHUD test").Path; } catch (Exception) { }
+                string there = ""; try { there = service.GetFolder("\\").GetTask("Vitrio test").Path; } catch (Exception) { }
                 Check("start task: and none was made", there == "");
             });
 

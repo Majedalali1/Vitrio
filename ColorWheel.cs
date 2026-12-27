@@ -5,7 +5,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 
-namespace GameHUD;
+namespace Vitrio;
 
 /// <summary>
 /// Every colour at once: the hue around a disc, its strength from the middle outwards, a bar for how bright, and a

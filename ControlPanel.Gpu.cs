@@ -6,7 +6,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Shapes;
 
-namespace GameHUD;
+namespace Vitrio;
 
 /// <summary>The graphics card page: live readings, three profiles (power, clocks, max clock, fans) and the fan curve editor.</summary>
 public partial class ControlPanel

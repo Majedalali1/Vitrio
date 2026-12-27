@@ -1,7 +1,7 @@
 using System.Windows;
 using System.Windows.Media;
 
-namespace GameHUD;
+namespace Vitrio;
 
 /// <summary>Hue 0–360, saturation and value 0–1, and back.</summary>
 public static class Hsv

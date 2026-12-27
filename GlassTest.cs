@@ -5,14 +5,14 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Drawing = System.Drawing;
 
-namespace GameHUD;
+namespace Vitrio;
 
 public partial class App
 {
     /// <summary>
     /// --glasstest folder [pages]: opens the panel behind all other windows, photographs that one window as the graphics card
     /// drew it (pictures made by WPF itself leave the glass out), and checks what the glass costs. Nothing is saved.
-    /// GAMEHUD_GLASS: another picture to look through, "none" for the painted one.
+    /// VITRIO_GLASS: another picture to look through, "none" for the painted one.
     /// </summary>
     async Task GlassTest(string dir, string[] pages)
     {
@@ -30,7 +30,7 @@ public partial class App
             Is("tray icon fills up", much.Count == 11 && much[10] > much[0] + 20 && much.Zip(much.Skip(1)).All(p => p.Second >= p.First - 1), string.Join(" ", much));
             Is("level from the busier of the two", LevelOf(new HwSnapshot { CpuLoad = 12, GpuLoad = 97 }) == 10 && LevelOf(new HwSnapshot { CpuLoad = 52 }) == 5 && LevelOf(new HwSnapshot()) == 0);
             HomeRules(Is);
-            if (Environment.GetEnvironmentVariable("GAMEHUD_GLASS") is { Length: > 0 } other) ControlPanel.TestPicture = other == "none" ? "" : other;
+            if (Environment.GetEnvironmentVariable("VITRIO_GLASS") is { Length: > 0 } other) ControlPanel.TestPicture = other == "none" ? "" : other;
             using var gpu = new VideoGpu(Dx.Cards().First().Luid);
             foreach (bool dark in new[] { true, false })
             {
@@ -53,7 +53,7 @@ public partial class App
                 p.Close();
                 _panel = null;
             }
-            if (Environment.GetEnvironmentVariable("GAMEHUD_STATES") == "1") await HomeStates(gpu, dir, Is);
+            if (Environment.GetEnvironmentVariable("VITRIO_STATES") == "1") await HomeStates(gpu, dir, Is);
             _settings.Theme = "dark"; _settings.Glass = false;
             ApplyTheme();
             var flat = await Open();
@@ -127,7 +127,7 @@ public partial class App
         }
     }
 
-    /// <summary>The home page in its rarer states, a picture of each: GAMEHUD_STATES=1.</summary>
+    /// <summary>The home page in its rarer states, a picture of each: VITRIO_STATES=1.</summary>
     async Task HomeStates(VideoGpu gpu, string dir, Action<string, bool, object?> Is)
     {
         var now = DateTime.Now;
