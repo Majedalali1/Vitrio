@@ -17,6 +17,10 @@ public sealed class AiRun
     /// <summary>Something the player should know about how the answer came to be.</summary>
     public Action<string> Note = _ => { };
     public AiClip? Clip;
+    /// <summary>Where the player is, when that's known for sure (the companion asks about it).</summary>
+    public string? Place;
+    /// <summary>Answered from what's saved on this PC.</summary>
+    public bool Offline;
 
     readonly List<AiSource> _sources = new();
     public List<AiSource> Sources { get { lock (_sources) return _sources.ToList(); } }

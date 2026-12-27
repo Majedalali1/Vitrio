@@ -23,7 +23,7 @@ public static class WebSearch
         return c;
     }
 
-    static string Text(string html) => Regex.Replace(WebUtility.HtmlDecode(Regex.Replace(html, "<[^>]+>", "")), @"\s+", " ").Trim();
+    internal static string Text(string html) => Regex.Replace(WebUtility.HtmlDecode(Regex.Replace(html, "<[^>]+>", "")), @"\s+", " ").Trim();
 
     public static async Task<List<Hit>> Search(string query, CancellationToken ct) =>
         Hits(await Http.GetStringAsync("https://html.duckduckgo.com/html/?q=" + Uri.EscapeDataString(query), ct));
@@ -102,15 +102,22 @@ public static class WebSearch
         html = Regex.Replace(html, @"</t[dh]>", " | ", RegexOptions.IgnoreCase);
         var lines = html.Split('\n').Select(Text).Where(l => wiki ? l.Length >= 14 && l.Count(char.IsLetter) >= 8 : l.Length >= 25 && l.Count(char.IsLetter) > l.Length / 2).Distinct().ToList();
         if (box.Length > 900) box = box[..900] + "…";
-        if (lines.Count == 0) return box;
+        return lines.Count == 0 ? box : (box != "" ? box + "\n" : "") + Best(lines, words, most - box.Length);
+    }
+
+    /// <summary>The same for text that's plain already, a fact a line.</summary>
+    public static string Best(string text, string[] words, int most) => text.Length <= most ? text : Best(text.Split('\n').ToList(), words, most);
+
+    static string Best(List<string> lines, string[] words, int most)
+    {
         var low = lines.Select(l => l.ToLowerInvariant()).ToArray();
         // A word that's in nearly every line (the page's own subject) says little about one of them.
         var weight = words.Select(w => 10 - 7.0 * low.Count(l => l.Contains(w)) / low.Length).ToArray();
-        var worth = low.Select(l => words.Select((w, i) => l.Contains(w) ? weight[i] : 0).Sum() + Math.Min(l.Length, 300) / 100.0 + (Useful.IsMatch(l) ? 4 : 0) - (l[0] is '"' or '“' or '«' ? 8 : 0)).ToArray();
+        var worth = low.Select(l => words.Select((w, i) => l.Contains(w) ? weight[i] : 0).Sum() + Math.Min(l.Length, 300) / 100.0 + (Useful.IsMatch(l) ? 4 : 0) - (l != "" && l[0] is '"' or '“' or '«' ? 8 : 0)).ToArray();
         // A line counts more next to others that are about it.
         var near = worth.Select((w, i) => w + (i > 0 ? worth[i - 1] * 0.5 : 0) + (i + 1 < worth.Length ? worth[i + 1] * 0.5 : 0)).ToArray();
         var take = new SortedSet<int>();
-        int size = box.Length;
+        int size = 0;
         foreach (int i in Enumerable.Range(0, lines.Count).OrderByDescending(i => near[i]))
         {
             if (near[i] < 5) break;
@@ -119,6 +126,6 @@ public static class WebSearch
             take.Add(i);
             size += len + 1;
         }
-        return (box != "" ? box + "\n" : "") + string.Join("\n", take.Select(i => lines[i].Length > 700 ? lines[i][..700] + "…" : lines[i]));
+        return string.Join("\n", take.Select(i => lines[i].Length > 700 ? lines[i][..700] + "…" : lines[i]));
     }
 }

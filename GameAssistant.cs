@@ -212,8 +212,34 @@ public static partial class GameAssistant
         Action<string> onText, Action<string> onStatus, CancellationToken ct,
         AiRun? run = null)
     {
-        string key = Key(s) ?? throw new InvalidOperationException(Tr("ما في مفتاح جيميناي. حطه من الإعدادات ← المساعد."));
         run ??= new AiRun();
+        var book = await Task.Run(() => GameBook.Of(game, exeName) is { HasText: true } b ? b : null, ct);
+        if (s.AiOffline || book != null && !await Online(ct))
+        {
+            if (book == null) throw new InvalidOperationException(Tr("ما في معلومات محفوظة لهاللعبة. احفظها من صفحة المساعد، أو رجّع الجواب أونلاين."));
+            onStatus(Tr("📚 عم دوّر بالمعلومات المحفوظة…"));
+            string saved = await Task.Run(() => FromBook(book, chat[^1], run), ct);
+            onText(saved);
+            return saved;
+        }
+        var asked = chat[^1];
+        try { return await AskOnline(s, game, exeName, chat, spoiler, onText, onStatus, ct, run); }
+        catch (Exception e) when (book != null && e is InvalidOperationException or System.Net.Http.HttpRequestException)
+        {
+            // The connection went, or the free limit did: what's saved is still there.
+            string saved;
+            try { saved = await Task.Run(() => FromBook(book!, asked, run), ct); } catch (InvalidOperationException) { run.Offline = false; throw e; }
+            run.Note(e.Message);
+            onText(StartOver);
+            onText(saved);
+            return saved;
+        }
+    }
+
+    static async Task<string> AskOnline(Settings s, string game, string exeName, List<AiTurn> chat, string spoiler,
+        Action<string> onText, Action<string> onStatus, CancellationToken ct, AiRun run)
+    {
+        string key = Key(s) ?? throw new InvalidOperationException(Tr("ما في مفتاح جيميناي. حطه من الإعدادات ← المساعد."));
         chat = Prepare(chat);
         // The player's own walkthrough comes first: it shows this very place.
         bool known = false;
@@ -624,6 +650,8 @@ public static partial class GameAssistant
     /// <summary>Finds the game's Fandom wiki, searches it, and returns what the best pages say about it (≤ ~8000 chars).</summary>
     public static async Task<string?> LookUp(Settings s, string game, string exeName, string query, CancellationToken ct, AiRun? run = null)
     {
+        // Saved on this PC: there at once.
+        if (await Task.Run(() => GameBook.Of(game, exeName) is { HasText: true } book ? book.Facts(query, run) : null, ct) is { } facts) return facts;
         string? host = await FindWiki(s, game, exeName, ct);
         if (host == null) return null;
         // A wiki only finds pages with every word in them: with nothing found, the last word goes ("Hornet guide" → "Hornet").
@@ -714,7 +742,7 @@ public static partial class GameAssistant
             .Any(n => own.Contains(n) || n.Contains(own) && own.Length >= n.Length * (site.Trim().Contains(' ') ? 0.4 : 0.65));
     }
 
-    static string Norm(string x) => Regex.Replace(x.ToLowerInvariant(), "[^a-z0-9]", "");
+    internal static string Norm(string x) => Regex.Replace(x.ToLowerInvariant(), "[^a-z0-9]", "");
 
     static IEnumerable<string> Slugs(string game, string exe)
     {

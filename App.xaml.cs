@@ -270,7 +270,7 @@ public partial class App : Application, IHudHost
         if (wp >= 0 && wp + 1 < e.Args.Length && int.TryParse(e.Args[wp + 1], out int oldPid))
             try { using var old = Process.GetProcessById(oldPid); old.WaitForExit(15000); } catch { }
 
-        string[] testModes = { "--drivertest", "--behindtest", "--smoothtest", "--shots", "--nettest", "--boosttest", "--dualtest", "--phonetest", "--updatetest", "--dltest", "--remotetest", "--ctltest", "--battest", "--welcometest", "--widgetshots", "--panelshots", "--stresstest", "--scantest", "--aitest", "--chattest", "--themetest", "--backuptest", "--wallbench", "--walltest", "--walllive", "--walljobs", "--wallmake", "--greettest", "--greetlive", "--filmtest", "--wallfilm", "--glasstest", "--docshots", "--praytest", "--reporttest", "--buddytest" };
+        string[] testModes = { "--drivertest", "--behindtest", "--smoothtest", "--shots", "--nettest", "--boosttest", "--dualtest", "--phonetest", "--updatetest", "--dltest", "--remotetest", "--ctltest", "--battest", "--welcometest", "--widgetshots", "--panelshots", "--stresstest", "--scantest", "--aitest", "--chattest", "--themetest", "--backuptest", "--wallbench", "--walltest", "--walllive", "--walljobs", "--wallmake", "--greettest", "--greetlive", "--filmtest", "--wallfilm", "--glasstest", "--docshots", "--praytest", "--reporttest", "--buddytest", "--booktest" };
         string? testMode = e.Args.FirstOrDefault(testModes.Contains);
         bool testRun = testMode != null;
         _testRun = testRun;
@@ -654,6 +654,8 @@ public partial class App : Application, IHudHost
         if (ch >= 0 && ch + 6 < e.Args.Length) { ChatTest(e.Args[ch + 1], e.Args[ch + 2], e.Args[ch + 3], e.Args[ch + 4], e.Args[ch + 5], e.Args[ch + 6]); return; }
         int bdt = Array.IndexOf(e.Args, "--buddytest");
         if (bdt >= 0 && bdt + 1 < e.Args.Length) { _timer.Stop(); Settings.NoSave = true; _ = BuddyTest(e.Args[bdt + 1]); return; }
+        int book = Array.IndexOf(e.Args, "--booktest");
+        if (book >= 0 && book + 4 < e.Args.Length) { _timer.Stop(); Settings.NoSave = true; _ = BookTest(e.Args[book + 1], e.Args[book + 2], int.Parse(e.Args[book + 3]), int.Parse(e.Args[book + 4]), e.Args.Skip(book + 5).ToArray()); return; }
         int at = Array.IndexOf(e.Args, "--aitest");
         if (at >= 0 && at + 3 < e.Args.Length) { AiTest(e.Args[at + 1], e.Args[at + 2], e.Args[at + 3], at + 4 < e.Args.Length ? e.Args[at + 4] : null); return; }
         int bt = Array.IndexOf(e.Args, "--boosttest");
@@ -802,6 +804,7 @@ public partial class App : Application, IHudHost
         Step("detect");
         _fg = GameDetector.Detect(_settings, _etw);
         Step("companion");
+        if (!_testRun) BookKeeper.Tick(_settings, () => GameRunning);
         if (!_testRun) (_companion ??= new Companion(this, _settings)).Tick(_fg, _assistant != null);
         Step("game server");
         UpdateGameServer();
@@ -1025,7 +1028,7 @@ public partial class App : Application, IHudHost
     async Task AssistantKey()
     {
         static bool Held() => (Native.GetAsyncKeyState(0x41) & 0x8000) != 0;
-        if (GameAssistant.HasKey(_settings) && Mic.Exists)
+        if (_settings.AiMic && GameAssistant.HasKey(_settings) && Mic.Exists)
             for (var since = Stopwatch.StartNew(); Held(); await Task.Delay(20))
             {
                 if (since.ElapsedMilliseconds < 380) continue;
@@ -2376,6 +2379,174 @@ public partial class App : Application, IHudHost
     }
 
     /// <summary>
+    /// --booktest &lt;out&gt; &lt;game&gt; &lt;most pages&gt; &lt;most lots to translate&gt; [question…]: saves a game's pages (needs VITRIO_CHATS), puts
+    /// some into Arabic, and answers the questions from the file alone.
+    /// </summary>
+    /// <summary>Saved games from end to end with pages of our own and a stand-in for Google: nothing leaves this PC.</summary>
+    async Task BookCheck(Action<string> L)
+    {
+        void Check(string what, bool ok) => L((ok ? "ok    " : "WRONG ") + what);
+        async Task<bool> Until(Func<bool> ok, double seconds) { for (var c = System.Diagnostics.Stopwatch.StartNew(); c.Elapsed.TotalSeconds < seconds; await Task.Delay(100)) if (ok()) return true; return ok(); }
+        bool down = Environment.GetEnvironmentVariable("VITRIO_DOWN") != null; // the second run: Google is gone, everything else stays
+        var s = new Settings { AiKey = "test" };
+        AiRun run = new();
+        async Task<string> Ask(string question, string game = "Test Game") { run = new AiRun(); try { return await Task.Run(() => GameAssistant.Ask(s, game, game == "Test Game" ? "test" : "nothing", new List<AiTurn> { new() { User = true, Text = question } }, "full", _ => { }, _ => { }, default, run)); } catch (Exception e) { return "✗ " + e.Message; } }
+
+        if (down)
+        {
+            string gone = await Ask("كيف بغلب Dung Defender؟");
+            L("  " + gone.Replace("\n", " / "));
+            Check("Google gone: answers from the saved pages", gone.Contains("الضربة الثالثة") && run.Offline);
+            Check("a game with nothing saved: says what's wrong", (await Ask("كيف بغلب Dung Defender؟", "Unknown Thing")).StartsWith("✗") && !run.Offline);
+            return;
+        }
+
+        Check("microphone off at first", !new Settings().AiMic && !new Settings().AiOffline);
+        var (text, kinds) = WikiText.Clean("{{Infobox|health=700|image=a.png}}\n'''Dung Defender''' is a [[Bosses|boss]].<ref>x</ref>\n== Strategy ==\n* Jump over the {{Color|red|balls}}.\n[[Category:Bosses]]");
+        Check("cleans a wiki page: " + text.Replace("\n", " / "), text.Contains("700") && text.Contains("is a boss") && text.Contains("Jump over") && !text.Contains("[[") && !text.Contains("{{") && !text.Contains("a.png") && kinds.Contains("Bosses"));
+
+        var b = GameBook.Begin("Test Game", "test");
+        var other = GameBook.Begin("Other Game", "other");
+        string Page(string t, string x, int r = 20) => System.Text.Json.JsonSerializer.Serialize(new BookPage { T = t, U = "https://example.org/" + t, X = x, R = r });
+        string strategy = "Dung Defender is a boss in the Royal Waterways. Weak to fire. Dodge the third hit, then attack.\n";
+        File.WriteAllText(Path.Combine(b.Dir, "pages.jsonl"), string.Join('\n', Page("Dung Defender", strategy), Page("Forgotten Page", "It is left out the first time. " + strategy), Page("Never Translated", "This one never comes back from the model. " + strategy),
+            Page("Long Page", string.Concat(Enumerable.Repeat(strategy, 90))), Page("Map", "Buy the map from the man with the hat. " + strategy), Page("Patch 1.2", "Fixes.", 0)));
+        File.WriteAllText(Path.Combine(other.Dir, "pages.jsonl"), Page("Else", strategy));
+        // The power went while a line was being written.
+        File.WriteAllText(Path.Combine(b.Dir, "arabic.jsonl"), "\n" + System.Text.Json.JsonSerializer.Serialize(new BookCard { U = "https://example.org/Map", T = "الخريطة", N = new() { "الخريطة", "Map" }, X = "المكان: عند الرجل." }) + "\n{\"U\":\"https://example.org/Dung De");
+        (b.Info.Host, b.Info.WikiDone, b.Info.GuidesDone, b.Info.AnswersDone, b.Info.Pages) = ("example.org", true, true, true, 6);
+        b.Save();
+        Check("long pages go in parts and lose nothing", GameBook.Pieces(string.Concat(Enumerable.Repeat(strategy, 90))) is { Count: > 2 } parts && string.Concat(parts).Count(c => c == 'W') == 180);
+
+        bool playing = true;
+        BookKeeper.Want(b);
+        for (int i = 0; i < 8; i++) { BookKeeper.Tick(s, () => playing); await Task.Delay(150); }
+        Check("nothing happens while a game runs", GameBook.Open(b.Dir)!.Info.Cards == 0 && BookKeeper.Now == null);
+        playing = false;
+        bool done = await Until(() => { BookKeeper.Tick(s, () => playing); return GameBook.Open(b.Dir)!.Info.ArabicDone; }, 30);
+        var now = GameBook.Open(b.Dir)!;
+        Check($"all in Arabic, also after a cut line ({now.Info.Cards} of 5; one never comes)", done && now.Info.Cards == 4);
+        Check("a game nobody asked for is left alone", GameBook.Open(other.Dir)!.Info.Cards == 0);
+
+        s.AiOffline = true;
+        string answer = await Ask("كيف بغلب Dung Defender؟");
+        Check("offline: the short way first, no small talk", answer.Contains("تفادى يميناً") && answer.Contains("الضربة الثالثة") && !answer.Contains("الجنس") && run.Offline && run.Sources.Count == 1);
+        Check("offline: the name written as it sounds", (await Ask("كيف بغلب دنغ ديفندر؟")).Contains("Dung Defender"));
+        s.AiKey = "";
+        Check("offline works without a key", (await Ask("وين الخريطة؟")).Contains("عند الرجل"));
+        s.AiKey = "test";
+        Check("offline: a question it can't answer says so", (await Ask("زعيم زقزوق المقرمش")).StartsWith("✗"));
+        Check("offline: an unknown game says so", (await Ask("شي", "Unknown Thing")).StartsWith("✗"));
+        s.AiOffline = false;
+        await Ask("كيف بغلب Dung Defender؟");
+        Check("online stays online", !run.Offline);
+
+        // An evening without the internet: only the words on the screen
+        using (var game = new System.Windows.Forms.Form { FormBorderStyle = System.Windows.Forms.FormBorderStyle.None, StartPosition = System.Windows.Forms.FormStartPosition.Manual, Bounds = new System.Drawing.Rectangle(0, 0, 960, 540), TopMost = true, ShowInTaskbar = false })
+        {
+            int n = 0;
+            using var big = new System.Drawing.Font("Georgia", 48);
+            using var small = new System.Drawing.Font("Georgia", 18);
+            game.Paint += (_, p) =>
+            {
+                p.Graphics.Clear(System.Drawing.Color.FromArgb(20 + n * 31 % 60, 30, 50));
+                p.Graphics.FillRectangle(System.Drawing.Brushes.DimGray, n * 97 % 700, 60, 200, 120);
+                p.Graphics.DrawString(n % 2 == 0 ? "Dung Defender" : "", small, System.Drawing.Brushes.White, 380, 480);
+                p.Graphics.DrawString(n % 2 == 1 ? "YOU DIED" : "", big, System.Drawing.Brushes.IndianRed, 280, 220);
+            };
+            game.Show();
+            b = GameBook.Open(b.Dir)!;
+            b.Info.Exe = GameOf(game.Handle).Item2; // this program is the game now
+            b.Save();
+            var c = new Settings { AiKey = "", AiBuddy = true, AiTalk = "help", AiOffline = true };
+            Companion.Front = () => game.Handle;
+            Companion.Hurry = 5;
+            Companion.Trace = L;
+            var v = new Companion(this, c);
+            var fg = new ForegroundInfo(Environment.ProcessId, "test", "Test Game", new Native.RECT { Left = 0, Top = 0, Right = 960, Bottom = 540 }, true, true);
+            for (var clock = System.Diagnostics.Stopwatch.StartNew(); clock.Elapsed.TotalSeconds < 25 && v.Chat?.Turns.Any(t => t.Auto) != true; await Task.Delay(100))
+            {
+                v.Tick(fg, false);
+                if ((int)(clock.Elapsed.TotalSeconds / 1.5) != n) { n++; game.Invalidate(); }
+            }
+            Check("without internet it counts the losses and helps by itself", v.Chat is { Place: "Dung Defender" } chat && chat.Turns.Any(t => t.Auto) && chat.Turns[^1].Text.Contains("تفادى يميناً") && chat.Turns[^1].Model == null);
+            v.Stop();
+        }
+
+        File.WriteAllText(Path.Combine(other.Dir, "mine.txt"), "x");
+        await BookKeeper.Delete(other.Dir);
+        Check("delete takes only its own files", GameBook.Open(other.Dir) == null && File.Exists(Path.Combine(other.Dir, "mine.txt")) && !File.Exists(Path.Combine(other.Dir, "pages.jsonl")) && GameBook.Of("Test Game", "test") != null);
+    }
+
+    async Task BookTest(string outFile, string game, int pages, int lots, string[] questions)
+    {
+        var log = new StringBuilder();
+        void L(string x) { lock (log) { log.AppendLine(x); File.WriteAllText(outFile, log.ToString()); } }
+        try
+        {
+            if (AiChats.TestRoot == null) { L("VITRIO_CHATS isn't set"); return; }
+            GameAssistant.Trace = L;
+            if (game == "check") { await BookCheck(L); return; }
+            var b = GameBook.Begin(game, "");
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(double.Parse(Environment.GetEnvironmentVariable("VITRIO_SECS") ?? "50")));
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            try
+            {
+                if (pages > 0) await b.Fetch(_settings, () => Task.CompletedTask, () => { }, pages, cts.Token);
+                L($"fetched: {b.Info.Pages} pages of {b.Info.Expected}, {b.Size / 1024} KB in {sw.Elapsed.TotalSeconds:0.0} s, wiki {b.Info.WikiDone} guides {b.Info.GuidesDone} answers {b.Info.AnswersDone}; worth translating {b.Worthy()}");
+                sw.Restart();
+                if (lots > 0) await b.Translate(GameAssistant.Key(_settings)!, () => Task.CompletedTask, () => { }, lots, cts.Token);
+                L($"arabic: {b.Info.Cards} in {sw.Elapsed.TotalSeconds:0.0} s, {b.Size / 1024} KB");
+            }
+            catch (Exception e) { L($"stopped after {sw.Elapsed.TotalSeconds:0.0} s, {b.Info.Pages} pages, {b.Info.Cards} cards: {e.GetType().Name} {e.Message}"); }
+            foreach (var file in (Environment.GetEnvironmentVariable("VITRIO_OCR") ?? "").Split('|', StringSplitOptions.RemoveEmptyEntries))
+                await Task.Run(async () =>
+                {
+                    var bytes = File.ReadAllBytes(file);
+                    using var from = System.Drawing.Image.FromFile(file);
+                    var small = GameAssistant.Pack(from, 1600, 85);
+                    for (int i = 0; i < 3; i++)
+                    {
+                        var c = System.Diagnostics.Stopwatch.StartNew();
+                        var used = System.Diagnostics.Process.GetCurrentProcess().TotalProcessorTime;
+                        var g = b.Look(small);
+                        L($"{Path.GetFileName(file)}: {c.ElapsedMilliseconds} ms, {(System.Diagnostics.Process.GetCurrentProcess().TotalProcessorTime - used).TotalMilliseconds:0} ms of processor → {g}");
+                    }
+                    L("  read: " + string.Join(" / ", ScreenText.Read(small)));
+                    // The whole way with a picture and no internet
+                    var run = new AiRun { Note = n => L("note: " + n) };
+                    try { L("asked with it: " + await GameAssistant.Ask(_settings, game, "", new List<AiTurn> { new() { User = true, Text = "شو لازم اعمل هون؟", Image = small } }, "full", _ => { }, st => L("status: " + st), cts.Token, run) + $"\noffline={run.Offline}"); }
+                    catch (Exception e) { L("asked with it: ✗ " + e.Message); }
+                });
+            if (Environment.GetEnvironmentVariable("VITRIO_STRIP") is { } picture)
+            {
+                // What the player sees when it answers without the internet, small and large.
+                using var front = new System.Windows.Forms.Form { FormBorderStyle = System.Windows.Forms.FormBorderStyle.None, StartPosition = System.Windows.Forms.FormStartPosition.Manual, Bounds = new System.Drawing.Rectangle(0, 0, 960, 540), ShowInTaskbar = false };
+                front.Show();
+                foreach (bool little in new[] { true, false })
+                {
+                    var w = new AssistantWindow(new Settings { AiKey = "test", AiOffline = true, AiSmall = little }, () => { }, front.Handle, game, "", AiChats.Load(game + little, ""), null, false, () => { }) { ShowActivated = false };
+                    w.Show();
+                    await Task.Delay(700);
+                    await w.Ask(questions[0]);
+                    await Task.Delay(700);
+                    SaveElementPng((FrameworkElement)w.Content, picture.Replace(".png", little ? "-small.png" : "-large.png"));
+                    w.Close();
+                }
+            }
+            foreach (var q in questions)
+            {
+                sw.Restart();
+                var (ask, place) = q.Split('@') is { Length: 2 } two ? (two[0], two[1]) : (q, null);
+                string? a = b.Answer(ask, place, null);
+                L($"Q: {q}  ({sw.ElapsedMilliseconds} ms)\n{a ?? "(nothing)"}\n----");
+            }
+        }
+        catch (Exception ex) { L("ERROR: " + ex); }
+        finally { ExitApp(); }
+    }
+
+    /// <summary>
     /// --chattest &lt;out&gt; &lt;game&gt; &lt;a.jpg&gt; &lt;question&gt; &lt;b.jpg&gt; &lt;question&gt;: asks, saves, reads the chat back from disk as after
     /// a restart, and asks again with another picture. Needs VITRIO_CHATS, so the real chats aren't touched.
     /// </summary>
@@ -2505,7 +2676,7 @@ public partial class App : Application, IHudHost
                 int n = 0;
                 game.Paint += (_, p) => { using var b = new System.Drawing.Drawing2D.LinearGradientBrush(game.ClientRectangle, System.Drawing.Color.FromArgb(40 + n * 23 % 180, 60, 90), System.Drawing.Color.FromArgb(200, 40 + n * 37 % 180, 40), n * 40f); p.Graphics.FillRectangle(b, game.ClientRectangle); };
                 game.Show();
-                var s = new Settings { AiKey = "test", AiBuddy = true, AiTalk = "help" };
+                var s = new Settings { AiKey = "test", AiBuddy = true, AiTalk = "help", AiMic = true };
                 Companion.Front = () => game.Handle;
                 Companion.Hurry = 25;
                 Companion.Trace = L;

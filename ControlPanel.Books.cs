@@ -1,0 +1,145 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Media;
+using System.Windows.Threading;
+
+namespace Vitrio;
+
+/// <summary>The games whose pages are saved on this PC, so the assistant can answer without the internet.</summary>
+public partial class ControlPanel
+{
+    DispatcherTimer? _bookClock;
+
+    StackPanel BooksBox()
+    {
+        var box = new StackPanel();
+        box.Children.Add(H2(Tr("المعلومات المحفوظة")));
+        box.Children.Add(new TextBlock
+        {
+            Text = Tr("احفظ لعبتك وانت عالنت: ويكي اللعبة كامل، وأحسن أدلة اللاعبين على ستيم، وأسئلة اللاعبين وأجوبتها، وكلها بالعربي. بعدها طفي النت والعب، وV بيجاوبك من جهازك."),
+            Style = (Style)FindResource("DimText"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, -4, 0, 12),
+        });
+
+        box.Children.Add(new TextBlock { Text = Tr("من وين يجاوب:"), Margin = new Thickness(0, 0, 0, 6) });
+        var from = new UniformGrid { Columns = 2, Width = 420, HorizontalAlignment = HorizontalAlignment.Left };
+        foreach (var (off, name) in new[] { (false, Tr("🌐 أونلاين")), (true, Tr("📚 أوفلاين")) })
+        {
+            bool offline = off;
+            from.Children.Add(new Border { Background = (Brush)FindResource("Card2"), CornerRadius = (CornerRadius)FindResource("RoundGroup"), Margin = new Thickness(2), Child = SegButton(name, "aifrom", S.AiOffline == off, () => { S.AiOffline = offline; S.Save(); }) });
+        }
+        box.Children.Add(from);
+        box.Children.Add(new TextBlock
+        {
+            Text = Tr("أونلاين: بيدوّر بالويكي والنت وفيديوهات يوتيوب، وإذا انقطع النت بيرجع للمحفوظ لحاله. أوفلاين: من المحفوظ على جهازك بس، وما بينبعت شي لبرا."),
+            Style = (Style)FindResource("DimText"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0),
+        });
+
+        var list = new StackPanel { Margin = new Thickness(0, 10, 0, 0) };
+        box.Children.Add(list);
+
+        var add = new DockPanel { Margin = new Thickness(0, 12, 0, 0) };
+        var pick = new Button { Style = (Style)FindResource("Primary"), Content = Tr("احفظ لعبة ▾"), Padding = new Thickness(16, 7, 16, 7), IsEnabled = GameAssistant.HasKey(S) || !GameBook.Arabic };
+        DockPanel.SetDock(pick, Dock.Left);
+        add.Children.Add(pick);
+        var typed = new DockPanel { Margin = new Thickness(10, 0, 0, 0), Visibility = Visibility.Collapsed };
+        var ok = new Button { Style = (Style)FindResource("Btn"), Content = Tr("احفظ"), Padding = new Thickness(12, 6, 12, 6), Margin = new Thickness(6, 0, 0, 0) };
+        DockPanel.SetDock(ok, Dock.Right);
+        var name2 = new TextBox { MinHeight = 34, VerticalContentAlignment = VerticalAlignment.Center, FlowDirection = FlowDirection.LeftToRight, MaxLength = 80, ToolTip = Tr("اسم اللعبة بالإنكليزي") };
+        typed.Children.Add(ok);
+        typed.Children.Add(name2);
+        add.Children.Add(typed);
+        box.Children.Add(add);
+
+        void Start(string game, string exe)
+        {
+            if (game.Trim() == "") return;
+            BookKeeper.Want(GameBook.Begin(game.Trim(), exe));
+            Fill();
+        }
+        ok.Click += (_, _) => { Start(name2.Text, ""); name2.Text = ""; typed.Visibility = Visibility.Collapsed; };
+        pick.Click += async (_, _) =>
+        {
+            pick.IsEnabled = false;
+            var games = _games ?? await Task.Run(() => GameLibrary.Scan(S));
+            pick.IsEnabled = true;
+            var have = GameBook.All().Select(b => b.Info.Game).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var menu = NewMenu();
+            foreach (var g in games.Where(g => !have.Contains(g.Name)).OrderByDescending(g => g.LastPlayed ?? DateTime.MinValue).Take(25))
+            {
+                var game = g;
+                var item = new MenuItem { Header = g.Name };
+                item.Click += (_, _) => Start(game.Name, game.Exe == null ? "" : System.IO.Path.GetFileNameWithoutExtension(game.Exe));
+                menu.Items.Add(item);
+            }
+            var other = new MenuItem { Header = Tr("لعبة تانية، بكتب اسمها…") };
+            other.Click += (_, _) => { typed.Visibility = Visibility.Visible; name2.Focus(); };
+            menu.Items.Add(other);
+            menu.PlacementTarget = pick;
+            menu.Placement = PlacementMode.Bottom;
+            menu.IsOpen = true;
+        };
+
+        if (GameBook.Arabic) box.Children.Add(new TextBlock
+        {
+            Text = Tr("الترجمة بتستعمل حدك المجاني اليومي بجيميناي (من نماذج غير اللي بتجاوب أسئلتك)، فاللعبة الكبيرة ممكن بدها أكتر من يوم. مشانها بتنبعت نصوص الصفحات لـ Google، وصور شاشتك لا."),
+            Style = (Style)FindResource("DimText"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 0),
+        });
+
+        int shown = -1;
+        void Fill()
+        {
+            shown = BookKeeper.Version;
+            var books = GameBook.All();
+            list.Children.Clear();
+            foreach (var b in books) list.Children.Add(BookRow(b, Fill));
+        }
+        Fill();
+        _bookClock?.Stop();
+        _bookClock = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.5) };
+        _bookClock.Tick += (_, _) => { if (!IsLoaded) _bookClock?.Stop(); else if (box.IsVisible && shown != BookKeeper.Version) Fill(); };
+        _bookClock.Start();
+        return box;
+    }
+
+    FrameworkElement BookRow(GameBook b, Action again)
+    {
+        var i = b.Info;
+        bool done = BookKeeper.Done(i), now = BookKeeper.Now == b.Dir;
+        var row = new DockPanel { Margin = new Thickness(0, 8, 0, 0) };
+        Button Small(string text, Func<Task> act)
+        {
+            var x = new Button { Style = (Style)FindResource("Btn"), Content = text, Padding = new Thickness(12, 5, 12, 5), Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+            x.Click += async (_, _) => { x.IsEnabled = false; await act(); again(); };
+            DockPanel.SetDock(x, Dock.Right);
+            return x;
+        }
+        row.Children.Add(Small(Tr("احذف"), async () =>
+        {
+            if (MessageBox.Show(this, Tf($"رح تنحذف المعلومات المحفوظة عن «{i.Game}» ({SaveBackups.Size(b.Size)}). محادثاتك ما بتتأثر. كمّل؟"), "Vitrio", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+            await BookKeeper.Delete(b.Dir);
+        }));
+        if (!done) row.Children.Add(i.Wanted ? Small(Tr("وقّف"), () => BookKeeper.Leave(b.Dir)) : Small(Tr("كمّل"), () => { BookKeeper.Want(b); return Task.CompletedTask; }));
+        var text = new StackPanel();
+        text.Children.Add(new TextBlock { Text = i.Game, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
+        string state;
+        double part;
+        if (done) (state, part) = (i.Pages == 0 ? Tr("ما لقيت معلومات عن هاللعبة. تأكد من الاسم بالإنكليزي.") : Tf($"✓ جاهزة بلا نت  ·  {i.Pages} صفحة  ·  {SaveBackups.Size(b.Size)}"), 1);
+        else if (!i.Fetched) (state, part) = (Tf($"الصفحات: {i.Pages}"), i.Expected > 0 ? Math.Min(1, i.Pages / (double)i.Expected) * 0.15 : 0.02);
+        else
+        {
+            int left = Math.Max(0, i.Pages - i.Cards);
+            string about = now && BookKeeper.Speed > 0.5 ? Tf($"  ·  ضل حوالي {Math.Max(1, (int)Math.Ceiling(left / BookKeeper.Speed))} دقيقة") : "";
+            (state, part) = (Tf($"بالعربي: {i.Cards} من {i.Pages} صفحة  ·  {SaveBackups.Size(b.Size)}") + about, 0.15 + 0.85 * i.Cards / Math.Max(1, i.Pages));
+        }
+        text.Children.Add(new TextBlock { Text = state, Style = (Style)FindResource("DimText"), TextWrapping = TextWrapping.Wrap });
+        if (!done)
+        {
+            string why = now || i.Wanted && BookKeeper.Said != "" ? BookKeeper.Said : i.Wanted ? Tr("بالدور.") : Tr("واقف. اللي تنزّل فيك تستعمله من هلق.");
+            if (why != "") text.Children.Add(new TextBlock { Text = why, Style = (Style)FindResource("DimText"), TextWrapping = TextWrapping.Wrap });
+            text.Children.Add(new ProgressBar { Style = (Style)FindResource("Meter"), Maximum = 1, Value = part, Margin = new Thickness(0, 6, 0, 0), Foreground = (Brush)FindResource("Accent") });
+        }
+        row.Children.Add(text);
+        return row;
+    }
+}

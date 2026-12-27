@@ -27,6 +27,9 @@ public sealed class Companion
     IntPtr _hwnd;
     string _game = "", _exe = "";
     DateTime _next, _away = DateTime.MaxValue, _top;
+    GameBook? _book;
+    /// <summary>"You died" is only there for a few seconds, and reading it costs nothing but a moment of a processor nobody else wants.</summary>
+    static readonly TimeSpan Reading = TimeSpan.FromSeconds(5);
     bool _busy, _opening, _paused, _toldBlack, _toldQuota;
     int _still, _dark, _hiddenIn;
     /// <summary>Looked up ahead while the player is still trying: the way past this place, ready for the moment it's needed.</summary>
@@ -42,7 +45,7 @@ public sealed class Companion
     public void Tick(ForegroundInfo fg, bool panelOpen)
     {
         if (fg.IsGame && fg.Pid != _hiddenIn) _hiddenIn = 0; // sent away for that game only
-        bool on = _s.AiBuddy && _hiddenIn == 0 && GameAssistant.HasKey(_s);
+        bool on = _s.AiBuddy && _hiddenIn == 0 && (GameAssistant.HasKey(_s) || _s.AiOffline);
         if (!on || _pid != 0 && fg.IsGame && fg.Pid != _pid) { Leave(); if (!on) return; }
         if (!fg.IsGame || panelOpen)
         {
@@ -81,6 +84,7 @@ public sealed class Companion
             var chat = await Task.Run(() => AiChats.Load(name, exe));
             (_pid, _hwnd, _game, _exe, _chat, _watcher, _cts) = (fg.Pid, hwnd, name, exe, chat, new Watcher(), new CancellationTokenSource());
             (_last, _still, _toldBlack) = (null, 0, false);
+            _book = await Task.Run(() => GameBook.Of(name, exe) is { HasText: true } b ? b : null);
             _win = new BuddyWindow(_s);
             _win.Clicked += () => _host.ToggleAssistant(ask: false);
             _win.Asked += Menu;
@@ -90,7 +94,8 @@ public sealed class Companion
             _win.Feel(BuddyMood.Wave);
             _next = Later(TimeSpan.FromSeconds(25)); // menus and logos aren't worth a look
             await Task.Delay(1200);
-            if (chat.Notes == null) Tell(Tr("أهلا! أنا V. رح اتفرج معك، وإذا علقت بمكان بدوّرلك عالحل."), null, 11);
+            if (_s.AiOffline && _book == null) Tell(Tr("ما في معلومات محفوظة لهاللعبة. احفظها من صفحة المساعد، أو رجّع الجواب أونلاين."), null, 11);
+            else if (chat.Notes == null) Tell(Tr("أهلا! أنا V. رح اتفرج معك، وإذا علقت بمكان بدوّرلك عالحل."), null, 11);
             else if (chat.Place is { Length: > 0 } place) Tell(Tf($"رجعنا! آخر مرة كنا عند {"\u2068" + place + "\u2069"}."), null, 7);
             await Task.Delay(3500);
             Settle();
@@ -122,11 +127,14 @@ public sealed class Companion
             // Its light goes white for the moment of the picture: nobody has to wonder when it looks.
             win.Feel(BuddyMood.Look);
             bool black = false;
+            // Without the internet, or when told so, only the words on the screen are read, on this PC.
+            bool here = _s.AiOffline || _book != null && !await GameAssistant.Online(ct);
+            if (here && _book == null) { _next = Later(Quiet); return; }
             var picture = await Gently(() =>
             {
                 // Only while the game itself is in front, before and after: never a glimpse of anything else.
                 if (Front() != hwnd) return null;
-                var p = GameAssistant.Capture(hwnd, out black, 1024, 70);
+                var p = GameAssistant.Capture(hwnd, out black, here ? 1600 : 1024, here ? 85 : 70); // small words have to stay readable
                 return Front() == hwnd ? p : null;
             });
             await Task.Delay(350, ct);
@@ -144,26 +152,29 @@ public sealed class Companion
             if (GameAssistant.Apart(_last, sketch) < 2.5)
             {
                 // Nothing moved: a menu, a pause, or nobody there. Not worth a question.
-                _next = Later(++_still > 4 ? Quiet : Usual);
+                _next = Later(++_still > 4 && !here ? Quiet : here ? Reading * 3 : Usual);
                 if (_still > 4) win.Feel(BuddyMood.Sleep);
                 return;
             }
             (_last, _still) = (sketch, 0);
 
-            var seen = await Task.Run(() => GameAssistant.Look(_s, _game, picture, chat, watcher, ct), ct);
+            var seen = here ? await Gently(() => _book!.Look(picture)) : await Task.Run(() => GameAssistant.Look(_s, _game, picture, chat, watcher, ct), ct);
             ct.ThrowIfCancellationRequested();
             var move = watcher.Take(seen, DateTime.Now, _s.AiTalk);
             Trace?.Invoke($"look: {picture.Length / 1024} KB, {seen.State} «{seen.Place}» tries={watcher.Tries} help={move.Help} say={move.Say}");
+            bool moved = seen.Place != "" && seen.State is not ("menu" or "loading") && chat.Place != seen.Place;
+            if (moved) chat.Place = seen.Place;
             if (seen.Note != "")
             {
                 string where = seen.Place != "" ? $"[{seen.Place}{(watcher.Tries > 0 ? $", try {watcher.Tries + (seen.State == "dead" ? 0 : 1)}" : "")}] " : "";
                 chat.Notes = (chat.Notes ?? new()).Append(new AiNote(DateTime.Now, where + seen.Note + (move.Say != "" ? $" (you said: {move.Say})" : ""))).TakeLast(80).ToList();
-                if (seen.Place != "" && seen.State is not ("menu" or "loading")) chat.Place = seen.Place;
                 await Keep(chat);
             }
+            else if (moved && here) await Keep(chat);
             _next = Later(seen.State switch { "fight" or "dead" => Fight, "pvp" => Quiet, _ => Usual });
+            if (here) _next = Later(Reading);
             // One loss before it would step in, it starts looking: then the way out is there without a wait.
-            if (!move.Help && watcher.Tries == 2 && _s.AiTalk != "quiet" && seen.State is "fight" or "dead" && watcher.Place != "" && _ready?.Place != watcher.Place)
+            if (!here && !move.Help && watcher.Tries == 2 && _s.AiTalk != "quiet" && seen.State is "fight" or "dead" && watcher.Place != "" && _ready?.Place != watcher.Place)
                 _ready = (watcher.Place, Find(chat, picture, true, _ => { }, ct));
             if (move.Help) await Help(win, chat, picture, ct);
             else if (move.Say != "")
@@ -205,10 +216,10 @@ public sealed class Companion
             // A question of the player's own that's still being answered comes first, so the two don't get mixed up.
             while (chat.Turns.Count > 0 && chat.Turns[^1].User) await Task.Delay(300, ct);
             chat.Turns.Add(asked);
-            chat.Turns.Add(new AiTurn { Text = text, Model = GameAssistant.ModelInUse, Marks = marks.Count > 0 ? marks : null, Clip = run.Clip, Sources = run.Sources is { Count: > 0 } from ? from : null });
+            chat.Turns.Add(new AiTurn { Text = text, Model = run.Offline ? null : GameAssistant.ModelInUse, Marks = marks.Count > 0 ? marks : null, Clip = run.Clip, Sources = run.Sources is { Count: > 0 } from ? from : null });
             await Keep(chat);
             win.Feel(BuddyMood.Talk);
-            string first = text.Split('\n').FirstOrDefault(l => l.Trim() != "")?.Replace("**", "").Trim(' ', '#', '-', '*') ?? "";
+            string first = text.Split('\n').Where(l => l.Trim() != "").Skip(run.Offline ? 1 : 0).FirstOrDefault()?.Replace("**", "").Trim(' ', '#', '-', '*') ?? "";
             Tell(first.Length > 140 ? first[..140].TrimEnd() + "…" : first, () => _host.ToggleAssistant(ask: false), 16);
             await Task.Delay(4000, ct);
         }
@@ -220,7 +231,7 @@ public sealed class Companion
     {
         string place = "\u2068" + _watcher.Place + "\u2069", game = _game, exe = _exe;
         var question = new AiTurn { User = true, Image = picture, Text = (lost ? Tf($"خسرت كذا مرة عند {place}") : Tf($"علقت عند {place}")) + ". كيف أتخطاه؟ ابدأ الجواب بجملة واحدة قصيرة (أقل من 20 كلمة) فيها أهم نصيحة وتكفي لوحدها، ثم سطر فارغ، ثم التفاصيل." };
-        var run = new AiRun { Memory = chat };
+        var run = new AiRun { Memory = chat, Place = _watcher.Place };
         var talk = chat.Turns.Where((t, i) => !(t.User && i == chat.Turns.Count - 1)).TakeLast(6).Append(question).ToList();
         return (await Task.Run(() => GameAssistant.Ask(_s, game, exe, talk, _s.AiSpoiler, _ => { }, status, ct, run), ct), run);
     }

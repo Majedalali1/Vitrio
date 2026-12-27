@@ -178,12 +178,14 @@ public sealed class AssistantWindow : Window
         _mic = Tiny("🎤", Tr("احكي سؤالك (أو ضل كابس Ctrl+Shift+A واحكي)"), () => { if (_hearing != null) _hearing.Stop(); else _ = Listen(new Mic(() => true, true)); });
         _large = Tiny("\uE740", Tr("كل المحادثة"), () => Resize(false));
         foreach (var b in new[] { _large, shrink }) b.FontFamily = new FontFamily("Segoe MDL2 Assets");
+        _from = Tiny("", "", () => { _s.AiOffline = !_s.AiOffline; _save(); From(); });
+        _ = LookForBook();
         _shut = Tiny("✕", Tr("سكّر (Esc)"), Close);
         _hint = new TextBlock { Text = Tr("اسأل V…"), Foreground = R("Dim"), IsHitTestVisible = false, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 12, 0) };
         var typing = new Grid();
         typing.Children.Add(_input);
         typing.Children.Add(_hint);
-        foreach (var b in new[] { _shut, _large, _send, _mic }) { b.Margin = new Thickness(6, 0, 0, 0); DockPanel.SetDock(b, Dock.Right); typeRow.Children.Add(b); }
+        foreach (var b in new[] { _shut, _large, _from, _send, _mic }) { b.Margin = new Thickness(6, 0, 0, 0); DockPanel.SetDock(b, Dock.Right); typeRow.Children.Add(b); }
         typeRow.Children.Add(typing);
         foreach (int i in new[] { 0, 1, 3 })
         {
@@ -205,7 +207,7 @@ public sealed class AssistantWindow : Window
         Content = _frame = new Border { Background = R("Bg"), BorderBrush = R("Stroke"), BorderThickness = new Thickness(1), Child = _root, Opacity = 0.97 };
         SizeChanged += (_, _) => { if (_small) Beside(); };
         // Without a game there's nothing to keep out of the way of.
-        Resize(_s.AiSmall && game != IntPtr.Zero && GameAssistant.HasKey(_s), false);
+        Resize(_s.AiSmall && game != IntPtr.Zero && (GameAssistant.HasKey(_s) || _s.AiOffline), false);
 
         PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape) { e.Handled = true; Close(); } };
         Closed += (_, _) =>
@@ -218,7 +220,7 @@ public sealed class AssistantWindow : Window
             if (_game != IntPtr.Zero && _canFocus) SetForegroundWindow(_game); // back to the game
         };
 
-        if (!GameAssistant.HasKey(_s)) NoKey();
+        if (!GameAssistant.HasKey(_s) && !_s.AiOffline) NoKey();
         else if (_black) Note(Tr("⚠ الصورة طلعت سودا: اللعبة على Fullscreen حصري. خلّيها Borderless أو Windowed Fullscreen لحتى يشوفها المساعد. فيك تسأل بالكتابة عادي."), true);
     }
 
@@ -305,8 +307,28 @@ public sealed class AssistantWindow : Window
         bool busy = _cts != null, typed = _input.Text.Trim() != "";
         _send.Content = busy && !typed ? Tr("وقّف") : Tr("اسأل");
         _send.Visibility = !_small || busy || typed ? Visibility.Visible : Visibility.Collapsed;
-        _mic.Visibility = _small && (busy || typed) || !Mic.Exists ? Visibility.Collapsed : Visibility.Visible;
+        _mic.Visibility = _small && (busy || typed) || !_s.AiMic || !Mic.Exists ? Visibility.Collapsed : Visibility.Visible;
         _hint.Visibility = typed ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    Button _from = null!;
+    bool _hasBook;
+
+    /// <summary>Online or from what's saved: a small button, only for a game that has something saved.</summary>
+    void From()
+    {
+        _from.Content = _s.AiOffline ? "📚" : "🌐";
+        _from.ToolTip = _s.AiOffline ? Tr("أوفلاين: من المعلومات المحفوظة على جهازك. اكبس لترجع أونلاين.") : Tr("أونلاين: ويكي ونت ويوتيوب. اكبس ليجاوب من المحفوظ بس.");
+        _from.Visibility = _hasBook || _s.AiOffline ? Visibility.Visible : Visibility.Collapsed;
+        _hint.Text = _s.AiOffline ? Tr("اسأل V (أوفلاين)…") : Tr("اسأل V…");
+    }
+
+    async Task LookForBook()
+    {
+        await Task.Yield(); // once the strip is put together
+        From();
+        _hasBook = await Task.Run(() => GameBook.Of(_gameName, _exeName) is { HasText: true });
+        From();
     }
 
     // ---------- asking aloud ----------
@@ -343,7 +365,7 @@ public sealed class AssistantWindow : Window
         {
             _hearing = null;
             _mic.Content = "🎤";
-            _hint.Text = Tr("اسأل V…");
+            From();
             if (_v.Mood == BuddyMood.Listen || _cts == null) _v.Mood = BuddyMood.Idle;
         }
         void Tell(string text) { Note(text, true); if (_small) OnlyNewest(); _scroll.ScrollToEnd(); }
@@ -575,7 +597,7 @@ public sealed class AssistantWindow : Window
     {
         question = question.Trim();
         if (question == "" || _cts != null) return;
-        if (!GameAssistant.HasKey(_s)) { NoKey(); return; }
+        if (!GameAssistant.HasKey(_s) && !_s.AiOffline && !_hasBook) { NoKey(); return; }
         _input.Text = "";
         bool aloud = _aloud;
         _aloud = false;
@@ -612,7 +634,7 @@ public sealed class AssistantWindow : Window
                 _cts.Token, run));
             var (text, marks) = GameAssistant.SplitMarks(answer);
             if (text == "" && marks.Count > 0) text = Tr("هون 👇");
-            _chat.Add(new AiTurn { User = false, Text = text, Model = GameAssistant.ModelInUse, Marks = marks.Count > 0 ? marks : null, Clip = run.Clip, Sources = run.Sources is { Count: > 0 } from ? from : null });
+            _chat.Add(new AiTurn { User = false, Text = text, Model = run.Offline ? null : GameAssistant.ModelInUse, Marks = marks.Count > 0 ? marks : null, Clip = run.Clip, Sources = run.Sources is { Count: > 0 } from ? from : null });
             var turns = new List<AiTurn>(_chat);
             var (picture, failed) = await Task.Run(() => (marks.Count > 0 ? about?.Picture() : null, AiChats.Save(_saved, turns)));
             if (failed != null) Note(Tr("⚠ ما قدرت احفظ المحادثة: ") + failed, true);
@@ -629,7 +651,7 @@ public sealed class AssistantWindow : Window
                 }
                 string used = "\u2066" + GameAssistant.ModelInUse?.Replace("gemini-", "") + "\u2069";
                 bool other = !_s.AiAutoModel && GameAssistant.ModelInUse != _s.AiModel;
-                status.Text = other ? Tf($"جاوب {used} لأن اللي اخترته مشغول") : used;
+                status.Text = run.Offline ? Tr("📚 من المحفوظ على جهازك") : other ? Tf($"جاوب {used} لأن اللي اخترته مشغول") : used;
                 status.Visibility = _small ? Visibility.Collapsed : Visibility.Visible;
                 _v.Mood = BuddyMood.Happy;
             });
@@ -661,7 +683,7 @@ public sealed class AssistantWindow : Window
                 _ = Rest(2500);
                 Buttons();
                 foreach (Button b in _quick.Children) b.IsEnabled = true;
-                if (!_small) _scroll.ScrollToEnd(); // the strip stays at the beginning of the answer
+                if (_small) _scroll.ScrollToHome(); else _scroll.ScrollToEnd(); // the strip stays at the beginning of the answer
             }
         }
     }

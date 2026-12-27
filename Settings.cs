@@ -121,6 +121,10 @@ public sealed class Settings
     public int AiBuddySize { get; set; } = 64;
     /// <summary>The assistant opens as a small strip instead of the whole chat.</summary>
     public bool AiSmall { get; set; } = true;
+    /// <summary>Answers only from the game's saved pages; nothing goes to Google.</summary>
+    public bool AiOffline { get; set; }
+    /// <summary>Questions can be spoken. Off at first: with loudspeakers the microphone mostly hears the game.</summary>
+    public bool AiMic { get; set; }
     /// <summary>Game → its Fandom wiki host, found once and remembered (or set by hand).</summary>
     public Dictionary<string, string> AiWikis { get; set; } = new();
 

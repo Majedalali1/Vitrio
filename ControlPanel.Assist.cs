@@ -158,9 +158,12 @@ public partial class ControlPanel
         beh.Children.Add(guide);
 
         var voice = new StackPanel { Margin = new Thickness(0, 14, 0, 0) };
-        voice.Children.Add(new TextBlock { Text = Tr("🎤 اسأل بصوتك"), FontWeight = FontWeights.SemiBold });
-        voice.Children.Add(new TextBlock { Text = Tr("ضل كابس Ctrl+Shift+A واحكي سؤالك، واترك لما تخلص. المايك ما بيشتغل إلا وانت كابس (أو لما تكبس زر المايك)، والصوت بينبعت لـ Google ليصير كتابة، وما بينحفظ على جهازك."), Style = (Style)FindResource("DimText"), TextWrapping = TextWrapping.Wrap });
-        beh.Children.Add(voice);
+        voice.Children.Add(new TextBlock { Text = Tr("🎤 اسأل بصوتك (بدها سماعات)"), FontWeight = FontWeights.SemiBold });
+        voice.Children.Add(new TextBlock { Text = Tr("مطفي بالأول، لأن صوت اللعبة من السبيكر بيدخل عالمايك. إذا شغّلته: ضل كابس Ctrl+Shift+A واحكي سؤالك، واترك لما تخلص. المايك ما بيشتغل إلا وانت كابس (أو لما تكبس زر المايك)، والصوت بينبعت لـ Google ليصير كتابة، وما بينحفظ على جهازك."), Style = (Style)FindResource("DimText"), TextWrapping = TextWrapping.Wrap });
+        var speak = new CheckBox { Style = (Style)FindResource("Switch"), IsChecked = S.AiMic, Margin = new Thickness(0, 14, 0, 0), Content = voice };
+        voice.Margin = new Thickness(0);
+        speak.Click += (_, _) => { S.AiMic = speak.IsChecked == true; S.Save(); };
+        beh.Children.Add(speak);
 
         var model = AssistantWindow.ModelPicker(S);
         model.Margin = new Thickness(0, 14, 0, 0);
@@ -177,6 +180,7 @@ public partial class ControlPanel
 
         var chats = new StackPanel();
         AssistPage.Children.Insert(has ? 1 : AssistPage.Children.Count, Card(chats)); // right after V, once it's set up
+        AssistPage.Children.Insert(has ? 1 : AssistPage.Children.Count, Card(BooksBox()));
         _ = FillChats(chats);
 
         // Performance / how it works
