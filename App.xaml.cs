@@ -270,7 +270,7 @@ public partial class App : Application, IHudHost
         if (wp >= 0 && wp + 1 < e.Args.Length && int.TryParse(e.Args[wp + 1], out int oldPid))
             try { using var old = Process.GetProcessById(oldPid); old.WaitForExit(15000); } catch { }
 
-        string[] testModes = { "--drivertest", "--behindtest", "--smoothtest", "--shots", "--nettest", "--boosttest", "--dualtest", "--phonetest", "--updatetest", "--dltest", "--remotetest", "--ctltest", "--battest", "--welcometest", "--widgetshots", "--panelshots", "--stresstest", "--scantest", "--aitest", "--chattest", "--themetest", "--backuptest", "--wallbench", "--walltest", "--walllive", "--walljobs", "--wallmake", "--greettest", "--greetlive", "--filmtest", "--wallfilm", "--glasstest", "--docshots", "--praytest", "--reporttest", "--buddytest", "--booktest", "--maptest" };
+        string[] testModes = { "--eyetest", "--handtest", "--drivertest", "--behindtest", "--smoothtest", "--shots", "--nettest", "--boosttest", "--dualtest", "--phonetest", "--updatetest", "--dltest", "--remotetest", "--ctltest", "--battest", "--welcometest", "--widgetshots", "--panelshots", "--stresstest", "--scantest", "--aitest", "--chattest", "--themetest", "--backuptest", "--wallbench", "--walltest", "--walllive", "--walljobs", "--wallmake", "--greettest", "--greetlive", "--filmtest", "--wallfilm", "--glasstest", "--docshots", "--praytest", "--reporttest", "--buddytest", "--booktest", "--maptest" };
         string? testMode = e.Args.FirstOrDefault(testModes.Contains);
         bool testRun = testMode != null;
         _testRun = testRun;
@@ -351,7 +351,7 @@ public partial class App : Application, IHudHost
         Native.RegisterHotKey(_overlay.Handle, HK_LAYOUT, mods, 0x4C);  // L
         Native.RegisterHotKey(_overlay.Handle, HK_PANEL, mods, 0x48);   // H
         Native.RegisterHotKey(_overlay.Handle, HK_LAB, mods, 0x42);     // B — settings lab
-        Native.RegisterHotKey(_overlay.Handle, HK_AI, mods, 0x41);      // A — the game assistant
+        AskShortcut();
 
         SetupTray();
         if (!testRun) ListenForShowRequests();
@@ -478,6 +478,7 @@ public partial class App : Application, IHudHost
                 ApplyTheme();
             }
             var panel = new ControlPanel(this) { Left = -4000, Top = 40, ShowActivated = false };
+            if (Environment.GetEnvironmentVariable("VITRIO_DEMOLOAD") is { Length: > 0 } dl) BookPack.Loading = new(Path.Combine(GameBook.Root, dl), 12_400_000, 28_900_000);
             if (Environment.GetEnvironmentVariable("VITRIO_LIVEPIC")?.Split('|') is { Length: 2 } lp) panel.LiveDemo(lp[0], lp[1]);
             if (e.Args.Contains("--engine")) _ = panel.EngineDemo();
             panel.Show();
@@ -652,6 +653,10 @@ public partial class App : Application, IHudHost
 
         int ch = Array.IndexOf(e.Args, "--chattest");
         if (ch >= 0 && ch + 6 < e.Args.Length) { ChatTest(e.Args[ch + 1], e.Args[ch + 2], e.Args[ch + 3], e.Args[ch + 4], e.Args[ch + 5], e.Args[ch + 6]); return; }
+        int hand = Array.IndexOf(e.Args, "--handtest");
+        if (hand >= 0 && hand + 1 < e.Args.Length) { _timer.Stop(); Settings.NoSave = true; _ = HandTest(e.Args[hand + 1]); return; }
+        int eye = Array.IndexOf(e.Args, "--eyetest");
+        if (eye >= 0 && eye + 2 < e.Args.Length) { _timer.Stop(); Settings.NoSave = true; EyeTest(e.Args[eye + 1], e.Args.Skip(eye + 2).ToArray()); return; }
         int bdt = Array.IndexOf(e.Args, "--buddytest");
         if (bdt >= 0 && bdt + 1 < e.Args.Length) { _timer.Stop(); Settings.NoSave = true; _ = BuddyTest(e.Args[bdt + 1]); return; }
         int book = Array.IndexOf(e.Args, "--booktest");
@@ -805,6 +810,8 @@ public partial class App : Application, IHudHost
 
         Step("detect");
         _fg = GameDetector.Detect(_settings, _etw);
+        AskShortcut();
+        FollowGame();
         Step("companion");
         if (!_testRun) BookKeeper.Tick(_settings, () => GameRunning);
         if (!_testRun) (_companion ??= new Companion(this, _settings)).Tick(_fg, _assistant != null);
@@ -1013,7 +1020,41 @@ public partial class App : Application, IHudHost
         }));
     }
 
-    // ---------- The game assistant (Ctrl+Shift+A) ----------
+    // ---------- The game assistant (F8, or what the player chose) ----------
+
+    (int Key, int Mods) _askAs;
+
+    /// <summary>Listens for the assistant's key. One without Ctrl, Shift or Alt belongs to other programs, too: it's only taken while a game is in front.</summary>
+    public void AskShortcut()
+    {
+        if (_overlay == null) return;
+        bool want = _settings.AskMods != 0 || _assistant != null || _fg is { } f && (f.IsGame || f.Fullscreen);
+        var now = want ? (_settings.AskKey, _settings.AskMods) : (0, 0);
+        if (now == _askAs) return;
+        if (_askAs.Key != 0) Native.UnregisterHotKey(_overlay.Handle, HK_AI);
+        _askAs = now;
+        if (now.Item1 != 0) Native.RegisterHotKey(_overlay.Handle, HK_AI, (uint)now.Item2 | Native.MOD_NOREPEAT, (uint)now.Item1);
+    }
+
+    public static string AskName(Settings s)
+    {
+        var parts = new List<string>();
+        if ((s.AskMods & Native.MOD_CONTROL) != 0) parts.Add("Ctrl");
+        if ((s.AskMods & Native.MOD_SHIFT) != 0) parts.Add("Shift");
+        if ((s.AskMods & 1) != 0) parts.Add("Alt");
+        var key = System.Windows.Input.KeyInterop.KeyFromVirtualKey(s.AskKey);
+        parts.Add(key is >= System.Windows.Input.Key.D0 and <= System.Windows.Input.Key.D9 ? key.ToString()[1..] : key.ToString());
+        return string.Join("+", parts);
+    }
+
+    /// <summary>Opened before the game was there, or for another one: it moves on to the game that's in front now.</summary>
+    async void FollowGame()
+    {
+        if (_testRun || _assistantOpening || _assistant is not { } open || _fg is not { IsGame: true } f || !open.Strays(f.Pid)) return;
+        string typed = open.Leave();
+        await OpenAssistant(false, true);
+        if (_assistant is { } now && typed != "") now.Typed(typed);
+    }
 
     AssistantWindow? _assistant;
     bool _assistantOpening;
@@ -1030,7 +1071,10 @@ public partial class App : Application, IHudHost
     /// <summary>A tap on the shortcut opens or closes the assistant; held down, it listens until the key is let go.</summary>
     async Task AssistantKey()
     {
-        static bool Held() => (Native.GetAsyncKeyState(0x41) & 0x8000) != 0;
+        // Open, but the game has the mouse and the keyboard again: the key brings them back instead of closing it.
+        if (_assistant is { InFront: false } open && !_settings.AiMic) { open.Front(); return; }
+        int key = _settings.AskKey;
+        bool Held() => (Native.GetAsyncKeyState(key) & 0x8000) != 0;
         if (_settings.AiMic && GameAssistant.HasKey(_settings) && Mic.Exists)
             for (var since = Stopwatch.StartNew(); Held(); await Task.Delay(20))
             {
@@ -1040,10 +1084,10 @@ public partial class App : Application, IHudHost
                 if (_assistant is { } w) await w.Listen(mic); else mic.Stop();
                 return;
             }
-        ToggleAssistant();
+        if (_assistant is { InFront: false } there) there.Front(); else ToggleAssistant();
     }
 
-    async Task OpenAssistant(bool ask)
+    async Task OpenAssistant(bool ask, bool quiet = false)
     {
         if (_assistantOpening) return;
         _assistantOpening = true;
@@ -1059,6 +1103,8 @@ public partial class App : Application, IHudHost
             var (img, chat) = await Task.Run(() => (own ? null : GameAssistant.Capture(hwnd, out black), AiChats.Load(chatName, exe)));
             chat = _companion?.ChatOf(chat.Dir) ?? chat; // one and the same, or each would write over the other's
             var w = ShowAssistant(hwnd, name, exe, chat, img, black);
+            // The mouse comes along by itself. Not over a game that has the whole screen for itself: that one would go down to the taskbar.
+            if (!quiet && !black && hwnd != IntPtr.Zero) w.Front();
             // Only a game's picture goes out without being asked for.
             if (ask && _settings.AiAutoAsk && isGame && GameAssistant.HasKey(_settings) && img != null && !black)
                 _ = w.Ask(AssistantWindow.Quick[0].Question);
@@ -2433,6 +2479,9 @@ public partial class App : Application, IHudHost
         bool playing = true;
         BookKeeper.Want(b);
         for (int i = 0; i < 8; i++) { BookKeeper.Tick(s, () => playing); await Task.Delay(150); }
+        double[] way = new BookInfo[] { new(), new() { Expected = 1000, Pages = 10 }, new() { Expected = 1000, Pages = 600 }, new() { Expected = 1000, Pages = 1400 }, new() { WikiDone = true }, new() { WikiDone = true, GuidesDone = true } }.Select(x => BookKeeper.Step(x).Part).ToArray();
+        Check("the bar only goes forward while pages come, and starts again for the Arabic: " + string.Join(' ', way), way.SequenceEqual(way.OrderBy(x => x)) && way[2] == 0.6 && way[^1] < 1
+            && BookKeeper.Step(new BookInfo { WikiDone = true, GuidesDone = true, AnswersDone = true, Pages = 200, Cards = 50 }) == (true, 0.25));
         Check("nothing happens while a game runs", GameBook.Open(b.Dir)!.Info.Cards == 0 && BookKeeper.Now == null);
         playing = false;
         bool done = await Until(() => { BookKeeper.Tick(s, () => playing); return GameBook.Open(b.Dir)!.Info.ArabicDone; }, 30);
@@ -2567,7 +2616,11 @@ public partial class App : Application, IHudHost
                 if (w == "fetch") // the map's pictures from the wiki, as in the public version
                 {
                     sw.Restart();
-                    await BookPack.FetchMaps(dir, book!.Info.Host);
+                    var coming = BookPack.FetchMaps(dir, book!.Info.Host);
+                    var seen = new List<long>();
+                    while (!coming.IsCompleted) { if (BookPack.Loading is { All: > 0 } l) seen.Add(l.Got * 100 / l.All); await Task.Delay(500); }
+                    await coming;
+                    L($"the bar on the way: {string.Join(' ', seen.Distinct())}; only forward: {seen.SequenceEqual(seen.OrderBy(x => x))}, put away after: {BookPack.Loading == null}");
                     L($"fetched in {sw.Elapsed.TotalSeconds:0} s, still missing {BookPack.MapsMissing(dir).Count}, most memory {System.Diagnostics.Process.GetCurrentProcess().PeakWorkingSet64 / 1048576} MB");
                     continue;
                 }
@@ -2862,8 +2915,8 @@ public partial class App : Application, IHudHost
             Check("dead twice in a row counts once", w.Tries == 4 && !w.Take(G("dead"), t0.AddMinutes(6.5), "help").Help && w.Tries == 4);
             Check("win after a fight: cheers at once", w.Take(G("win", say: "Nice!"), t0.AddMinutes(7), "help") is { Cheer: true, Say: "Nice!" });
             Check("same win screen: quiet", w.Take(G("win", say: "Nice again!"), t0.AddMinutes(8), "help").Say == "");
-            Check("tip too soon: quiet", w.Take(G("playing", "Haligtree", "Look up"), t0.AddMinutes(9), "help").Say == "");
-            Check("tip later: says it", w.Take(G("playing", "Haligtree", "Look up"), t0.AddMinutes(14), "help").Say == "Look up");
+            Check("tip too soon: quiet", w.Take(G("playing", "Haligtree", "Look up"), t0.AddMinutes(8.2), "help").Say == "");
+            Check("a new place: says it soon", w.Take(G("playing", "Haligtree", "Look up"), t0.AddMinutes(9), "help").Say == "Look up");
             Check("same tip: not twice", w.Take(G("playing", "Haligtree", "Look up!"), t0.AddMinutes(30), "help").Say == "");
             Check("stuck for long: helps", w.Take(G("playing", "Haligtree", stuck: true), t0.AddMinutes(31), "help").Help);
             Check("still stuck: once only", !w.Take(G("playing", "Haligtree", stuck: true), t0.AddMinutes(45), "help").Help);
@@ -2892,6 +2945,111 @@ public partial class App : Application, IHudHost
             var wav = Mic.Wav(new byte[3200]);
             Check("a recording is a proper file", wav.Length == 3244 && BitConverter.ToInt32(wav, 4) == wav.Length - 8 && BitConverter.ToInt32(wav, 24) == 16000);
 
+            // A made-up fight: bars drawn on a noisy picture, five looks a second
+            {
+                var rnd = new Random(3);
+                double hp = 1, st = 1, foe = -1;
+                bool wall = false, bars = true;
+                byte[] Draw(System.Drawing.Rectangle part, params (int X, int Y, int High, int Full, double Share, byte R, byte G, byte B)[] all)
+                {
+                    var p = new byte[part.Width * part.Height * 4];
+                    for (int i = 0; i < part.Width * part.Height; i++)
+                    {
+                        int k = rnd.Next(30);
+                        (p[4 * i], p[4 * i + 1], p[4 * i + 2]) = wall ? ((byte)(20 + k), (byte)(24 + k), (byte)(120 + k)) : ((byte)(60 + k), (byte)(70 + k), (byte)(80 + k));
+                    }
+                    foreach (var b in all)
+                        for (int y = b.Y; y < b.Y + b.High; y++)
+                            for (int x = b.X; x < b.X + b.Full; x++)
+                            {
+                                int at = (y * part.Width + x) * 4;
+                                bool on = x < b.X + b.Full * b.Share;
+                                (p[at], p[at + 1], p[at + 2]) = on ? (b.B, b.G, b.R) : ((byte)18, (byte)18, (byte)20);
+                            }
+                    return p;
+                }
+                var eye = new FightEye();
+                var clock = new DateTime(2026, 1, 1);
+                var heard = new List<string>();
+                void Look(int times = 1)
+                {
+                    for (int i = 0; i < times; i++)
+                    {
+                        clock = clock.AddSeconds(0.2);
+                        var up = bars ? Draw(FightEye.Upper, (118, 24, 9, 300, hp, 150, 40, 36), (118, 38, 6, 160, 1, 50, 80, 150), (118, 50, 6, 220, st, 66, 120, 62)) : Draw(FightEye.Upper);
+                        var low = foe >= 0 ? Draw(FightEye.Lower, (66, 48, 9, 990, foe, 140, 30, 28)) : Draw(FightEye.Lower);
+                        if (eye.Take(up, low, clock) is { } word) heard.Add(word);
+                    }
+                }
+                bool Heard(string word) { bool yes = heard.Contains(word); if (!yes) L("  heard: " + string.Join(' ', heard)); heard.Clear(); return yes; }
+                wall = true; bars = false; Look(20);
+                Check("a red wall isn't taken for the bars", !eye.Found && heard.Count == 0);
+                wall = false; bars = true; Look(5);
+                Check("finds the bars by itself", eye.Found && eye.Health > 0.95 && eye.Stamina > 0.95);
+                foe = 1; Look(5);
+                Check("a boss: says so", Heard("boss"));
+                clock = clock.AddSeconds(5); foe = 0.95; Look(3);
+                Check("hits the boss: cheers", Heard("hit"));
+                hp = 0.6; Look(2);
+                Check("a hard hit: cries out", Heard("hurt"));
+                Look(15); hp = 0.28; Look(2);
+                Check("little health: heal", Heard("heal"));
+                Look(15); hp = 0.8; Look(2);
+                Check("healed: relieved", Heard("healed"));
+                Look(15); st = 0.02; Look(3);
+                Check("no stamina: back off", Heard("stamina"));
+                st = 1; Look(20); heard.Clear(); foe = 0.45; Look(2);
+                Check("half of the boss is gone", Heard("half"));
+                Look(10); foe = 0.15; Look(2);
+                Check("almost", Heard("almost"));
+                Look(10); foe = 0.02; Look(2); heard.Clear(); foe = -1; Look(8);
+                Check("the boss is gone: won", Heard("won"));
+                bars = false; Look(30);
+                Check("bars hidden: nothing to say", heard.Count == 0);
+                bars = true; hp = 1; Look(10); heard.Clear(); hp = 0; Look(5);
+                Check("health all gone: died, once", heard.Count(x => x == "died") == 1);
+                heard.Clear(); hp = 1; foe = 1; Look(10); foe = 0.7; Look(5); heard.Clear(); foe = -1; Look(10);
+                Check("a boss left behind isn't beaten", !heard.Contains("won"));
+                var turns = System.Diagnostics.Stopwatch.StartNew();
+                var (a1, a2) = (Draw(FightEye.Upper, (118, 24, 9, 300, 1, 150, 40, 36)), Draw(FightEye.Lower));
+                turns.Restart();
+                for (int i = 0; i < 200; i++) eye.Take(a1, a2, clock);
+                L($"one look at the bars: {turns.Elapsed.TotalMilliseconds / 200:0.00} ms, and taking the two strips {TimeIt(() => { FightEye.Strip(IntPtr.Zero, FightEye.Upper); FightEye.Strip(IntPtr.Zero, FightEye.Lower); }):0.0} ms");
+                static double TimeIt(Action x)
+                {
+                    var c = System.Diagnostics.Stopwatch.StartNew();
+                    GetThreadTimes(GetCurrentThread(), out _, out _, out long k0, out long u0);
+                    for (int i = 0; i < 60; i++) x();
+                    GetThreadTimes(GetCurrentThread(), out _, out _, out long k1, out long u1);
+                    TakeCost = (k1 - k0 + u1 - u0) / 10000.0 / 60;
+                    return c.Elapsed.TotalMilliseconds / 60;
+                }
+                L($"  of that the processor worked {TakeCost:0.00} ms: {TakeCost * 5.5 / 10 / Environment.ProcessorCount:0.000} % of it in a fight");
+
+                // It looks in from every edge and is home again afterwards
+                var roam = new BuddyWindow(new Settings { AiBuddyX = 0.012, AiBuddyY = 1 });
+                roam.Place(new Native.RECT { Left = 0, Top = 0, Right = 640, Bottom = 360 });
+                roam.Show();
+                var home = roam.Corner();
+                bool went = true;
+                foreach (var edge in new[] { BuddyWindow.Edge.Left, BuddyWindow.Edge.Right, BuddyWindow.Edge.Top })
+                {
+                    var trip = roam.Visit(edge, 0.5, 0.3, BuddyMood.Silly);
+                    await Task.Delay(900);
+                    went &= roam.Away && roam.Corner() != home;
+                    await trip;
+                    went &= !roam.Away && roam.Corner() == home;
+                }
+                Check("looks in from the edges and comes home", went);
+                var cut = roam.Visit(BuddyWindow.Edge.Right, 0.5, 5);
+                await Task.Delay(1000);
+                roam.Back();
+                Check("a fight calls it back at once", !roam.Away && roam.Corner() == home);
+                await cut;
+                Check("and it stays there", !roam.Away && roam.Corner() == home);
+                roam.Close();
+            }
+
             // 2. A whole run: our own window is the game
             if (AiChats.TestRoot != null && Environment.GetEnvironmentVariable("VITRIO_AIAPI") != null)
             {
@@ -2899,7 +3057,7 @@ public partial class App : Application, IHudHost
                 int n = 0;
                 game.Paint += (_, p) => { using var b = new System.Drawing.Drawing2D.LinearGradientBrush(game.ClientRectangle, System.Drawing.Color.FromArgb(40 + n * 23 % 180, 60, 90), System.Drawing.Color.FromArgb(200, 40 + n * 37 % 180, 40), n * 40f); p.Graphics.FillRectangle(b, game.ClientRectangle); };
                 game.Show();
-                var s = new Settings { AiKey = "test", AiBuddy = true, AiTalk = "help", AiMic = true };
+                var s = new Settings { AiKey = "test", AiBuddy = true, AiTalk = "help", AiMic = true, AiBuddyRoam = false };
                 Companion.Front = () => game.Handle;
                 Companion.Hurry = 25;
                 Companion.Trace = L;
@@ -2965,6 +3123,11 @@ public partial class App : Application, IHudHost
                 ("look", BuddyMood.Look, "", false),
                 ("hello", BuddyMood.Wave, Tf($"رجعنا! آخر مرة كنا عند {"\u2068Margit\u2069"}."), false),
                 ("tip", BuddyMood.Talk, "انتظر ضربته المتأخرة، وبعدين تدحرج باتجاهه مو لورا.", true),
+                ("boss", BuddyMood.Fire, "إي! اضربه!", false),
+                ("stamina", BuddyMood.Fear, "الستامينا خلصت! ابعد!", false),
+                ("bored", BuddyMood.Bored, "يلا تحرك! مليت وأنا واقف.", false),
+                ("silly", BuddyMood.Silly, "", false),
+                ("peek", BuddyMood.Silly, "", false),
                 ("strip", BuddyMood.Idle, "", false),
                 ("listen", BuddyMood.Listen, "", false),
                 ("answer", BuddyMood.Idle, "", false) })
@@ -3000,11 +3163,16 @@ public partial class App : Application, IHudHost
                     var figure = new Buddy(size) { Mood = mood };
                     double top = SH - figure.Height * (mood is BuddyMood.Watch or BuddyMood.Look ? 0.52 : 1);
                     System.Windows.Controls.Canvas.SetLeft(figure, x); System.Windows.Controls.Canvas.SetTop(figure, top);
+                    if (name == "peek")
+                    {
+                        System.Windows.Controls.Canvas.SetLeft(figure, -figure.Width * 0.1); System.Windows.Controls.Canvas.SetTop(figure, 400);
+                        (figure.RenderTransformOrigin, figure.RenderTransform) = (new Point(0.5, 0.5), new System.Windows.Media.RotateTransform(90));
+                    }
                     scene.Children.Add(figure);
                     L($"{name}: figure {size:0}x{SH - top:0} = {size * (SH - top) / (SW * SH) * 100:0.00} % of the screen");
                     if (text != "")
                     {
-                        var look = Bubble.Look(text, more ? new (string, Action)[] { (Tr("التفاصيل"), () => { }) } : Array.Empty<(string, Action)>(), more);
+                        var look = Bubble.Look(text, more ? new (string, Action)[] { (Tr("التفاصيل"), () => { }) } : Array.Empty<(string, Action)>(), more, name is "boss" or "stamina");
                         look.FlowDirection = Dir;
                         look.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
                         System.Windows.Controls.Canvas.SetLeft(look, x < SW / 2 ? x + size : x - look.DesiredSize.Width); System.Windows.Controls.Canvas.SetTop(look, Math.Min(SH - look.DesiredSize.Height - 8, top + figure.Height / 3 - look.DesiredSize.Height / 2));
@@ -3043,6 +3211,101 @@ public partial class App : Application, IHudHost
         catch (Exception ex) { L("ERROR: " + ex); }
         finally { game?.Close(); ExitApp(); }
     }
+
+    /// <summary>Real pictures of a fight, one after the other as if a second lay between them; what is read in each and what V would shout.</summary>
+    void EyeTest(string file, string[] pictures)
+    {
+        _ = Task.Run(() =>
+        {
+            var log = new StringBuilder();
+            try
+            {
+                var eye = new FightEye();
+                var clock = new DateTime(2026, 1, 1);
+                foreach (string path in pictures)
+                {
+                    using var bmp = new System.Drawing.Bitmap(path);
+                    var (up, low) = FightEye.Of(bmp);
+                    var words = new List<string>();
+                    clock = clock.AddSeconds(5);
+                    for (int i = 0; i < 6; i++) { clock = clock.AddSeconds(0.2); if (eye.Take(up, low, clock) is { } w) words.Add(w); }
+                    if (words.Contains("boss") && GameBook.Of("ELDEN RING", "eldenring") is { } book)
+                    {
+                        double k = bmp.Width / 1920.0;
+                        var n = FightEye.Name;
+                        using var cut = bmp.Clone(new System.Drawing.Rectangle((int)(n.X * k), (int)(n.Y * k), (int)(n.Width * k), (int)(n.Height * k)), System.Drawing.Imaging.PixelFormat.Format24bppRgb);
+                        using var part = new MemoryStream();
+                        cut.Save(part, System.Drawing.Imaging.ImageFormat.Png);
+                        for (int i = 0; i < 2; i++) { var seen = book.Look(part.ToArray()); log.AppendLine($"  against '{seen.Place}': {seen.Say}"); }
+                    }
+                    using var ms = new MemoryStream();
+                    bmp.Save(ms, System.Drawing.Imaging.ImageFormat.Png);
+                    var text = ScreenText.Read(ms.ToArray());
+                    log.AppendLine($"{Path.GetFileName(path)}: found={eye.Found} health={eye.Health:0.00} stamina={eye.Stamina:0.00} boss={eye.Boss:0.00} says: {string.Join(", ", words)} | {string.Join(" / ", text.Take(14))}");
+                }
+            }
+            catch (Exception ex) { log.AppendLine("ERROR: " + ex); }
+            File.WriteAllText(file, log.ToString());
+            Dispatcher.BeginInvoke(ExitApp);
+        });
+    }
+
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)] struct CursorNow { public int Size, Flags; public IntPtr Shape; public int X, Y; }
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool GetCursorInfo(ref CursorNow c);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool GetClipCursor(out Native.RECT r);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern void keybd_event(byte key, byte scan, uint flags, IntPtr extra);
+
+    /// <summary>With another program's window in front that hides and locks the mouse like a game: the key, the mouse, the size.</summary>
+    async Task HandTest(string file)
+    {
+        var log = new StringBuilder();
+        void Check(string what, bool ok) => log.AppendLine((ok ? "ok    " : "WRONG ") + what);
+        try
+        {
+            _settings.AiKey = ""; _settings.AiOffline = true; _settings.AiSmall = true; _settings.AiBuddy = false; _settings.AiAutoAsk = false;
+            IntPtr game = IntPtr.Zero;
+            for (int i = 0; i < 80 && !Native.WindowText(game).StartsWith("Vitrio hand test"); i++) { await Task.Delay(100); game = Native.GetForegroundWindow(); }
+            if (!Native.WindowText(game).StartsWith("Vitrio hand test")) { log.AppendLine("WRONG the window isn't in front: " + Native.WindowText(game)); return; }
+            Native.GetWindowThreadProcessId(game, out uint pid);
+            CursorNow Mouse() { var c = new CursorNow { Size = System.Runtime.InteropServices.Marshal.SizeOf<CursorNow>() }; GetCursorInfo(ref c); return c; }
+            Check("the game hides the mouse", Mouse().Shape == IntPtr.Zero || (Mouse().Flags & 1) == 0);
+            AskShortcut();
+            Check("nothing taken while no game is in front", _askAs.Key == 0);
+            _fg = new ForegroundInfo((int)pid, "test", "Test Game", new Native.RECT { Left = 0, Top = 0, Right = 2560, Bottom = 1440 }, true, true);
+            AskShortcut();
+            Check("F8 is the key in a game", _askAs == (0x77, 0));
+            keybd_event(0x77, 0, 0, IntPtr.Zero); keybd_event(0x77, 0, 2, IntPtr.Zero);
+            for (int i = 0; i < 50 && _assistant?.InFront != true; i++) await Task.Delay(100);
+            Check("F8 opens it, with the keyboard in it", _assistant?.InFront == true);
+            await Task.Delay(400);
+            var m = Mouse();
+            Check($"the mouse shows by itself, on the assistant ({m.X},{m.Y})", (m.Flags & 1) == 1 && m.Shape != IntPtr.Zero && _assistant!.IsMouseOver);
+            GetClipCursor(out var clip);
+            Check("and isn't locked in", clip.Right - clip.Left > 1500);
+            Check("it opens small", _assistant!.IsSmall);
+            AssistantWindow.Untouched = TimeSpan.FromSeconds(5);
+            _assistant.Grow(true);
+            await Task.Delay(700);
+            Check("large: on the right", !_assistant.IsSmall && _assistant.Left > SystemParameters.PrimaryScreenWidth / 2);
+            await Task.Delay(2500);
+            Check("stays large meanwhile", !_assistant.IsSmall);
+            await Task.Delay(5500);
+            Check("small again when nobody touches it, on the left", _assistant.IsSmall && _assistant.Left < SystemParameters.PrimaryScreenWidth / 2);
+            Check("and the game has the keyboard", Native.GetForegroundWindow() == game);
+            keybd_event(0x77, 0, 0, IntPtr.Zero); keybd_event(0x77, 0, 2, IntPtr.Zero);
+            await Task.Delay(700);
+            Check("F8 again: back in it", _assistant?.InFront == true);
+            keybd_event(0x77, 0, 0, IntPtr.Zero); keybd_event(0x77, 0, 2, IntPtr.Zero);
+            await Task.Delay(700);
+            Check("once more: closed, and the game is in front", _assistant == null && Native.GetForegroundWindow() == game);
+        }
+        catch (Exception ex) { log.AppendLine("ERROR: " + ex); }
+        finally { File.WriteAllText(file, log.ToString()); ExitApp(); }
+    }
+
+    static double TakeCost;
+    [System.Runtime.InteropServices.DllImport("kernel32.dll")] static extern IntPtr GetCurrentThread();
+    [System.Runtime.InteropServices.DllImport("kernel32.dll")] static extern bool GetThreadTimes(IntPtr h, out long made, out long gone, out long kernel, out long user);
 
     void BoostTest(string dir)
     {

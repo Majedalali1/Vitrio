@@ -474,8 +474,21 @@ public sealed class GameBook
                 double fit = line == plain ? 3 : plain.Length >= 7 && line.Contains(plain) ? 1.5 * plain.Length / line.Length + 0.5 : line.Length >= 8 && Math.Abs(line.Length - plain.Length) <= 2 && Off(line, plain) <= line.Length / 8 ? 2 : 0;
                 if (fit > 0 && fit + r / 20.0 > best.Fit) best = (name, fit + r / 20.0);
             }
-        return best.Fit >= 1.2 ? best.Name : "";
+        if (best.Fit >= 1.2 || !Arabic || !lines.Any(l => l.Any(c => c is >= '\u0620' and <= '\u064a'))) return best.Fit >= 1.2 ? best.Name : "";
+        // The game in Arabic: its names are spelled in many ways, so they're compared by their sound.
+        if (_sounds == null)
+        {
+            _sounds = new();
+            foreach (var (said, real) in GameSteps.In(Dir)?.Names ?? new()) _sounds.TryAdd(Sound(said), real);
+            foreach (var c in Lines<BookCard>(CardsFile).Where(c => c.K == "wiki"))
+                if (c.N.Append(c.T).FirstOrDefault(n => n.Length > 2 && char.IsAsciiLetter(n[0])) is { } english && !Everyday.IsMatch(english))
+                    foreach (var n in c.N) if (Sound(n) is { Length: >= 4 } key) _sounds.TryAdd(key, english);
+        }
+        return lines.Where(l => l.Length is >= 4 and < 60).Select(l => _sounds.GetValueOrDefault(Sound(l), "")).FirstOrDefault(n => n != "") ?? "";
     }
+
+    Dictionary<string, string>? _sounds;
+    static string Sound(string name) => string.Join(' ', BookWords.Of(name).Select(w => w.Bones).Where(b => b != ""));
 
     /// <summary>How many letters differ (read wrongly, missing or too many).</summary>
     static int Off(string a, string b)
@@ -490,16 +503,55 @@ public sealed class GameBook
         return row[b.Length];
     }
 
-    static readonly Regex Lost = new(@"\b(you (have )?(died|dead|were killed|are dead|failed)|game over|wasted|mission failed|quest failed|defeated|you lose|try again|retry)\b", RegexOptions.IgnoreCase);
-    static readonly Regex Won = new(@"\b(victory( achieved)?|(great |legend |god |demigod |great )?enemy felled|boss defeated|you win|shinobi execution|mission complete)\b", RegexOptions.IgnoreCase);
+    /// <summary>
+    /// The question with its typing mistakes put right by the names in this game, and whether anything in it says what it's about:
+    /// "what do I do now" has only words that are on every second page.
+    /// </summary>
+    public (string Question, bool Subject) Understand(string question)
+    {
+        string cards = Arabic && File.Exists(CardsFile) ? CardsFile : "";
+        if (cards == "") return (question, BookWords.Of(question).Count > 0);
+        var names = new HashSet<string>();
+        var main = new HashSet<string>();
+        var texts = new List<string>();
+        var foes = GamePlaces.In(Dir)?.All.Where(p => p.Kind == "WorldBosses").Select(p => p.Name).ToHashSet() ?? new();
+        foreach (var c in Lines<BookCard>(cards))
+        {
+            texts.Add(c.X);
+            if (c.K != "wiki") continue;
+            bool foe = foes.Contains(c.T) || c.N.Any(foes.Contains);
+            foreach (var w in c.N.Append(c.T).SelectMany(n => BookWords.Of(n))) { names.Add(w.Plain); if (foe) main.Add(w.Plain); }
+        }
+        List<string>? plain = null;
+        int In(string word) { int n = 0; var whole = new Regex(@"(?<!\p{L})(و|ب|ل|ف)?(ال)?" + Regex.Escape(word) + @"(?!\p{L})"); foreach (var t in plain ??= texts.ConvertAll(BookWords.Plain)) if (t.Contains(word) && whole.IsMatch(t)) n++; return n; }
+        string right = Loose.Right(question, names, main, w => In(w) >= 12);
+        var bones = names.Select(BookWords.Bones).Where(b => b.Length >= 3).ToHashSet();
+        bool subject = BookWords.Of(right).Any(w => !Loose.Asking.Contains(w.Plain) && (names.Contains(w.Plain) || BookWords.Bare(w.Plain) is { } r && names.Contains(r) || bones.Contains(w.Bones) || In(w.Plain) is > 0 and var n && n < texts.Count / 60));
+        return (right, subject);
+    }
+
+    static readonly Regex Lost = new(@"\b(you (have )?(died|dead|were killed|are dead|failed)|game over|wasted|mission failed|quest failed|defeated|you lose|try again|retry)\b|لقد مت|نال الموت منك|نال منك الموت|انت ميت|أنت ميت|لقيت حتفك", RegexOptions.IgnoreCase);
+    static readonly Regex Won = new(@"\b(victory( achieved)?|(great |legend |god |demigod |great )?enemy felled|boss defeated|you win|shinobi execution|mission complete)\b|سقط العدو|تم القضاء على|هزمت العدو", RegexOptions.IgnoreCase);
 
     /// <summary>A look at the game without the internet: only what's written on the screen, read on this PC.</summary>
     public Glance Look(byte[] picture)
     {
         var lines = ScreenText.Read(picture);
         string all = string.Join('\n', lines), place = Spot(lines);
+        if (lines.Any(l => l.Trim() is "الخريطة" or "MAP" or "Map")) return new Glance("menu", "", "", false, false, "");
         bool lost = Lost.IsMatch(all), won = !lost && Won.IsMatch(all);
-        return new Glance(lost ? "dead" : won ? "win" : "playing", place, lost ? "lost" : won ? "won" : "", false, false, "");
+        return new Glance(lost ? "dead" : won ? "win" : "playing", place, lost ? "lost" : won ? "won" : "", false, false, lost || won || place == "" ? "" : Hint(place));
+    }
+
+    readonly List<string> _hinted = new();
+    /// <summary>What's good to know on arriving there, a new sentence every time; "" when all of it was said.</summary>
+    string Hint(string place)
+    {
+        string say = GameSteps.In(Dir)?.Hint(place, Dir, _hinted) ?? "";
+        if (say == "" && Arabic && File.Exists(CardsFile) && Lines<BookCard>(CardsFile).FirstOrDefault(c => c.K == "wiki" && (c.T == place || c.N.Contains(place))) is { } page
+            && page.X.Split('\n').FirstOrDefault(l => l.StartsWith("باختصار:")) is { } brief && brief["باختصار:".Length..].Trim() is { Length: < 190 } b && !_hinted.Contains(b)) say = b;
+        if (say != "") _hinted.Add(say);
+        return say;
     }
 
     /// <summary>The pages about these words, best first. Reads the file through once, so nothing stays in memory while playing.</summary>
@@ -631,7 +683,29 @@ public sealed class GameBook
         var asked = BookWords.Asked(question);
         double top = found[0].Score;
         var best = (asked == null || whole != null ? found[0] : found.Where(f => f.Score > top * 0.6).MaxBy(f => f.Score / top * 10 + Math.Min(10, asked.Matches(f.Page.X).Count) * 0.6)).Page;
+        if (run != null) run.About = best.N.FirstOrDefault(n => n.Length > 2 && char.IsAsciiLetter(n[0])) ?? best.T;
         var sb = new StringBuilder("**").Append(best.T).Append("**\n\n");
+        // A boss: how to beat it comes first, written for somebody who's standing in front of it.
+        string plainAsked = BookWords.Plain(question);
+        bool weak = BookWords.WeakAsked.IsMatch(plainAsked), beat = BookWords.BeatAsked.IsMatch(plainAsked);
+        if (arabic && (weak || beat || asked == null))
+        {
+            var tips = GameSteps.In(Dir)?.Of(best.N.Append(best.T))?.Beat;
+            var against = best.X.Split('\n', StringSplitOptions.TrimEntries).Where(l => BookWords.Weak.IsMatch(l)).Take(4).ToList();
+            if (tips != null || weak && against.Count > 0)
+            {
+                string last = "";
+                if (weak) foreach (var l in against) sb.Append("- ").Append(Bold(l, ref last)).Append('\n');
+                if (tips != null && (beat || !weak || against.Count == 0))
+                {
+                    if (sb[^1] == '\n' && weak && against.Count > 0) sb.Append('\n');
+                    foreach (var t in tips) sb.Append("- ").Append(t).Append('\n');
+                    if (!weak) foreach (var l in against.Take(1)) sb.Append("- ").Append(Bold(l, ref last)).Append('\n');
+                }
+                run?.From(best.K == "wiki" ? "wiki" : "web", best.T, best.U);
+                return sb.ToString().Trim();
+            }
+        }
         var lines = best.X.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(l => l.TrimStart('-', '•', '*', '#', ' ')).Where(l => l.Length > 3).ToList();
         // The page's own name is in every other line of it and says nothing about which line is meant.
         string own = BookWords.Plain(best.T);
@@ -762,8 +836,10 @@ public static class BookWords
 
     static readonly HashSet<string> Small = new(("شو ايش ما ماذا هل وين اين كيف كيفيه ليش لماذا متي ايمت مين هون هنا هاد هاي هادا هيدا هدا هذا هذه هداك في من علي عن الي مع او و يا انا انت هو هي لازم ممكن بدي اريد فيني اقدر بقدر اعمل بعمل سوي اسوي روح اروح بروح رح "
         + "بغلب اغلب بغلبه اغلبه غلبه اهزم اهزمه بهزم اقتل اقتله بقتل موت بموت بلاقي بلاقيه الاقي لاقي اجيب جيب بجيب اجيبه احصل بحصل اخد باخد حل الحل لغز اللغز نقطه نقاط ضعف مكان مكانه الزعيم زعيم البوس بوس لعبه اللعبه كل شي احسن افضل قوي غرض الغرض سلاح مهمه المهمه "
-        + "اروح بروح نروح بالاول الاول اول هلا هسع بعدين خسرت كذا مره علقت عند اتخطي اتخطاه بلعب العب صار عم رح ليك طيب يا في ع لل "
+        + "اروح بروح نروح بالاول الاول اول هلا هلق هلأ هسا هسع الان الحين دلوقتي بعد بعدين هالبوس هالزعيم ضعفه ضعفها اياه ياه ممكن بتقدر قلي احكيلي خبرني اعطيني عطيني شوي كتير يعني بس لو سمحت بالحرف كيفك شغله اشي شي حدا انو انه خسرت كذا مره علقت عند اتخطي اتخطاه بلعب العب صار عم رح ليك طيب يا في ع لل "
         + "the a an and or of to in on at is are do does did how what where when who why which can i my me you it this that here there for with best beat defeat kill find get way go boss weakness weak item place next now should need").Split(' '));
+
+    public static bool IsSmall(string plain) => Small.Contains(plain);
 
     /// <summary>One spelling for letters people mix up, without marks.</summary>
     public static string Plain(string t)
@@ -880,8 +956,13 @@ public static class BookWords
     static readonly Regex Who = new(@"^[^:]{2,45}\s(هو|هي|is an?|is the)\s", RegexOptions.IgnoreCase | RegexOptions.Compiled);
     /// <summary>"X is a boss in…": the question already knew that.</summary>
     public static bool Intro(string line) => Who.IsMatch(line);
+    static readonly Regex Paper = new(@"^(نقاط الحياة|الانتماء|العرق|النوع|استدعاء (الروح|الشخصية[^:]*)|الصحة|HP)\s*:", RegexOptions.IgnoreCase | RegexOptions.Compiled);
     /// <summary>True but no help to anyone who's stuck.</summary>
-    public static bool Trivia(string line) => Minor.IsMatch(line);
+    public static bool Trivia(string line) => Minor.IsMatch(line) || Paper.IsMatch(line);
+    /// <summary>The lines that answer "what is it weak to" completely.</summary>
+    public static readonly Regex Weak = new(@"^(نقاط الضعف|المقاومة|الحالات|محصّن من)\s*:\s*\S", RegexOptions.Compiled);
+    public static readonly Regex WeakAsked = new(@"ضعف|بيخاف|بيتاثر|weak", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    public static readonly Regex BeatAsked = new(@"غلب|هزم|اقتل|بقتل|beat|defeat|kill|fight", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     /// <summary>Which lines of a page the question is after; null = no particular ones.</summary>
     public static Regex? Asked(string question) => Kinds.FirstOrDefault(k => k.Asked.IsMatch(question)).Line;
@@ -916,11 +997,60 @@ public static partial class GameAssistant
     internal static string FromBook(GameBook book, AiTurn asked, AiRun run)
     {
         run.Offline = true;
-        string? place = run.Place;
-        if (place == null && asked.Image != null && BookWords.Of(asked.Text).Count == 0 && book.Spot(ScreenText.Read(asked.Image)) is { Length: > 0 } seen) place = seen;
-        place ??= run.Memory?.Place;
-        if (run.Place == null && Placed(book, BookWords.Of(asked.Text).Count == 0 && place != null ? asked.Text + " " + place : asked.Text, run) is { } spot) return spot;
-        if (book.Answer(run.Place != null ? "كيف اغلب " + run.Place : asked.Text, place, run) is { } answer) return answer;
+        if (run.Place != null) return book.Answer("كيف اغلب " + run.Place, run.Place, run) ?? throw new InvalidOperationException(Tr("ما لقيتها بالمعلومات المحفوظة. جرّب اكتب الاسم متل ما هو باللعبة."));
+        var guide = GameSteps.In(book.Dir);
+        string named = guide?.Named(asked.Text) ?? asked.Text;
+        if (guide?.Known(named) is { } known) return known;
+        var (text, subject) = book.Understand(named);
+        string plain = BookWords.Plain(text);
+        if (guide?.Known(text) is { } also) return also;
+        if (guide != null && (Loose.Lost(BookWords.Plain(named)) || Loose.Onward.IsMatch(BookWords.Plain(named)) && Loose.General(BookWords.Plain(named)))) (text, plain, subject) = (named, BookWords.Plain(named), false);
+        // "I beat Margit, where now": the part after it.
+        if (guide != null && Loose.Done.IsMatch(plain) && !BookWords.WeakAsked.IsMatch(plain) && Behind(text) is { } behind) return Step(guide.After(behind) ?? behind);
+        // "I'm at the castle": from now on it knows, and says what to do there.
+        if (guide != null && (Loose.Arrived.IsMatch(plain) || Loose.Arrived.IsMatch(BookWords.Plain(asked.Text))) && guide.Said(text) is { } there) return Step(there);
+        if (guide != null && plain.Contains("بمكان تاني")) return Which();
+        if (!subject)
+        {
+            string? seen = asked.Image != null && book.Spot(ScreenText.Read(asked.Image)) is { Length: > 0 } spotted ? spotted : null;
+            string? place = seen ?? run.Memory?.Place;
+            bool fight = BookWords.WeakAsked.IsMatch(plain) || BookWords.BeatAsked.IsMatch(plain);
+            // "Its weak points": of the one that was just talked about.
+            string? last = run.Memory?.Turns.LastOrDefault(t => t.About != null && DateTime.Now - t.When < TimeSpan.FromHours(3))?.About;
+            if (guide != null && Loose.Onward.IsMatch(plain) && !fight) return guide.At(place, book.Dir) is { } now ? Step(now) : Which();
+            if (Loose.Thing.IsMatch(plain) && seen == null) throw new InvalidOperationException(Tr("بلا نت ما بقدر اعرف الغرض من صورته. اكتبلي اسمه متل ما هو باللعبة، أو رجّع الجواب أونلاين."));
+            if ((seen ?? last ?? place) is { } about && (fight || seen != null || last != null))
+            {
+                if (Placed(book, text + " " + about, run) is { } at) return at;
+                if (book.Answer(text + " " + about, about, run) is { } more) return more;
+            }
+            if (guide != null && !fight) return Which();
+            // No guide for this game: whatever word there is gets its chance.
+            if (BookWords.Of(text).Count > 0 && (Placed(book, text, run) ?? book.Answer(text, null, run)) is { } any) return any;
+            throw new InvalidOperationException(Tr("عن مين عم تسأل؟ اكتبلي اسم الزعيم أو المكان أو الغرض، ولو بأغلاط."));
+        }
+        if (Placed(book, text, run) is { } spot) return spot;
+        if (book.Answer(text, null, run) is { } answer) return answer;
+        if (guide != null && Loose.Onward.IsMatch(plain)) return Which();
+
+        // The part a boss closes: by his place among the pages or by the name said.
+        GameSteps.Stage? Behind(string t)
+        {
+            var words = BookWords.Of(t);
+            var foe = guide!.Bosses.Select(b => (b.En, Fit: BookWords.Name(words, b.En))).MaxBy(x => x.Fit);
+            return foe.Fit >= 0.3 ? guide.At(foe.En, book.Dir) : guide.Said(t);
+        }
+        string Step(GameSteps.Stage s)
+        {
+            if (run.Memory != null) run.Memory.Place = s.En[0];
+            if (guide!.After(s) is { } next) run.Choices = new() { (Tr("خلصتها، شو بعد؟"), "وصلت ع " + next.Name), (Tr("أنا بمكان تاني"), "من وين ابلش؟ أنا بمكان تاني") };
+            return guide.Say(s);
+        }
+        string Which()
+        {
+            run.Choices = guide!.Stages.Select(s => (s.Name, "وصلت ع " + s.Name)).ToList();
+            return Tr("وين وصلت باللعبة؟ اختار، وبقلك شو تعمل هلق:");
+        }
         throw new InvalidOperationException(BookWords.Of(asked.Text).Count == 0
             ? Tr("ما عرفت وين انت من الصورة. اكتبلي اسم الزعيم أو المكان أو الغرض.")
             : Tr("ما لقيتها بالمعلومات المحفوظة. جرّب اكتب الاسم متل ما هو باللعبة."));
@@ -933,6 +1063,7 @@ public static partial class GameAssistant
     {
         if (GamePlaces.In(book.Dir) is not { } places || places.Find(question, book.NamesFor, book.Whole) is not { } found) return null;
         MapPointer.Wanted = (book.Dir, found);
+        run.About = found.Name;
         run.Exact = places.Facts(found);
         // "How do I get to Nokron" wants the way, and the page has it.
         if (found.Name != null && Way.IsMatch(question) && book.Answer(question, null, run) is { } way) return way + "\n\n" + BookPack.MapLine(book.Dir);

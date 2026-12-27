@@ -21,6 +21,10 @@ public sealed class AiRun
     public string? Place;
     /// <summary>Where things are, from the game's own list: goes along with the question.</summary>
     public string? Exact;
+    /// <summary>What the answer is about, in the game's own words: "its weak points" can then follow without the name.</summary>
+    public string? About;
+    /// <summary>Answers the player can press instead of typing.</summary>
+    public List<(string Label, string Question)>? Choices;
     /// <summary>Answered from what's saved on this PC.</summary>
     public bool Offline;
 

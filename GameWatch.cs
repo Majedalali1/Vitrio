@@ -31,7 +31,7 @@ public sealed class Watcher
     DateTime _since, _lastSay = DateTime.MinValue, _lastHelp = DateTime.MinValue;
     string _state = "";
     int _helpedAt;
-    bool _helpedStuck;
+    bool _helpedStuck, _new;
     /// <summary>Places left behind a moment ago: between two tries at a boss lies the way back to it, and that mustn't start the count again.</summary>
     readonly List<(string Place, int Tries, DateTime Since, int HelpedAt, bool HelpedStuck, DateTime Left)> _before = new();
     readonly List<string> _said = new();
@@ -58,7 +58,7 @@ public sealed class Watcher
         {
             bool hard = Tries >= 2;
             Tries = 0;
-            return before != "win" && g.Say != "" && (hard || Rested(now, 3)) ? Speak(g.Say, now, true) : Nothing;
+            return before != "win" && g.Say != "" && (hard || Rested(now, talk == "chat" ? 0.5 : 3)) ? Speak(g.Say, now, true) : Nothing;
         }
         bool often = Tries >= 3 && Tries >= _helpedAt * 2 && Tries > _helpedAt, lost = g.Stuck && !_helpedStuck && _since != default && now - _since > TimeSpan.FromMinutes(10);
         if (Place != "" && (often || lost) && now - _lastHelp > TimeSpan.FromMinutes(8) && g.State is not ("menu" or "loading" or "cutscene"))
@@ -67,7 +67,8 @@ public sealed class Watcher
             return new Move(true, "", false);
         }
         if (g.Say == "" || g.State is "cutscene" or "loading" or "menu" || _said.Any(x => Plain(x) == Plain(g.Say))) return Nothing;
-        return Rested(now, talk == "chat" ? 3 : 6) ? Speak(g.Say, now, false) : Nothing;
+        // Somewhere new is when a word helps most.
+        return Rested(now, _new && talk != "chat" ? 1.5 : talk == "chat" ? 0.75 : 4) ? Speak(g.Say, now, false) : Nothing;
     }
 
     void GoTo(string place, DateTime now)
@@ -75,16 +76,16 @@ public sealed class Watcher
         if (Place != "") _before.Add((Place, Tries, _since, _helpedAt, _helpedStuck, now));
         _before.RemoveAll(b => now - b.Left > TimeSpan.FromMinutes(45));
         int i = _before.FindLastIndex(b => Same(b.Place, place));
-        if (i < 0) { (Place, Tries, _since, _helpedAt, _helpedStuck) = (place, 0, now, 0, false); return; }
+        if (i < 0) { _new = true; (Place, Tries, _since, _helpedAt, _helpedStuck) = (place, 0, now, 0, false); return; }
         (Place, Tries, _since, _helpedAt, _helpedStuck, _) = _before[i];
         _before.RemoveAt(i);
     }
 
-    bool Rested(DateTime now, int minutes) => now - _lastSay >= TimeSpan.FromMinutes(minutes);
+    bool Rested(DateTime now, double minutes) => now - _lastSay >= TimeSpan.FromMinutes(minutes);
 
     Move Speak(string say, DateTime now, bool cheer)
     {
-        _lastSay = now;
+        (_lastSay, _new) = (now, false);
         _said.Add(say);
         if (_said.Count > 12) _said.RemoveAt(0);
         return new Move(false, say, cheer);
@@ -100,8 +101,8 @@ public static partial class GameAssistant
         string talk = s.AiTalk switch
         {
             "quiet" => "Always NONE.",
-            "chat" => "one short friendly sentence, like a friend on the sofa who knows the game: a useful tip, a warning, a reaction to something that just happened. NONE when there's really nothing.",
-            _ => "one short sentence only if it helps right now (a danger they don't seem to see, something they walked past, a mistake they repeat) or if they just beat something hard. Otherwise NONE, which is the usual case.",
+            "chat" => "one short sentence, as a close friend with strong feelings would shout or say it from the sofa: thrilled when a hit lands, scared when their health is low, sad when they die, proud when they win, impatient when they dawdle. React to exactly what is in this picture (their health and stamina, this enemy, this place) and, whenever you can, say what to do about it. Your own words, natural and different every time, never a stock phrase. The player wants to hear from you every time, so NONE only when you see nothing at all of the game.",
+            _ => "one short, concrete piece of advice when there is something worth knowing: they have just come to a new place (what to pick up or do there first, what to look out for), a fight is about to start or going badly (what works against this enemy and why), a danger they don't seem to see, something useful they walked past, a mistake they repeat; or a word when they beat something hard. Say what to do, not what they see. NONE if your last advice still covers it.",
         };
         string system = $"""
             You are "V", a small companion who sits in the corner of the screen and watches the player play "{game}". The little robot in the picture is you; ignore it.

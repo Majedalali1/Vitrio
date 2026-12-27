@@ -30,7 +30,7 @@ public partial class ControlPanel
         var how2 = new StackPanel { Margin = new Thickness(0, 12, 0, 0), IsEnabled = has };
         how2.Children.Add(new TextBlock { Text = Tr("قديش يحكي لحاله:"), Margin = new Thickness(0, 0, 0, 6) });
         var talk = new UniformGrid { Columns = 3, Width = 420, HorizontalAlignment = HorizontalAlignment.Left };
-        foreach (var (id, name) in new[] { ("quiet", Tr("ساكت")), ("help", Tr("بس لما يفيدني")), ("chat", Tr("بيسولف معي")) })
+        foreach (var (id, name) in new[] { ("quiet", Tr("ساكت")), ("help", Tr("بس لما يفيدني")), ("chat", Tr("بيضل يحكي معي")) })
         {
             var level = id;
             talk.Children.Add(new Border { Background = (Brush)FindResource("Card2"), CornerRadius = (CornerRadius)FindResource("RoundGroup"), Margin = new Thickness(2), Child = SegButton(name, "aitalk", S.AiTalk == id, () => { S.AiTalk = level; S.Save(); }) });
@@ -44,6 +44,14 @@ public partial class ControlPanel
             sizes.Children.Add(new Border { Background = (Brush)FindResource("Card2"), CornerRadius = (CornerRadius)FindResource("RoundGroup"), Margin = new Thickness(2), Child = SegButton(name, "aisize", S.AiBuddySize == w, () => { S.AiBuddySize = width; S.Save(); _host.CompanionChanged(); }) });
         }
         how2.Children.Add(sizes);
+        var roam = new CheckBox { Style = (Style)FindResource("Switch"), IsChecked = S.AiBuddyRoam, Margin = new Thickness(0, 14, 0, 0) };
+        roam.Content = new TextBlock { Text = Tr("يتحرك ويلعب: بيطل من أطراف الشاشة وبيعمل حركات من وقت لوقت (مو بالمعارك)"), TextWrapping = TextWrapping.Wrap };
+        roam.Click += (_, _) => { S.AiBuddyRoam = roam.IsChecked == true; S.Save(); };
+        how2.Children.Add(roam);
+        var fight = new CheckBox { Style = (Style)FindResource("Switch"), IsChecked = S.AiFight, Margin = new Thickness(0, 10, 0, 0) };
+        fight.Content = new TextBlock { Text = Tr("يعيش المعركة معي: «عبّي دمك!»، «الستامينا خلصت!» (هلق بـ ELDEN RING بس، ومن شاشتك بلا نت)"), TextWrapping = TextWrapping.Wrap };
+        fight.Click += (_, _) => { S.AiFight = fight.IsChecked == true; S.Save(); };
+        how2.Children.Add(fight);
         vBox.Children.Add(how2);
         vBox.Children.Add(new TextBlock
         {
@@ -53,6 +61,43 @@ public partial class ControlPanel
         on.Click += (_, _) => { S.AiBuddy = on.IsChecked == true; S.Save(); _host.CompanionChanged(); fig.Mood = S.AiBuddy ? BuddyMood.Happy : BuddyMood.Idle; };
         vRow.Children.Add(vBox);
         AssistPage.Children.Add(Card(vRow));
+
+        // Which key opens it
+        var askBox = new DockPanel();
+        var change = new Button { Style = (Style)FindResource("Btn"), Padding = new Thickness(16, 7, 16, 7), MinWidth = 120, VerticalAlignment = VerticalAlignment.Center, FontWeight = FontWeights.SemiBold, Content = App.AskName(S), FlowDirection = FlowDirection.LeftToRight };
+        DockPanel.SetDock(change, Dock.Right);
+        askBox.Children.Add(change);
+        var askText = new StackPanel { Margin = new Thickness(0, 0, 14, 0) };
+        askText.Children.Add(new TextBlock { Text = Tr("زر المساعد"), FontWeight = FontWeights.SemiBold });
+        var askHint = new TextBlock { Text = Tr("بيفتح المساعد جوا اللعبة، والماوس بتطلع معه. اكبس على الزر لتغيّره."), Style = (Style)FindResource("DimText"), TextWrapping = TextWrapping.Wrap };
+        askText.Children.Add(askHint);
+        askBox.Children.Add(askText);
+        bool waiting = false;
+        void Settled() { waiting = false; change.Content = App.AskName(S); }
+        change.Click += (_, _) => { waiting = true; change.Content = "…"; askHint.Text = Tr("اكبس هلق الزر اللي بدك ياه (Esc بيلغي)."); change.Focus(); };
+        change.LostKeyboardFocus += (_, _) => { if (waiting) Settled(); };
+        change.PreviewKeyDown += (_, e) =>
+        {
+            if (!waiting) return;
+            e.Handled = true;
+            var key = e.Key == System.Windows.Input.Key.System ? e.SystemKey : e.Key;
+            if (key == System.Windows.Input.Key.Escape) { Settled(); return; }
+            if (key is System.Windows.Input.Key.LeftCtrl or System.Windows.Input.Key.RightCtrl or System.Windows.Input.Key.LeftShift or System.Windows.Input.Key.RightShift
+                or System.Windows.Input.Key.LeftAlt or System.Windows.Input.Key.RightAlt or System.Windows.Input.Key.LWin or System.Windows.Input.Key.RWin) return; // the rest is still to come
+            var held = System.Windows.Input.Keyboard.Modifiers;
+            int mods = (held.HasFlag(System.Windows.Input.ModifierKeys.Control) ? 2 : 0) | (held.HasFlag(System.Windows.Input.ModifierKeys.Shift) ? 4 : 0) | (held.HasFlag(System.Windows.Input.ModifierKeys.Alt) ? 1 : 0);
+            // Alone only a key that writes nothing: a letter would be gone from every chat in the game.
+            bool alone = key is >= System.Windows.Input.Key.F1 and <= System.Windows.Input.Key.F24 or System.Windows.Input.Key.Insert or System.Windows.Input.Key.Home or System.Windows.Input.Key.End
+                or System.Windows.Input.Key.PageUp or System.Windows.Input.Key.PageDown or System.Windows.Input.Key.Pause or System.Windows.Input.Key.Scroll;
+            if (mods is 0 or 4 && !alone) { askHint.Text = Tr("هالزر بينكتب فيه. اختار F1 لـ F12، أو كبسة مع Ctrl أو Alt."); return; }
+            (S.AskKey, S.AskMods) = (System.Windows.Input.KeyInterop.VirtualKeyFromKey(key), mods);
+            S.Save();
+            _host.AskShortcut();
+            askHint.Text = Tr("تمام، صار هاد زر المساعد.");
+            Settled();
+            change.Content = App.AskName(S);
+        };
+        AssistPage.Children.Add(Card(askBox));
 
         // The key
         var keyBox = new StackPanel();
@@ -159,7 +204,7 @@ public partial class ControlPanel
 
         var voice = new StackPanel { Margin = new Thickness(0, 14, 0, 0) };
         voice.Children.Add(new TextBlock { Text = Tr("🎤 اسأل بصوتك (بدها سماعات)"), FontWeight = FontWeights.SemiBold });
-        voice.Children.Add(new TextBlock { Text = Tr("مطفي بالأول، لأن صوت اللعبة من السبيكر بيدخل عالمايك. إذا شغّلته: ضل كابس Ctrl+Shift+A واحكي سؤالك، واترك لما تخلص. المايك ما بيشتغل إلا وانت كابس (أو لما تكبس زر المايك)، والصوت بينبعت لـ Google ليصير كتابة، وما بينحفظ على جهازك."), Style = (Style)FindResource("DimText"), TextWrapping = TextWrapping.Wrap });
+        voice.Children.Add(new TextBlock { Text = Tr("مطفي بالأول، لأن صوت اللعبة من السبيكر بيدخل عالمايك. إذا شغّلته: ضل كابس زر المساعد واحكي سؤالك، واترك لما تخلص. المايك ما بيشتغل إلا وانت كابس (أو لما تكبس زر المايك)، والصوت بينبعت لـ Google ليصير كتابة، وما بينحفظ على جهازك."), Style = (Style)FindResource("DimText"), TextWrapping = TextWrapping.Wrap });
         var speak = new CheckBox { Style = (Style)FindResource("Switch"), IsChecked = S.AiMic, Margin = new Thickness(0, 14, 0, 0), Content = voice };
         voice.Margin = new Thickness(0);
         speak.Click += (_, _) => { S.AiMic = speak.IsChecked == true; S.Save(); };

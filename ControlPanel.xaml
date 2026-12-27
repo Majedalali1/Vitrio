@@ -115,7 +115,7 @@
                 <!-- Game assistant -->
                 <StackPanel x:Name="PageAssist" Visibility="Collapsed">
                     <TextBlock Text="{g:Tr 'مساعد اللعب'}" Style="{StaticResource H1}"/>
-                    <TextBlock Text="{g:Tr 'وانت عم تلعب اكبس Ctrl+Shift+A: بياخد صورة للعبة وبيطلعلك شات على جنب الشاشة بيشرحلك اللغز أو البوس أو وين تروح. شغّال بجيميناي المجاني.'}" Style="{StaticResource DimText}" TextWrapping="Wrap" Margin="0,0,0,16"/>
+                    <TextBlock Text="{g:Tr 'وانت عم تلعب اكبس زر المساعد: بياخد صورة للعبة وبيطلعلك شات على جنب الشاشة بيشرحلك اللغز أو البوس أو وين تروح. شغّال بجيميناي المجاني.'}" Style="{StaticResource DimText}" TextWrapping="Wrap" Margin="0,0,0,16"/>
                     <StackPanel x:Name="AssistPage"/>
                 </StackPanel>
 

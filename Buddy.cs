@@ -3,7 +3,7 @@ using System.Windows.Media;
 
 namespace Vitrio;
 
-public enum BuddyMood { Idle, Watch, Look, Think, Search, Video, Talk, Happy, Sad, Sleep, Wave, Listen }
+public enum BuddyMood { Idle, Watch, Look, Think, Search, Video, Talk, Happy, Sad, Sleep, Wave, Listen, Bored, Silly, Fear, Fire }
 
 /// <summary>
 /// The companion itself: the program's V, alive. Its two tubes are the raised arms, a glass head sits between them,
@@ -105,6 +105,10 @@ public sealed class Buddy : FrameworkElement
             case BuddyMood.Think: r = new(158, 122 + Math.Sin(t * 3) * 2); break;
             case BuddyMood.Search or BuddyMood.Video: r = new(172, 112); break;
             case BuddyMood.Sad: l = new(40, 128); r = new(180, 128); break;
+            case BuddyMood.Bored: l = new(40, 124); r = new(168, 122 - Math.Pow(Math.Abs(Math.Sin(t * 5)), 3) * 14); break; // drums on the table
+            case BuddyMood.Fear: { double s = Math.Sin(t * 34) * 3; l = new(62 + s, 74); r = new(158 + s, 74); break; } // hands to its cheeks, shaking
+            case BuddyMood.Fire: { double s = Math.Sin(t * 13); l = new(42, 90 + s * 13); r = new(178, 90 - s * 13); break; } // punching along
+            case BuddyMood.Silly: { double s = Math.Sin(t * 8) * 9; l = new(42 + s, 86); r = new(178 + s, 86); break; }
             case BuddyMood.Sleep: l = new(42, 118); r = new(178, 118); break;
             case BuddyMood.Talk: { double s = Math.Sin(t * 5); r = new(178, 96 + s * 7); l = new(42, 100 - s * 3); break; }
         }
@@ -225,7 +229,7 @@ public sealed class Buddy : FrameworkElement
     static void Head(DrawingContext dc, Point c, BuddyMood mood, double t, Color accent, Color light, Color night)
     {
         bool asleep = mood == BuddyMood.Sleep;
-        double tilt = mood switch { BuddyMood.Think => -7 + Math.Sin(t * 1.5) * 2, BuddyMood.Search => 3, BuddyMood.Listen => 9 + Math.Sin(t * 1.6) * 2, BuddyMood.Wave => 6, BuddyMood.Sad => -5, BuddyMood.Sleep => 8, BuddyMood.Happy => Math.Sin(t * 7) * 4, _ => Math.Sin(t * 0.8) * 2 };
+        double tilt = mood switch { BuddyMood.Bored => 9, BuddyMood.Fear => Math.Sin(t * 34) * 2.5, BuddyMood.Fire => Math.Sin(t * 6.5) * 6, BuddyMood.Silly => Math.Sin(t * 4) * 9, BuddyMood.Think => -7 + Math.Sin(t * 1.5) * 2, BuddyMood.Search => 3, BuddyMood.Listen => 9 + Math.Sin(t * 1.6) * 2, BuddyMood.Wave => 6, BuddyMood.Sad => -5, BuddyMood.Sleep => 8, BuddyMood.Happy => Math.Sin(t * 7) * 4, _ => Math.Sin(t * 0.8) * 2 };
         dc.PushTransform(new RotateTransform(tilt, c.X, c.Y + 30));
 
         // The drop on top: lights up the moment it takes a picture, so there's never a doubt about it
@@ -278,11 +282,12 @@ public sealed class Buddy : FrameworkElement
         {
             BuddyMood.Watch => Gaze(t, 1.7), BuddyMood.Idle => Gaze(t, 3.1), BuddyMood.Think => (0.7, -0.9), BuddyMood.Search => (0.3, 0.4), BuddyMood.Video => (Math.Sin(t * 1.2) * 0.4, 0.5), BuddyMood.Sad => (0, 0.7), _ => (0, 0),
         };
-        double shut = asleep ? 1 : mood == BuddyMood.Happy ? 0 : Blink(t);
+        if (mood == BuddyMood.Bored) (gx, gy) = (Math.Sin(t * 0.9) * 0.8, -0.7);
+        double shut = asleep ? 1 : mood == BuddyMood.Happy ? 0 : mood == BuddyMood.Bored ? Math.Max(0.5, Blink(t)) : Blink(t);
         foreach (int side in new[] { -1, 1 })
         {
             var e = new Point(c.X + side * 18 + gx * 6, c.Y + gy * 5);
-            if (mood == BuddyMood.Happy || mood == BuddyMood.Wave && t % 3 > 1.6)
+            if (mood == BuddyMood.Happy || mood == BuddyMood.Wave && t % 3 > 1.6 || mood == BuddyMood.Silly && side == (t % 2.4 > 1.2 ? 1 : -1))
             {
                 var arc = new StreamGeometry();
                 using (var g = arc.Open()) { g.BeginFigure(new Point(e.X - 10, e.Y + 5), false, false); g.QuadraticBezierTo(new Point(e.X, e.Y - 13), new Point(e.X + 10, e.Y + 5), true, true); }
@@ -291,7 +296,7 @@ public sealed class Buddy : FrameworkElement
                 dc.DrawGeometry(null, P(light, 5.5), arc);
                 continue;
             }
-            double w = seeing || mood == BuddyMood.Listen ? 9.5 : 7.5, h = Math.Max(1.8, (seeing ? 14 : sad ? 9 : 12.5) * (1 - shut));
+            double w = seeing || mood is BuddyMood.Listen or BuddyMood.Fear ? 9.5 : 7.5, h = Math.Max(1.8, (seeing || mood == BuddyMood.Fear ? 14 : sad ? 9 : 12.5) * (1 - shut));
             var bloom = new RadialGradientBrush(A(accent, 0.45), A(accent, 0)); bloom.Freeze();
             dc.DrawEllipse(bloom, null, e, w * 2.6, h + 13);
             var iris = new LinearGradientBrush(light, accent, 90); iris.Freeze();
@@ -299,6 +304,22 @@ public sealed class Buddy : FrameworkElement
             if (h > 5) dc.DrawEllipse(Brushes.White, null, new Point(e.X - 2.4, e.Y - h * 0.42), 2.6, 3);
             if (sad) dc.DrawLine(P(light, 4), new Point(e.X - 9, e.Y - 15 - side * 3), new Point(e.X + 9, e.Y - 15 + side * 3));
         }
+        if (mood == BuddyMood.Fear) dc.DrawEllipse(B(light), null, new Point(c.X, c.Y + 20), 6.5, 7.5 + Math.Sin(t * 20));
+        if (mood == BuddyMood.Fire)
+        {
+            foreach (int side in new[] { -1, 1 }) dc.DrawLine(P(light, 4.5), new Point(c.X + side * 30, c.Y - 21), new Point(c.X + side * 8, c.Y - 13)); // brows
+            dc.DrawRoundedRectangle(B(light), null, new Rect(c.X - 9, c.Y + 14, 18, 4 + Math.Abs(Math.Sin(t * 11)) * 7), 4, 4);
+        }
+        if (mood == BuddyMood.Silly)
+        {
+            var grin = new StreamGeometry();
+            using (var g = grin.Open()) { g.BeginFigure(new Point(c.X - 12, c.Y + 13), false, false); g.QuadraticBezierTo(new Point(c.X, c.Y + 24), new Point(c.X + 12, c.Y + 13), true, true); }
+            grin.Freeze();
+            double wag = Math.Sin(t * 9) * 2;
+            dc.DrawRoundedRectangle(B(Color.FromRgb(255, 128, 148)), null, new Rect(c.X - 5 + wag, c.Y + 17, 10, 13), 5, 5);
+            dc.DrawGeometry(null, P(light, 3.5), grin);
+        }
+        if (mood == BuddyMood.Bored) dc.DrawLine(P(light, 3.2), new Point(c.X - 7, c.Y + 18), new Point(c.X + 7, c.Y + 16));
         if (mood == BuddyMood.Talk)
         {
             double open = Math.Abs(Math.Sin(t * 11) * Math.Sin(t * 4.3));

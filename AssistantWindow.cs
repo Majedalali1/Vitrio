@@ -48,6 +48,11 @@ public sealed class AssistantWindow : Window
     readonly Button _mic, _large, _shut;
     readonly TextBlock _hint;
     bool _small, _history;
+    DateTime _touched = DateTime.UtcNow;
+    Point _mouse;
+    /// <summary>How long the large one stays without anybody touching it. The tests don't wait that long.</summary>
+    internal static TimeSpan Untouched = TimeSpan.FromMinutes(1);
+    internal bool IsSmall => _small;
     Mic? _hearing;
     bool _canFocus;
     Window? _big;
@@ -125,7 +130,7 @@ public sealed class AssistantWindow : Window
         var more = new StackPanel { Visibility = Visibility.Collapsed };
         more.Children.Add(spoil);
         more.Children.Add(model);
-        var shrink = new Button { Content = "\uE73F", Style = (Style)Application.Current.FindResource("Btn"), Padding = new Thickness(10, 4, 10, 4), Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Top, ToolTip = Tr("صغّرها") };
+        var shrink = new Button { Content = new TextBlock { Inlines = { new Run("\uE73F  ") { FontFamily = new FontFamily("Segoe MDL2 Assets") }, new Run(Tr("صغّر")) } }, Style = (Style)Application.Current.FindResource("Btn"), Padding = new Thickness(10, 4, 10, 4), Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Top };
         shrink.Click += (_, _) => Resize(true);
         DockPanel.SetDock(shrink, Dock.Right);
         head.Children.Insert(1, shrink);
@@ -175,9 +180,9 @@ public sealed class AssistantWindow : Window
             b.Click += (_, _) => click();
             return b;
         }
-        _mic = Tiny("🎤", Tr("احكي سؤالك (أو ضل كابس Ctrl+Shift+A واحكي)"), () => { if (_hearing != null) _hearing.Stop(); else _ = Listen(new Mic(() => true, true)); });
+        _mic = Tiny("🎤", Tf($"احكي سؤالك (أو ضل كابس {App.AskName(_s)} واحكي)"), () => { if (_hearing != null) _hearing.Stop(); else _ = Listen(new Mic(() => true, true)); });
         _large = Tiny("\uE740", Tr("كل المحادثة"), () => Resize(false));
-        foreach (var b in new[] { _large, shrink }) b.FontFamily = new FontFamily("Segoe MDL2 Assets");
+        _large.FontFamily = new FontFamily("Segoe MDL2 Assets");
         _from = Tiny("", "", () => { _s.AiOffline = !_s.AiOffline; _save(); From(); });
         _ = LookForBook();
         _shut = Tiny("✕", Tr("سكّر (Esc)"), Close);
@@ -198,7 +203,7 @@ public sealed class AssistantWindow : Window
         var bottom = new StackPanel();
         bottom.Children.Add(_quick);
         bottom.Children.Add(typeRow);
-        _foot = new TextBlock { Text = Tr("Ctrl+Shift+A أو Esc بيسكّرها · المحادثة بتضل محفوظة لهاللعبة"), Foreground = R("Dim"), FontSize = 11, Margin = new Thickness(0, 6, 0, 0) };
+        _foot = new TextBlock { Text = Tf($"{App.AskName(_s)} أو Esc بيسكّرها · المحادثة بتضل محفوظة لهاللعبة"), Foreground = R("Dim"), FontSize = 11, Margin = new Thickness(0, 6, 0, 0) };
         bottom.Children.Add(_foot);
         (_bottom, _guideRow, _more) = (bottom, guide, more);
         foreach (var top in new FrameworkElement[] { head, more, guide, _thumbBox }) DockPanel.SetDock(top, Dock.Top);
@@ -206,6 +211,25 @@ public sealed class AssistantWindow : Window
         DockPanel.SetDock(_chips, Dock.Bottom);
         Content = _frame = new Border { Background = R("Bg"), BorderBrush = R("Stroke"), BorderThickness = new Thickness(1), Child = _root, Opacity = 0.97 };
         SizeChanged += (_, _) => { if (_small) Beside(); };
+        // Large it covers part of the game: a whole minute without a touch, and it goes back to the corner by itself.
+        PreviewMouseDown += (_, _) => _touched = DateTime.UtcNow;
+        PreviewMouseWheel += (_, _) => _touched = DateTime.UtcNow;
+        PreviewKeyDown += (_, _) => _touched = DateTime.UtcNow;
+        PreviewTouchDown += (_, _) => _touched = DateTime.UtcNow;
+        PreviewMouseMove += (_, e) => { var at = e.GetPosition(this); if ((at - _mouse).Length > 3) (_mouse, _touched) = (at, DateTime.UtcNow); };
+        if (game != IntPtr.Zero)
+        {
+            var idle = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+            idle.Tick += (_, _) =>
+            {
+                if (_small || _cts != null || _hearing != null || _big != null) { _touched = DateTime.UtcNow; return; }
+                if (DateTime.UtcNow - _touched < Untouched) return;
+                Resize(true);
+                GiveBack();
+            };
+            idle.Start();
+            Closed += (_, _) => idle.Stop();
+        }
         // Without a game there's nothing to keep out of the way of.
         Resize(_s.AiSmall && game != IntPtr.Zero && (GameAssistant.HasKey(_s) || _s.AiOffline), false);
 
@@ -220,6 +244,7 @@ public sealed class AssistantWindow : Window
             if (_game != IntPtr.Zero && _canFocus) SetForegroundWindow(_game); // back to the game
         };
 
+        if (game != IntPtr.Zero) OfferWatching();
         if (!GameAssistant.HasKey(_s) && !_s.AiOffline) NoKey();
         else if (_black) Note(Tr("⚠ الصورة طلعت سودا: اللعبة على Fullscreen حصري. خلّيها Borderless أو Windowed Fullscreen لحتى يشوفها المساعد. فيك تسأل بالكتابة عادي."), true);
     }
@@ -231,6 +256,29 @@ public sealed class AssistantWindow : Window
         NoActivate(this);
     }
 
+    /// <summary>Asks once whether V should watch along and speak up by itself: it sends pictures, so it never just starts.</summary>
+    void OfferWatching()
+    {
+        if (_s.AiBuddy || _s.AiBuddyAsked || !GameAssistant.HasKey(_s) && !_s.AiOffline) return;
+        var box = new StackPanel();
+        box.Children.Add(new TextBlock { Text = Tr("بدك اتفرج معك وانصحك لحالي وانت عم تلعب؟"), FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap });
+        box.Children.Add(new TextBlock
+        {
+            Text = _s.AiOffline ? Tr("بقرا الكتابة اللي عالشاشة بس، وعلى جهازك.") : Tr("كل دقيقة تقريباً بتنبعت صورة صغيرة للعبة لـ Google. فيك توقفها من صفحة المساعد."),
+            Foreground = R("Dim"), FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 0),
+        });
+        var row = new WrapPanel { Margin = new Thickness(0, 7, 0, 0) };
+        var card = new Border { Background = R("Card2"), CornerRadius = new CornerRadius(10), Padding = new Thickness(11, 8, 11, 9), Margin = new Thickness(0, 0, 0, 8), Child = box };
+        foreach (var (label, yes) in new[] { (Tr("اي، اتفرج معي"), true), (Tr("لا"), false) })
+        {
+            var b = new Button { Content = label, Style = (Style)Application.Current.FindResource(yes ? "Primary" : "Btn"), Padding = new Thickness(12, 4, 12, 4), Margin = new Thickness(0, 0, 8, 0), FontSize = 12.5 };
+            b.Click += (_, _) => { (_s.AiBuddyAsked, _s.AiBuddy) = (true, yes); if (yes) _s.AiTalk = "chat"; _save(); ((Panel)_bottom).Children.Remove(card); };
+            row.Children.Add(b);
+        }
+        box.Children.Add(row);
+        ((Panel)_bottom).Children.Insert(0, card);
+    }
+
     // ---------- small and large ----------
 
     /// <summary>
@@ -240,6 +288,7 @@ public sealed class AssistantWindow : Window
     void Resize(bool small, bool keep = true)
     {
         _small = small;
+        _touched = DateTime.UtcNow;
         if (keep && _s.AiSmall != small) { _s.AiSmall = small; _save(); }
         _root.Children.Clear();
         _head.Children.Remove(_v);
@@ -372,9 +421,41 @@ public sealed class AssistantWindow : Window
     }
     bool _aloud;
 
+    /// <summary>Has the mouse and the keyboard right now.</summary>
+    public bool InFront => IsActive;
+    /// <summary>Gives the player the mouse and the keyboard here, instead of in the game.</summary>
+    public void Front()
+    {
+        TakeFocus(_input);
+        ClipCursor(IntPtr.Zero); // some games lock the mouse in
+        // Over the game it stays hidden, so it goes to where one types.
+        UpdateLayout();
+        if (_game == IntPtr.Zero || IsMouseOver || !_input.IsVisible || _input.ActualWidth < 10) return;
+        var at = _input.PointToScreen(new Point(_input.ActualWidth / 2, _input.ActualHeight / 2));
+        SetCursorPos((int)at.X, (int)at.Y);
+    }
+    [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
+    /// <summary>For checking: large or small, as if the button was pressed.</summary>
+    internal void Grow(bool large) => Resize(!large, false);
+    [DllImport("user32.dll")] static extern bool ClipCursor(IntPtr rect);
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+
+    /// <summary>Is about something else than the game in front, and nothing is going on in it. A chat that was opened to be read stays.</summary>
+    public bool Strays(int pid)
+    {
+        if (_cts != null || _hearing != null || IsActive) return false;
+        if (_game == IntPtr.Zero) return _chat.Count == 0;
+        GetWindowThreadProcessId(_game, out uint mine);
+        return mine != pid;
+    }
+
+    /// <summary>Closes without giving anything back to the old game; what was typed goes along.</summary>
+    public string Leave() { string typed = _input.Text; _canFocus = false; Close(); return typed; }
+    public void Typed(string text) { _input.Text = text; _input.CaretIndex = text.Length; }
+
     void TakeFocus(TextBox box)
     {
-        if (_canFocus) return;
+        if (_canFocus && IsActive) return;
         _canFocus = true;
         var h = new WindowInteropHelper(this).Handle;
         SetWindowLongPtr(h, -20, (IntPtr)((long)GetWindowLongPtr(h, -20) & ~0x08000000L));
@@ -634,7 +715,7 @@ public sealed class AssistantWindow : Window
                 _cts.Token, run));
             var (text, marks) = GameAssistant.SplitMarks(answer);
             if (text == "" && marks.Count > 0) text = Tr("هون 👇");
-            _chat.Add(new AiTurn { User = false, Text = text, Model = run.Offline ? null : GameAssistant.ModelInUse, Marks = marks.Count > 0 ? marks : null, Clip = run.Clip, Sources = run.Sources is { Count: > 0 } from ? from : null });
+            _chat.Add(new AiTurn { User = false, Text = text, Model = run.Offline ? null : GameAssistant.ModelInUse, Marks = marks.Count > 0 ? marks : null, About = run.About, Clip = run.Clip, Sources = run.Sources is { Count: > 0 } from ? from : null });
             var turns = new List<AiTurn>(_chat);
             var (picture, failed) = await Task.Run(() => (marks.Count > 0 ? about?.Picture() : null, AiChats.Save(_saved, turns)));
             if (failed != null) Note(Tr("⚠ ما قدرت احفظ المحادثة: ") + failed, true);
@@ -642,6 +723,7 @@ public sealed class AssistantWindow : Window
             {
                 Render(answerText, text);
                 if (run.Clip != null) box.Children.Add(ClipButton(run.Clip));
+                if (run.Choices != null) box.Children.Add(ChoiceRow(run.Choices));
                 if (run.Sources.Count > 0) box.Children.Add(SourceRow(run.Sources));
                 if (picture != null && IsLoaded)
                 {
@@ -686,6 +768,18 @@ public sealed class AssistantWindow : Window
                 if (_small) _scroll.ScrollToHome(); else _scroll.ScrollToEnd(); // the strip stays at the beginning of the answer
             }
         }
+    }
+
+    FrameworkElement ChoiceRow(List<(string Label, string Question)> choices)
+    {
+        var row = new WrapPanel { Margin = new Thickness(0, 8, 0, 0) };
+        foreach (var (label, question) in choices)
+        {
+            var b = new Button { Content = label, Style = (Style)Application.Current.FindResource("Btn"), Padding = new Thickness(9, 5, 9, 5), Margin = new Thickness(0, 0, 6, 6), FontSize = 12.5 };
+            b.Click += (_, _) => { if (_cts == null) _ = Ask(question); };
+            row.Children.Add(b);
+        }
+        return row;
     }
 
     // ---------- pointing at things in the screenshot ----------

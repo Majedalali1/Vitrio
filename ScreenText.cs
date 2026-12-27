@@ -11,31 +11,36 @@ namespace Vitrio;
 /// </summary>
 public static unsafe class ScreenText
 {
-    static bool _none;
+    static readonly HashSet<string> _none = new();
 
-    /// <summary>The lines of text in the picture; empty when Windows can't read English here. Not for the window's own thread.</summary>
+    /// <summary>The lines of text in the picture, English and, where Windows can read it, Arabic; empty when it can't. Not for the window's own thread.</summary>
     public static List<string> Read(byte[] picture)
     {
-        if (_none) return new();
+        lock (_none) return Read(picture, "en-US").Concat(Read(picture, "ar-SA").Where(l => l.Any(c => c is >= '\u0620' and <= '\u064a'))).ToList();
+    }
+
+    static List<string> Read(byte[] picture, string tongue)
+    {
+        if (_none.Contains(tongue)) return new();
         try
         {
             using var ms = new MemoryStream(picture);
             using var bmp = new Bitmap(ms);
-            return Lines(bmp);
+            return Lines(bmp, tongue);
         }
-        catch (Exception e) when (e is COMException or DllNotFoundException or EntryPointNotFoundException or ArgumentException) { _none = e is not ArgumentException; App.Note(e); return new(); }
+        catch (Exception e) when (e is COMException or DllNotFoundException or EntryPointNotFoundException or ArgumentException) { if (e is not ArgumentException) _none.Add(tongue); App.Note(e); return new(); }
     }
 
-    static List<string> Lines(Bitmap bmp)
+    static List<string> Lines(Bitmap bmp, string tongue)
     {
         IntPtr engines = 0, languages = 0, language = 0, engine = 0, bitmaps = 0, buffers = 0, buffer = 0, bytes = 0, soft = 0, work = 0, info = 0, result = 0, lines = 0;
         try
         {
             engines = Factory("Windows.Media.Ocr.OcrEngine", new("5BFFA85A-3384-3540-9940-699120D428A8"));
             languages = Factory("Windows.Globalization.Language", new("9B0252AC-0C27-44F8-B792-9793FB66C63E"));
-            using (var en = new Str("en-US")) Check(((delegate* unmanaged<IntPtr, IntPtr, IntPtr*, int>)Slot(languages, 6))(languages, en.H, &language));
+            using (var en = new Str(tongue)) Check(((delegate* unmanaged<IntPtr, IntPtr, IntPtr*, int>)Slot(languages, 6))(languages, en.H, &language));
             Check(((delegate* unmanaged<IntPtr, IntPtr, IntPtr*, int>)Slot(engines, 9))(engines, language, &engine));
-            if (engine == 0) { _none = true; return new(); } // no English in this Windows
+            if (engine == 0) { _none.Add(tongue); return new(); } // Windows here can't read that language
 
             var area = new Rectangle(0, 0, bmp.Width, bmp.Height);
             int size = bmp.Width * bmp.Height * 4;
@@ -65,13 +70,16 @@ public static unsafe class ScreenText
             {
                 IntPtr line = 0, text = 0;
                 Check(((delegate* unmanaged<IntPtr, uint, IntPtr*, int>)Slot(lines, 6))(lines, i, &line));
-                try { Check(((delegate* unmanaged<IntPtr, IntPtr*, int>)Slot(line, 7))(line, &text)); all.Add(Said(text)); }
+                try { Check(((delegate* unmanaged<IntPtr, IntPtr*, int>)Slot(line, 7))(line, &text)); all.Add(tongue == "ar-SA" ? Turned(Said(text)) : Said(text)); }
                 finally { WindowsDeleteString(text); Marshal.Release(line); }
             }
             return all;
         }
         finally { foreach (var p in new[] { lines, result, info, work, soft, bytes, buffer, buffers, bitmaps, engine, language, languages, engines }) if (p != 0) Marshal.Release(p); }
     }
+
+    /// <summary>Windows gives the words of an Arabic line from left to right as they stand on the screen, so the last one comes first.</summary>
+    internal static string Turned(string line) => line.Any(c => c is >= '\u0620' and <= '\u064a') ? string.Join(' ', line.Split(' ', StringSplitOptions.RemoveEmptyEntries).Reverse()) : line;
 
     static void* Slot(IntPtr thing, int n) => (*(void***)thing)[n];
     static void Check(int hr) { if (hr < 0) throw new COMException("text recognition", hr); }

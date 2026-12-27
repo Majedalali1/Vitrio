@@ -112,8 +112,19 @@ public sealed class Settings
     public bool AiMarkGame { get; set; } = true;
     /// <summary>V sits in the corner of the game, watches along and helps when things get stuck. Off until it's switched on: it sends pictures.</summary>
     public bool AiBuddy { get; set; }
+    /// <summary>Now and then it looks in from another edge of the screen, or fools around.</summary>
+    public bool AiBuddyRoam { get; set; } = true;
+    /// <summary>In a fight it shouts along: heal, out of stamina, nearly there. Only in games whose bars it knows.</summary>
+    public bool AiFight { get; set; } = true;
+    /// <summary>It has offered to watch along; it only does that until it gets an answer.</summary>
+    public bool AiBuddyAsked { get; set; }
+    /// <summary>The key that opens the assistant (a Windows key code) and what's held with it. F8 alone: Ctrl, Shift and A do things in most games.</summary>
+    public int AskKey { get; set; } = 0x77;
+    public int AskMods { get; set; }
     /// <summary>How much it says by itself: quiet / help / chat.</summary>
-    public string AiTalk { get; set; } = "help";
+    public string AiTalk { get; set; } = "chat";
+    /// <summary>Until 3.5 it was nearly silent when nothing else was chosen.</summary>
+    public bool AiTalkMore { get; set; }
     /// <summary>Where it sits, as a share of the screen.</summary>
     public double AiBuddyX { get; set; } = 0.012;
     public double AiBuddyY { get; set; } = 1;
@@ -224,6 +235,7 @@ public sealed class Settings
             s.Widgets.Add(w);
             s.WidgetsInit = true;
         }
+        if (!s.AiTalkMore) { if (s.AiTalk == "help") s.AiTalk = "chat"; s.AiTalkMore = true; }
         s.Widgets.RemoveAll(w => w == null);
         if (Missing == null && Lang.All.All(l => l.Id != s.Language)) s.Language = Lang.Code; // what was found at this start stays
         if (s.GpuProfiles == null || s.GpuProfiles.Count != 3) s.GpuProfiles = GpuProfile.Defaults();

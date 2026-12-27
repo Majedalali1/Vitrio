@@ -66,6 +66,8 @@ public interface IHudHost
     /// <summary>Opens a saved assistant chat (its folder) beside the panel.</summary>
     void OpenAssistantChat(string dir);
     void CompanionChanged();
+    /// <summary>The key that opens the assistant is another one now.</summary>
+    void AskShortcut();
     void DeleteAssistantChat(string dir);
     /// <summary>Puts a saved profile on the graphics card; returns what happened, line by line.</summary>
     string ApplyGpu(int profile);
@@ -328,6 +330,7 @@ public partial class ControlPanel : Window
 
         foreach (var (keys, desc) in new[]
         {
+            (App.AskName(S).Replace("+", " + "), Tr("المساعد جوا اللعبة (بيتغير من صفحة المساعد)")),
             ("Ctrl + Shift + O", Tr("تبديل: تلقائي / دايماً / مخفي")),
             ("Ctrl + Shift + D", Tr("تفاصيل أكتر")),
             ("Ctrl + Shift + L", Tr("تبديل الشكل: طولي / عرضي")),

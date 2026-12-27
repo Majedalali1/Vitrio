@@ -45,6 +45,14 @@
 - **الشكل:** طولي أو عرضي، ألوان قابلة للتعديل وثيمات جاهزة (نيون، أحمر غيمنغ، ماتريكس، ذهبي…).
 - بيكتشف اللعبة لحاله وبيطلع وقت تلعب بس (أو دايماً، أو مطفي).
 
+#### الجديد بنسخة 3.6
+- **V صار متل صاحبك جنبك**: بيحكي معك طول الوقت، بيشجعك، بيزعل لما تموت وبيفرح لما تغلب، وإذا وقفت كتير بيقلك تحرك. وبيطل من أطراف الشاشة وبيعمل حركات من وقت لوقت. كله إلو أزرار إطفاء.
+- **بيعيش المعركة معك بإلدن رينج**: بيشوف دمك والستامينا ودم الزعيم من الشاشة، وبيصرخلك بوقتها: عبّي دمك، ابعد، اضربه. ولما يطلع زعيم بيقرا اسمه وبيعطيك نصيحة عنه. كله على جهازك وبلا نت.
+- **الأوفلاين صار يساعد**: قله وين وصلت وبيقلك شو تعمل ولوين بعدها. وبيفهم السؤال ولو مكتوب بأغلاط أو بصياغة تانية.
+- **زر جديد للمساعد**: صار F8 بدل Ctrl+Shift+A، وفيك تغيّره من صفحة المساعد. بيشتغل وقت اللعب بس، والماوس بتطلع لحالها لما تفتحه.
+- **تكبير وتصغير**: المحادثة الكبيرة عاليمين، وإذا ما لمستها دقيقة بترجع صغيرة لحالها.
+- **شريط تنزيل**: بيبين قديش ضل لما تنزّل صفحات لعبة للأوفلاين.
+
 #### الجديد بنسخة 3.5
 - **إلدن رينج جاهزة جوا البرنامج**: أكتر من 4,400 صفحة بالعربي عن الزعماء والأسلحة والأماكن، وبتجاوبك والنت مقطوع. الترجمة آلية.
 - **V بيأشّر على خريطة اللعبة**: افتح الخريطة وبيبين عليها وين الزعماء والأسلحة والجريسات وغيرها. اسأل «وين نهر الدماء؟» وبيحط دائرة على مكانه. قبلها اكبس «نزّل صور الخريطة» بصفحة المساعد، مرة وحدة، وخلي اللعبة على Borderless Windowed.
@@ -118,7 +126,7 @@
 - **نسخة احتياطية من كل إعداداتك** بملف واحد، وبترجّعها بكبسة.
 
 #### الجديد بنسخة 2.1
-- **مساعد اللعب (جيميناي، مجاني)**: اكبس Ctrl+Shift+A وانت عم تلعب، بياخد صورة للعبة وبيطلعلك شات على جنب الشاشة بيشرحلك اللغز، نقطة ضعف البوس، أو وين تروح. بيدوّر بويكي اللعبة لحاله إذا احتاج، وفيك تختار تلميح أو شرح أو الحل كامل. كل واحد بيحط مفتاحه المجاني من AI Studio. إذا ما شغّلت V (الرفيق اللي بيتفرج معك)، ما بيشتغل شي بالخلفية.
+- **مساعد اللعب (جيميناي، مجاني)**: اكبس F8 وانت عم تلعب، بياخد صورة للعبة وبيطلعلك شات على جنب الشاشة بيشرحلك اللغز، نقطة ضعف البوس، أو وين تروح. بيدوّر بويكي اللعبة لحاله إذا احتاج، وفيك تختار تلميح أو شرح أو الحل كامل. كل واحد بيحط مفتاحه المجاني من AI Studio. إذا ما شغّلت V (الرفيق اللي بيتفرج معك)، ما بيشتغل شي بالخلفية.
 - **V، رفيقك باللعب (مطفي بالأول)**: روبوت صغير على طرف الشاشة، ما بيبين غير راسه وهو عم يتفرج. بيتذكر وين وصلت، ولما تخسر كذا مرة بنفس المكان بيدوّر لحاله بالويكي والنت ويوتيوب وبيعطيك الحل بجملة. بياخد صورة صغيرة كل دقيقة تقريباً وبيبعتها لـ Google بمفتاحك. السؤال بالصوت موجود، بس مطفي بالأول.
 - **العب بلا نت**: احفظ لعبتك وانت عالنت (الويكي كامل، وأدلة اللاعبين على ستيم، وأسئلة اللاعبين على Arqade)، بتتترجم للعربي بمفتاحك، وبعدها V بيجاوبك من جهازك والنت مقطوع. بيعرف مكانك من الكتابة اللي عالشاشة، وبيقراها على جهازك. فيك تختار أونلاين أو أوفلاين، وتحذف أي لعبة حفظتها.
 
@@ -208,6 +216,14 @@
 - **Looks:** vertical or horizontal layout, custom colors and presets.
 - Auto-detects games and shows only while you play (or always, or off).
 
+#### New in 3.6
+- **V is like a friend beside you**: it talks all the time, cheers you on, is sad when you die and happy when you win, and tells you to move when you stand still for long. Now and then it looks in from another edge of the screen or fools around. All of it can be switched off.
+- **It lives the fight with you in ELDEN RING**: it sees your health, your stamina and the boss's health on the screen and shouts at the right moment: heal, back off, hit him. When a boss appears it reads the name; in Arabic it also gives a tip about it. All on your PC, without internet.
+- **Offline answers that help**: in Arabic, tell it how far you are and it says what to do and where to go next. It understands questions with typing mistakes or in other words.
+- **A new key for the assistant**: F8 instead of Ctrl+Shift+A, and you can change it on the assistant's page. It's only taken while you play, and the mouse shows by itself when the assistant opens.
+- **Large and small**: the large chat sits on the right and goes small by itself when it isn't touched for a minute.
+- **A progress bar** while a game's pages are being saved for offline use.
+
 #### New in 3.5
 - **ELDEN RING is built in**: more than 4,600 pages about bosses, weapons and places, answered from your PC even without internet. The Arabic is translated by machine.
 - **V points at things on the game's own map**: open the map and it shows where bosses, weapons, graces and more are. Ask "where is Rivers of Blood?" and it draws a ring around it. First press "Download the map pictures" on the assistant's page, once, and run the game in Borderless Windowed.
@@ -281,7 +297,7 @@
 - **One-file backup** of all your settings, restored in one click.
 
 #### New in 2.1
-- **Game assistant (Gemini, free)**: press Ctrl+Shift+A in a game; it takes a screenshot of the game and opens a chat on the side of the screen that explains the puzzle, the boss's weak points, or where to go. It looks things up in the game's Fandom wiki when it needs to, and you choose hint / explain / full solution. Everyone uses their own free AI Studio key. Unless you switch on V, the companion that watches along, nothing runs in the background.
+- **Game assistant (Gemini, free)**: press F8 in a game; it takes a screenshot of the game and opens a chat on the side of the screen that explains the puzzle, the boss's weak points, or where to go. It looks things up in the game's Fandom wiki when it needs to, and you choose hint / explain / full solution. Everyone uses their own free AI Studio key. Unless you switch on V, the companion that watches along, nothing runs in the background.
 - **V, your companion (off at first)**: a small robot at the edge of the screen that shows only its head while it watches. It remembers where you are, and when you keep losing at the same place it looks through the wiki, the web and YouTube by itself and gives you the way past it in a sentence. It takes a small picture about once a minute and sends it to Google with your own key. You can also ask aloud; that is off at first.
 - **Play without internet**: save a game while you're online (its whole wiki, player guides on Steam, players' questions on Arqade). In Arabic it gets translated with your own key; afterwards V answers from your PC with no connection. It tells where you are from the words on the screen, read on your PC. Choose online or offline, and delete any saved game.
 
@@ -329,6 +345,7 @@
 ### Hotkeys
 | Hotkey | Action |
 |---|---|
+| `F8` | Game assistant, while a game is in front (can be changed on its page) |
 | `Ctrl+Shift+O` | Auto → Always → Off |
 | `Ctrl+Shift+D` | More / fewer details |
 | `Ctrl+Shift+L` | Vertical / horizontal |
@@ -360,7 +377,7 @@ The exe lands in `publish/Vitrio.exe`. The setup is made from it with [Inno Setu
 
 ```bash
 python tools/setup-art.py publish/art
-ISCC /DVersion=3.5.0 tools\setup.iss
+ISCC /DVersion=3.6.0 tools\setup.iss
 ```
 
 For UI work without UAC (no CPU temps / FPS), build with `-p:NoAdmin=true`; `Vitrio.exe --shots <dir>` saves screenshots of the HUD and panels.

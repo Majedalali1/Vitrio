@@ -42,6 +42,12 @@ public static class BookKeeper
 
     public static bool Done(BookInfo i) => i.Fetched && (i.ArabicDone || !GameBook.Arabic);
 
+    /// <summary>Fetching is one step and putting it into Arabic the next; how much of the step is done, 0 to 1.</summary>
+    public static (bool Arabic, double Part) Step(BookInfo i) =>
+        i.Fetched ? (true, Math.Min(1, i.Cards / (double)Math.Max(1, i.Pages)))
+        : i.WikiDone ? (false, i.GuidesDone ? 0.98 : 0.95) // the guides and questions at the end are few
+        : (false, i.Expected > 0 ? Math.Min(0.95, i.Pages / (double)i.Expected) : 0);
+
     static async Task Work(Settings s, Func<bool> game)
     {
         BookPack.Ready();

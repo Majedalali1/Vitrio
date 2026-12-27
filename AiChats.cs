@@ -19,6 +19,8 @@ public sealed class AiTurn
     public AiClip? Clip { get; set; }
     /// <summary>The pages it was put together from.</summary>
     public List<AiSource>? Sources { get; set; }
+    /// <summary>What an answer was about, in the game's own words.</summary>
+    public string? About { get; set; }
     /// <summary>Asked by the companion on its own, not typed by the player.</summary>
     public bool Auto { get; set; }
 

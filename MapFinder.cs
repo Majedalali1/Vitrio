@@ -408,7 +408,10 @@ public sealed class MapFinder
     }
 
     /// <summary>A part of the screen, made small by Windows itself, in shades of grey.</summary>
-    public static byte[]? Shot(System.Drawing.Rectangle part, int w, int h)
+    public static byte[]? Shot(System.Drawing.Rectangle part, int w, int h) => Colours(part, w, h) is { } px ? Grey(px, w * h) : null;
+
+    /// <summary>The same in colour: blue, green, red and an empty byte for each pixel.</summary>
+    public static byte[]? Colours(System.Drawing.Rectangle part, int w, int h)
     {
         IntPtr screen = GetDC(IntPtr.Zero), mem = CreateCompatibleDC(screen), bits, dib = IntPtr.Zero, old = IntPtr.Zero;
         try
@@ -422,7 +425,7 @@ public sealed class MapFinder
             GdiFlush();
             var px = new byte[w * h * 4];
             Marshal.Copy(bits, px, 0, px.Length);
-            return Grey(px, w * h);
+            return px;
         }
         finally
         {

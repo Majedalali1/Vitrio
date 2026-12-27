@@ -1,12 +1,12 @@
 ﻿; VitrioSetup.exe. After "dotnet publish … -o publish":
 ;   python tools/setup-art.py publish/art
-;   ISCC /DVersion=3.5.0 tools\setup.iss          -> publish\VitrioSetup.exe
+;   ISCC /DVersion=3.6.0 tools\setup.iss          -> publish\VitrioSetup.exe
 ; The program updates itself afterwards; the setup is for the first time, and for taking it away again.
 ; "VitrioSetup.exe" without a dash on purpose: in a release's list it must come after Vitrio.exe, because copies
 ; up to 3.3 take the first .exe there as their update.
 
 #ifndef Version
-  #error Say which version: /DVersion=3.5.0
+  #error Say which version: /DVersion=3.6.0
 #endif
 #ifndef Exe
   #define Exe "..\publish\Vitrio.exe"

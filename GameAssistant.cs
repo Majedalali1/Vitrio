@@ -224,7 +224,7 @@ public static partial class GameAssistant
         }
         var asked = chat[^1];
         // Where something is doesn't have to be looked up: it's known to the step, and the map can point at it.
-        if (book != null && run.Place == null) await Task.Run(() => Placed(book, asked.Text, run), ct);
+        if (book != null && run.Place == null) await Task.Run(() => Placed(book, book.Understand(asked.Text).Question, run), ct);
         try
         {
             string said = await AskOnline(s, game, exeName, chat, spoiler, onText, onStatus, ct, run);
