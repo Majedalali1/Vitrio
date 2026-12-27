@@ -45,6 +45,14 @@
 - **الشكل:** طولي أو عرضي، ألوان قابلة للتعديل وثيمات جاهزة (نيون، أحمر غيمنغ، ماتريكس، ذهبي…).
 - بيكتشف اللعبة لحاله وبيطلع وقت تلعب بس (أو دايماً، أو مطفي).
 
+#### الجديد بنسخة 3.5
+- **إلدن رينج جاهزة جوا البرنامج**: أكتر من 4,400 صفحة بالعربي عن الزعماء والأسلحة والأماكن، وبتجاوبك والنت مقطوع. الترجمة آلية.
+- **V بيأشّر على خريطة اللعبة**: افتح الخريطة وبيبين عليها وين الزعماء والأسلحة والجريسات وغيرها. اسأل «وين نهر الدماء؟» وبيحط دائرة على مكانه. قبلها اكبس «نزّل صور الخريطة» بصفحة المساعد، مرة وحدة، وخلي اللعبة على Borderless Windowed.
+- **نقاط ضعف الزعماء**: 208 معارك بإلدن رينج، مع شو بيوجع كل زعيم وشو بيصدّ.
+- **احفظ أي لعبة إلها ويكي**: الويكي وأدلة اللاعبين بتنزل على جهازك وبتتترجم للعربي بمفتاحك المجاني. وفيك تختار أونلاين أو أوفلاين، وتحذف اللي ما بدك ياه.
+- **V، رفيقك باللعب**: روبوت صغير على طرف الشاشة بيتفرج معك وبيساعدك لما تعلق. مطفي لحد ما تشغّله.
+- **المساعد أشطر**: بيدوّر لحاله بالويكي والنت ويوتيوب قبل ما يجاوب.
+
 #### الجديد بنسخة 3.4
 - **ملف تنصيب**: `VitrioSetup.exe` بيثبّت البرنامج وبيعمل أيقونة، وبتشيله من إعدادات ويندوز متل أي برنامج. إذا البرنامج عندك أصلاً، ما بدك تعمل شي.
 - **الاسم الجديد بكل مكان**: مجلدات الإعدادات ونسخ الحفظ والخلفيات صارت كلها باسم Vitrio. بتنتقل لحالها أول ما تفتح البرنامج، وما بيضيع منها شي.
@@ -200,6 +208,14 @@
 - **Looks:** vertical or horizontal layout, custom colors and presets.
 - Auto-detects games and shows only while you play (or always, or off).
 
+#### New in 3.5
+- **ELDEN RING is built in**: more than 4,600 pages about bosses, weapons and places, answered from your PC even without internet. The Arabic is translated by machine.
+- **V points at things on the game's own map**: open the map and it shows where bosses, weapons, graces and more are. Ask "where is Rivers of Blood?" and it draws a ring around it. First press "Download the map pictures" on the assistant's page, once, and run the game in Borderless Windowed.
+- **Boss weak points**: 208 ELDEN RING boss fights, with what hurts each boss and what it resists.
+- **Save any game that has a wiki**: its wiki and player guides are kept on your PC, and put into Arabic with your own free key if you use Arabic. Choose online or offline, and delete what you don't want.
+- **V, your companion**: a small robot at the edge of the screen that watches along and helps when you're stuck. Off until you switch it on.
+- **A smarter assistant**: it looks through the wiki, the web and YouTube by itself before answering.
+
 #### New in 3.4
 - **A setup file**: `VitrioSetup.exe` installs the program with its shortcuts, and Windows' list of apps removes it again. If you already have the program, there's nothing you need to do.
 - **The new name everywhere**: the folders with your settings, save backups and wallpapers are all called Vitrio now. They move by themselves the first time you open the program, and nothing in them is lost.
@@ -344,7 +360,7 @@ The exe lands in `publish/Vitrio.exe`. The setup is made from it with [Inno Setu
 
 ```bash
 python tools/setup-art.py publish/art
-ISCC /DVersion=3.4.0 tools\setup.iss
+ISCC /DVersion=3.5.0 tools\setup.iss
 ```
 
 For UI work without UAC (no CPU temps / FPS), build with `-p:NoAdmin=true`; `Vitrio.exe --shots <dir>` saves screenshots of the HUD and panels.
@@ -356,7 +372,7 @@ For UI work without UAC (no CPU temps / FPS), build with `-p:NoAdmin=true`; `Vit
 - [Microsoft.Diagnostics.Tracing.TraceEvent](https://github.com/microsoft/perfview) — MIT
 - [PawnIO](https://pawnio.eu) — CPU sensor driver (installed separately)
 - [QRCoder](https://github.com/codebude/QRCoder) — MIT
-- The ELDEN RING book that comes with it: pages from the [Elden Ring Wiki on Fandom](https://eldenring.fandom.com) (CC BY-SA 3.0), questions from [Arqade](https://gaming.stackexchange.com) and [Wikipedia](https://en.wikipedia.org/wiki/Elden_Ring) (CC BY-SA 4.0), shortened and put into Arabic by machine and under the same licence; places from [MapForGoblins](https://github.com/VirusAlex/ERR-MapForGoblins-DLL), Goblin-ERR, [EldenRing_MapInteractive](https://github.com/CreateDDy/EldenRing_MapInteractive) and [Elden-Ring-Automatic-Checklist](https://github.com/CyberGiant7/Elden-Ring-Automatic-Checklist) (MIT). The notices are in the book's `SOURCES.txt`. ELDEN RING belongs to FromSoftware and Bandai Namco, who have nothing to do with Vitrio
+- The ELDEN RING book that comes with it: pages from the [Elden Ring Wiki on Fandom](https://eldenring.fandom.com) (CC BY-SA 3.0), questions from [Arqade](https://gaming.stackexchange.com) and [Wikipedia](https://en.wikipedia.org/wiki/Elden_Ring) (CC BY-SA 4.0), shortened and put into Arabic by machine and under the same licence; places from [MapForGoblins](https://github.com/VirusAlex/ERR-MapForGoblins-DLL), Goblin-ERR, [EldenRing_MapInteractive](https://github.com/CreateDDy/EldenRing_MapInteractive) and [Elden-Ring-Automatic-Checklist](https://github.com/CyberGiant7/Elden-Ring-Automatic-Checklist) (MIT); weak points worked out from the players' [Elden Ring Enemy Data](https://docs.google.com/spreadsheets/d/1BVwmKqB8pvuyJkSTGYOM2kAJxFMQ0jVsc6aKYz_Upes) table, which belongs to the people who made it. The notices are in the book's `SOURCES.txt`. ELDEN RING belongs to FromSoftware and Bandai Namco, who have nothing to do with Vitrio
 - The wallpaper "City above the clouds" is drawn from scratch by Vitrio's own code, after the look of a clip shared by @toggleops
 - Speed test uses Cloudflare's public endpoints (speed.cloudflare.com)
 - Remote phone link uses [cloudflared](https://github.com/cloudflare/cloudflared) (Apache-2.0), downloaded from Cloudflare's GitHub releases and checked against its published SHA-256 the first time you switch it on

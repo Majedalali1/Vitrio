@@ -54,7 +54,7 @@ public sealed class MapPointer
         {
             _looking = false;
             if (t.Exception != null) App.Note(t.Exception);
-            if (t.Status != TaskStatus.RanToCompletion || t.Result is not { } dir || !System.IO.File.Exists(GamePlaces.FileIn(dir)) || MapInfo.In(dir) is not { Sign: not null }) { _again = DateTime.UtcNow.AddSeconds(30); return; }
+            if (t.Status != TaskStatus.RanToCompletion || t.Result is not { } dir || !System.IO.File.Exists(GamePlaces.FileIn(dir)) || MapInfo.In(dir) is not { Sign: not null } || BookPack.MapsMissing(dir).Count > 0) { _again = DateTime.UtcNow.AddSeconds(30); return; }
             (_dir, _hwnd, _pid, _leave, _front) = (dir, hwnd, pid, false, true);
             _eye = new Thread(Watch) { IsBackground = true, Priority = ThreadPriority.Lowest, Name = "map" };
             _eye.Start();

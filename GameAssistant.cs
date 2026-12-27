@@ -229,7 +229,7 @@ public static partial class GameAssistant
         {
             string said = await AskOnline(s, game, exeName, chat, spoiler, onText, onStatus, ct, run);
             if (run.Exact == null) return said;
-            string map = "\n\n" + Tr("🗺 افتح خريطة اللعبة وبأشّرلك.");
+            string map = "\n\n" + BookPack.MapLine(book!.Dir);
             onText(map);
             return said + map;
         }

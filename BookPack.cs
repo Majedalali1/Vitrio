@@ -80,6 +80,11 @@ public static class BookPack
     /// <summary>Which of the map's pictures are still missing (they belong to the game, so they don't come with the program).</summary>
     public static List<MapSheet> MapsMissing(string dir) => MapInfo.In(dir)?.Sheets.Where(s => !File.Exists(Path.Combine(dir, Path.GetFileName(s.File)))).ToList() ?? new();
 
+    /// <summary>The line under an answer about a place: the map can only be pointed at once its pictures are here.</summary>
+    public static string MapLine(string dir) => MapsMissing(dir).Count == 0
+        ? Tr("🗺 افتح خريطة اللعبة وبأشّرلك.")
+        : Tr("🗺 لأشّرلك على خريطة اللعبة، اكبس أول «نزّل صور الخريطة» بإعدادات المساعد. مرة وحدة بس.");
+
     /// <summary>Fetches the map's pictures from the game's wiki and keeps them small and grey: only good for recognising the map again.</summary>
     public static async Task FetchMaps(string dir, string host, CancellationToken ct = default)
     {

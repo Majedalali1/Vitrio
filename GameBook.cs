@@ -935,7 +935,7 @@ public static partial class GameAssistant
         MapPointer.Wanted = (book.Dir, found);
         run.Exact = places.Facts(found);
         // "How do I get to Nokron" wants the way, and the page has it.
-        if (found.Name != null && Way.IsMatch(question) && book.Answer(question, null, run) is { } way) return way + "\n\n" + Tr("🗺 افتح خريطة اللعبة وبأشّرلك.");
+        if (found.Name != null && Way.IsMatch(question) && book.Answer(question, null, run) is { } way) return way + "\n\n" + BookPack.MapLine(book.Dir);
         string say = places.Say(found);
         // What the pages add to it: how to get in there, what to do for it.
         if (found.Name != null && book.HowTo(found.Name, run) is { Length: > 0 } more) say = say.Replace("\n\n🗺", "\n\n" + more + "\n\n🗺");

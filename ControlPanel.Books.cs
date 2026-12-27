@@ -95,6 +95,8 @@ public partial class ControlPanel
             foreach (var b in books) list.Children.Add(BookRow(b, Fill));
         }
         Fill();
+        // The first time, the games that come with the program still have to be put in their place.
+        _ = Task.Run(BookPack.Ready).ContinueWith(_ => Fill(), TaskScheduler.FromCurrentSynchronizationContext());
         _bookClock?.Stop();
         _bookClock = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.5) };
         _bookClock.Tick += (_, _) => { if (!IsLoaded) _bookClock?.Stop(); else if (box.IsVisible && shown != BookKeeper.Version) Fill(); };

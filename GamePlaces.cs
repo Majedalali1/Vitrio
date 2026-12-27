@@ -44,10 +44,12 @@ public sealed class GamePlaces
     public static readonly string[] Usual = { "seeds", "tears", "scadu", "maps", "bosses", "graces", "weapons", "talismans", "ashes", "runes" };
 
     public List<GamePlace> All { get; }
+    readonly string _dir;
     readonly Dictionary<string, List<GamePlace>> _byName;
 
-    GamePlaces(List<GamePlace> all)
+    GamePlaces(List<GamePlace> all, string dir)
     {
+        _dir = dir;
         All = all;
         _byName = all.GroupBy(p => p.Name).ToDictionary(g => g.Key, g => g.ToList());
     }
@@ -75,7 +77,7 @@ public sealed class GamePlaces
                 var r = doc.RootElement;
                 all.Add(new GamePlace(Once(r[0]), Once(r[1]), Once(r[2]), Once(r[3]), (r[4].GetString() + "s")[0], r[5].GetInt32(), r[6].GetInt32(), r[7].GetInt32() != 0, Once(r[8]), Once(r[9])));
             }
-            var places = new GamePlaces(all);
+            var places = new GamePlaces(all, dir);
             _kept = (file, at, new WeakReference<GamePlaces>(places));
             return places;
         }
@@ -218,7 +220,7 @@ public sealed class GamePlaces
                 if (f.Places.GroupBy(p => (p.Name, p.Where)).Count() > 40) sb.Append("- …\n");
             }
         }
-        if (f.Places.Any(p => p.X >= 0)) sb.Append('\n').Append(Tr("🗺 افتح خريطة اللعبة وبأشّرلك."));
+        if (f.Places.Any(p => p.X >= 0)) sb.Append('\n').Append(BookPack.MapLine(_dir));
         return sb.ToString().Trim();
     }
 
