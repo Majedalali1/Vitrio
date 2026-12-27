@@ -110,7 +110,7 @@ public sealed class GamePlaces
     public sealed record Found(List<GamePlace> Places, Group? Kind, string? Area, string? Name);
 
     /// <summary>What a question is after: a thing by its name, or all of a kind, maybe in one region. Null when it isn't about places.</summary>
-    public Found? Find(string question, Func<string, IEnumerable<string>>? otherNames = null)
+    public Found? Find(string question, Func<string, IEnumerable<string>>? otherNames = null, Func<string, (string Said, List<string> Names)?>? whole = null)
     {
         bool where = Where.IsMatch(question), many = HowMany.IsMatch(question), which = Which.IsMatch(question);
         if (!where && !many && !which || Onward.IsMatch(question)) return null;
@@ -134,6 +134,18 @@ public sealed class GamePlaces
             // A place by its name: "what's in Stormveil Castle".
             var spot = All.Select(p => p.Where).Concat(All.Select(p => p.Region)).Where(w => w != "").Distinct().Select(w => (Name: w, Fit: BookWords.Name(words, w))).MaxBy(w => w.Fit);
             if (spot.Fit >= 0.45 && (kind != null || which && spot.Fit >= best.Fit)) area = spot.Name;
+        }
+        // Said by its whole name, that's what is meant, also when the name has a word like "sword" or "key" in it.
+        if (whole?.Invoke(question) is { } it && (kind == null || WordsOf(kind.Asked.Replace(it.Said, " ")).Count > 0))
+        {
+            if (it.Names.FirstOrDefault(_byName.ContainsKey) is { } known)
+            {
+                // "Golden Seeds in Limgrave": only those there.
+                var there = area == null || Called.Any(c => c.Said.IsMatch(it.Said)) ? new() : _byName[known].Where(p => p.Region == area || p.Where == area).ToList();
+                return new Found(there.Count > 0 ? there : _byName[known], null, null, known);
+            }
+            // It has a page but no spot of its own: the page answers.
+            if (best.Fit < 1 && (area == null || kind == null && !(which && Inside.IsMatch(question)))) return null;
         }
         if (best.Fit < 0.7 && otherNames != null && kind == null)
             foreach (var n in otherNames(question))
@@ -175,8 +187,8 @@ public sealed class GamePlaces
             if (on.Count == 1) sb.Append("- ").Append(At(on[0], true)).Append('\n');
             else
             {
-                sb.Append(Tf($"موجود بـ {on.Count} أماكن:")).Append('\n');
-                foreach (var p in on.OrderBy(p => p.Inside).Take(7)) sb.Append("- ").Append(At(p, on.Count <= 4)).Append('\n');
+                sb.Append(on.Count == 2 ? Tr("موجود بمكانين:") : on.Count <= 10 ? Tf($"موجود بـ {on.Count} أماكن:") : Tf($"موجود بـ {on.Count} مكان:")).Append('\n');
+                foreach (var p in on.OrderBy(p => p.Inside).Take(7)) sb.Append("- ").Append(At(p, on.Count <= 4 || !p.Inside && (p.Where == "" || p.Where == p.Region))).Append('\n');
                 if (on.Count > 7) sb.Append(Tf($"- و{on.Count - 7} غيرهن")).Append('\n');
             }
         }

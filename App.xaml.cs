@@ -2420,6 +2420,9 @@ public partial class App : Application, IHudHost
         File.WriteAllText(Path.Combine(b.Dir, "arabic.jsonl"), "\n" + System.Text.Json.JsonSerializer.Serialize(new BookCard { U = "https://example.org/Map", T = "الخريطة", N = new() { "الخريطة", "Map" }, X = "المكان: عند الرجل." }) + "\n{\"U\":\"https://example.org/Dung De");
         (b.Info.Host, b.Info.WikiDone, b.Info.GuidesDone, b.Info.AnswersDone, b.Info.Pages) = ("example.org", true, true, true, 6);
         b.Save();
+        Check("a castle, a staff and a person called Loretta aren't about the people who made the game", GameBook.Rank("Redmane Castle", new() { "Locations" }, 1500) > 10 && GameBook.Rank("Meteorite Staff", new() { "Weapons" }, 1500) > 8
+            && GameBook.Rank("Loretta's Greatbow", new() { "Spells" }, 1500) > 8 && GameBook.Rank("Patches", new() { "NPCs" }, 1500) > 10 && GameBook.Rank("Game Version/1.04", new() { "Patch Notes" }, 1500) == 0 && GameBook.Rank("Staff", new() { "Real World" }, 1500) == 0);
+        Check("a whole name in a question is the name", BookWords.Whole("وين مفتاح الأكاديمية")("مفتاح الاكاديمية") && BookWords.Whole("كيف بوصل لقصر موغ")("قصر موغ") && !BookWords.Whole("وين القصر")("قصر موغ") && !BookWords.Whole("وين مفتاح باب الأكاديمية")("مفتاح الأكاديمية"));
         Check("a page that stayed in English or got letters of another language comes again",
             GameBook.Proper("type: Talisman", "TITLE: Dagger Talisman\ntype: Talisman\nweight: 0.8") == null && GameBook.Proper("500,000 runes", "المكافأة: 500,000 ร\u0e39น (Runes) بعد هزيمته") == null
             && GameBook.Proper("japanese: 坩堝羽のタリスマン", "تعويذة ريشة البوتقة (Crucible Feather Talisman).\nاليابانية: 坩堝羽のタリスマン\nالوزن: 0.8 وتباع بألف رون.") == "تعويذة ريشة البوتقة (Crucible Feather Talisman).\nالوزن: 0.8 وتباع بألف رون."

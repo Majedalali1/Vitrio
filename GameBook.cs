@@ -284,9 +284,9 @@ public sealed class GameBook
         (new(@"enem|monster|creature|character|key item|upgrade|skill|spell|abilit|charm|talisman", RegexOptions.IgnoreCase | RegexOptions.Compiled), 6),
         (new(@"weapon|armou?r|item|material|craft|mechanic", RegexOptions.IgnoreCase | RegexOptions.Compiled), 5),
     };
-    static readonly Regex Idle = new(@"patch|update|version|soundtrack|music|dialogue|voice|develop|staff|cast|real.world|galler|achievement|trophy|cut content|unused|merchandise|novel|comic|disambig|lore|music", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    static readonly Regex Idle = new(@"\bpatch(es)?( ?notes?|\b.*\d)|\bupdate|\bversion|soundtrack|\bmusic\b|dialogue|\bvoice|\bdevelop|^(the )?(staff|cast|credits)$|(voice|development) (staff|cast)|real.world|\bgaller|achievement|trophy|cut content|\bunused|merchandise|\bnovel|\bcomic|disambig|\blore\b", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
-    static int Rank(string title, List<string> kinds, int length)
+    internal static int Rank(string title, List<string> kinds, int length)
     {
         string all = title + " " + string.Join(' ', kinds);
         int worth = Worths.Where(w => w.Word.IsMatch(all)).Select(w => w.Worth).DefaultIfEmpty(3).Max();
@@ -536,6 +536,20 @@ public sealed class GameBook
         }
     }
 
+    /// <summary>The page whose name, of two words and more, stands in the question as it is: that name and the page's others.</summary>
+    public (string Said, List<string> Names)? Whole(string question) => WholePage(question) is { } w ? (w.Said, w.Page.N.Append(w.Page.T).ToList()) : null;
+
+    (string Said, BookCard Page)? WholePage(string question)
+    {
+        if (!Arabic || !File.Exists(CardsFile)) return null;
+        var fits = BookWords.Whole(question);
+        (string Said, BookCard Page)? best = null;
+        foreach (var c in Lines<BookCard>(CardsFile).Where(c => c.K == "wiki"))
+            foreach (var n in c.N)
+                if (n.Length > (best?.Said.Length ?? 0) && fits(n)) best = (n, c);
+        return best;
+    }
+
     /// <summary>The lines of a thing's own page that say how to get it, or what a boss can't stand; five at most.</summary>
     public string? HowTo(string name, AiRun? run)
     {
@@ -594,11 +608,20 @@ public sealed class GameBook
             if (same != null) found = found.Where(f => f.Page.U != same.U).Prepend((same, named[0].Score)).ToList();
             else (found, arabic) = (named, false);
         }
+        // A name of several words that stands there whole is what's meant, unless another word names something else.
+        BookCard? whole = null;
+        if (!here && WholePage(question) is { } w)
+        {
+            var name = BookWords.Of(w.Said).Select(x => x.Plain).ToHashSet();
+            var others = BookWords.Of(question).Where(x => !name.Contains(x.Plain) && !name.Any(n => x.Plain.EndsWith(n))).ToList();
+            if (found.Count == 0 || others.All(x => found[0].Page.N.Append(found[0].Page.T).All(n => BookWords.Name(new() { x }, n) == 0))) whole = w.Page;
+            if (whole != null) found = found.Where(f => f.Page.U != whole.U).Prepend((whole, Math.Max(20, found.Count > 0 ? found[0].Score : 0))).ToList();
+        }
         if (found.Count == 0 || found[0].Score < 5) return null;
         // "How do I beat Hornet" is answered on the page of the fight, not on the one that lists everything with that name.
         var asked = BookWords.Asked(question);
         double top = found[0].Score;
-        var best = (asked == null ? found[0] : found.Where(f => f.Score > top * 0.6).MaxBy(f => f.Score / top * 10 + Math.Min(10, asked.Matches(f.Page.X).Count) * 0.6)).Page;
+        var best = (asked == null || whole != null ? found[0] : found.Where(f => f.Score > top * 0.6).MaxBy(f => f.Score / top * 10 + Math.Min(10, asked.Matches(f.Page.X).Count) * 0.6)).Page;
         var sb = new StringBuilder("**").Append(best.T).Append("**\n\n");
         var lines = best.X.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(l => l.TrimStart('-', '•', '*', '#', ' ')).Where(l => l.Length > 3).ToList();
         // The page's own name is in every other line of it and says nothing about which line is meant.
@@ -760,6 +783,23 @@ public static class BookWords
         return all.Select(w => new Word(w, Bones(w))).ToList();
     }
 
+    static List<string> Said(string t) => Regex.Matches(Plain(t), @"[\p{L}\p{N}]+").Select(m => Stem(m.Value)).ToList();
+
+    /// <summary>For names of two words and more: all of it stands in the question, in its order ("وين مفتاح الأكاديمية").</summary>
+    public static Func<string, bool> Whole(string question)
+    {
+        var q = Said(question);
+        return name =>
+        {
+            if (!name.Contains(' ')) return false;
+            var n = Said(name);
+            if (n.Count < 2) return false;
+            for (int i = 0; i + n.Count <= q.Count; i++)
+                if ((q[i] == n[0] || q[i].Length > 3 && q[i][0] is 'ب' or 'ل' or 'و' && Stem(q[i][1..]) == n[0]) && Enumerable.Range(1, n.Count - 1).All(k => q[i + k] == n[k])) return true;
+            return false;
+        };
+    }
+
     public static int Count(string text, string word)
     {
         int n = 0;
@@ -821,7 +861,7 @@ public static class BookWords
         (new(@"بيعمل|فايد|استعم|بستخدم|use|does", RegexOptions.IgnoreCase), new(@"الاستعمال|يزيد|يعطي|تأثير|effect|increase|grants", RegexOptions.IgnoreCase)),
     };
 
-    static readonly Regex Head = new(@"^(المكان|نقاط الضعف|المقاومة|كيف تتغلب عليه|كيف تحصل عليه|الخطوات|المكافأة|الاستعمال|معلومات|باختصار|تنبيه|الحالات|محصّن من|نقاط الحياة)\s*:|^## ", RegexOptions.Compiled);
+    static readonly Regex Head = new(@"^(المكان|نقاط الضعف|المقاومة|كيف تتغلب عليه|كيف تحصل عليه|الخطوات|المكافأة|الاستعمال|معلومات|باختصار|تنبيه|الحالات|محصّن من|نقاط الحياة|المتطلبات)\s*:|^## ", RegexOptions.Compiled);
     public static bool Label(string line) => Head.IsMatch(line);
 
     static readonly Regex Minor = new(@"^(japanese|fp cost|weight|sell price|الجنس|المؤدي|الممثل|الصوت|القصة|va|creator|dlc|عدد المطلوبين|رقم|الإصدار|gender|voice|patch|id)[^:]{0,20}:", RegexOptions.IgnoreCase | RegexOptions.Compiled);
@@ -877,7 +917,7 @@ public static partial class GameAssistant
     /// <summary>"Where is…", "how many bosses…": answered from the list of the game's places, and pointed at on its map. Null when it's another question.</summary>
     static string? Placed(GameBook book, string question, AiRun run)
     {
-        if (GamePlaces.In(book.Dir) is not { } places || places.Find(question, book.NamesFor) is not { } found) return null;
+        if (GamePlaces.In(book.Dir) is not { } places || places.Find(question, book.NamesFor, book.Whole) is not { } found) return null;
         MapPointer.Wanted = (book.Dir, found);
         run.Exact = places.Facts(found);
         string say = places.Say(found);
