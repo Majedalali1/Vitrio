@@ -429,6 +429,31 @@ public sealed class GameBook
         return all;
     }
 
+    /// <summary>Letters that belong in neither an Arabic text nor an English name.</summary>
+    internal static readonly Regex Foreign = new(@"[\u0400-\u05ff\u0900-\u0e7f\u1100-\u11ff\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]");
+    static readonly Regex ForeignRun = new(@"[（(「\""”“]?\s*[\u0400-\u05ff\u0900-\u0e7f\u1100-\u11ff\u3001-\u30ff\u3400-\u9fff\uac00-\ud7af][\u0400-\u05ff\u0900-\u0e7f\u1100-\u11ff\u3001-\u30ff\u3400-\u9fff\uac00-\ud7af・\s]*[）)」\""”“]?");
+
+    /// <summary>
+    /// A translated page as it can be kept: null when it's still in English or has letters of another language in the middle of its words
+    /// (it comes again later). Japanese names that were on the page itself are left out.
+    /// </summary>
+    internal static string? Proper(string page, string arabic)
+    {
+        int ar = arabic.Count(c => c is >= '\u0620' and <= '\u064a'), latin = arabic.Count(char.IsAsciiLetter);
+        if (ar < 10 || ar * 2 < latin) return null;
+        if (!Foreign.IsMatch(arabic)) return arabic;
+        if (Foreign.Matches(arabic).Any(m => !page.Contains(m.Value))) return null;
+        var lines = new List<string>();
+        foreach (var line in arabic.Split('\n'))
+        {
+            string l = Foreign.IsMatch(line) ? ForeignRun.Replace(line, " ").Trim() : line;
+            // Nothing but "Japanese:" is left.
+            if (l != line && (l.EndsWith(':') || Regex.IsMatch(l, @"^[^:]{0,30}(الياباني|الصيني|الكوري|الروسي)[^:]{0,20}:") || l.Count(char.IsLetter) < 8)) continue;
+            lines.Add(l == line ? l : Regex.Replace(l, @" {2,}", " "));
+        }
+        return string.Join('\n', lines);
+    }
+
     /// <summary>How many pages are worth putting into Arabic.</summary>
     public int Worthy() => Lines<BookPage>(PagesFile).Count(p => p.R > 0);
 
@@ -940,6 +965,9 @@ public static partial class GameAssistant
             if (!mine.All(got.ContainsKey)) continue;
             var names = got[mine[0]].Names;
             string rest = string.Join("\n", mine.Select(i => got[i].Text)); // each part keeps its own short way: which one fits depends on the question
+            if (GameBook.Proper(page.X, rest) is not { } clean) { Trace?.Invoke($"  book: {page.T} wasn't proper Arabic, again later"); continue; }
+            rest = clean;
+            names = names.Where(n => !GameBook.Foreign.IsMatch(n)).ToList();
             string title = names.Count > 0 && page.K == "wiki" && names[0] != page.T ? $"{names[0]} (\u2068{page.T}\u2069)" : names.Count > 0 ? names[0] : page.T;
             cards.Add(new BookCard { U = page.U, K = page.K, T = title, N = names.Append(page.T).Distinct().ToList(), X = rest });
         }

@@ -2420,6 +2420,10 @@ public partial class App : Application, IHudHost
         File.WriteAllText(Path.Combine(b.Dir, "arabic.jsonl"), "\n" + System.Text.Json.JsonSerializer.Serialize(new BookCard { U = "https://example.org/Map", T = "الخريطة", N = new() { "الخريطة", "Map" }, X = "المكان: عند الرجل." }) + "\n{\"U\":\"https://example.org/Dung De");
         (b.Info.Host, b.Info.WikiDone, b.Info.GuidesDone, b.Info.AnswersDone, b.Info.Pages) = ("example.org", true, true, true, 6);
         b.Save();
+        Check("a page that stayed in English or got letters of another language comes again",
+            GameBook.Proper("type: Talisman", "TITLE: Dagger Talisman\ntype: Talisman\nweight: 0.8") == null && GameBook.Proper("500,000 runes", "المكافأة: 500,000 ร\u0e39น (Runes) بعد هزيمته") == null
+            && GameBook.Proper("japanese: 坩堝羽のタリスマン", "تعويذة ريشة البوتقة (Crucible Feather Talisman).\nاليابانية: 坩堝羽のタリスマン\nالوزن: 0.8 وتباع بألف رون.") == "تعويذة ريشة البوتقة (Crucible Feather Talisman).\nالوزن: 0.8 وتباع بألف رون."
+            && GameBook.Proper("x", "سيف (Sword) بكهف قديم.") == "سيف (Sword) بكهف قديم.");
         Check("long pages go in parts and lose nothing", GameBook.Pieces(string.Concat(Enumerable.Repeat(strategy, 90))) is { Count: > 2 } parts && string.Concat(parts).Count(c => c == 'W') == 180);
 
         bool playing = true;
