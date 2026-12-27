@@ -110,7 +110,8 @@
 - **نسخة احتياطية من كل إعداداتك** بملف واحد، وبترجّعها بكبسة.
 
 #### الجديد بنسخة 2.1
-- **مساعد اللعب (جيميناي، مجاني)**: اكبس Ctrl+Shift+A وانت عم تلعب، بياخد صورة للعبة وبيطلعلك شات على جنب الشاشة بيشرحلك اللغز، نقطة ضعف البوس، أو وين تروح. بيدوّر بويكي اللعبة لحاله إذا احتاج، وفيك تختار تلميح أو شرح أو الحل كامل. كل واحد بيحط مفتاحه المجاني من AI Studio. ما بيشتغل شي بالخلفية.
+- **مساعد اللعب (جيميناي، مجاني)**: اكبس Ctrl+Shift+A وانت عم تلعب، بياخد صورة للعبة وبيطلعلك شات على جنب الشاشة بيشرحلك اللغز، نقطة ضعف البوس، أو وين تروح. بيدوّر بويكي اللعبة لحاله إذا احتاج، وفيك تختار تلميح أو شرح أو الحل كامل. كل واحد بيحط مفتاحه المجاني من AI Studio. إذا ما شغّلت V (الرفيق اللي بيتفرج معك)، ما بيشتغل شي بالخلفية.
+- **V، رفيقك باللعب (مطفي بالأول)**: روبوت صغير على طرف الشاشة، ما بيبين غير راسه وهو عم يتفرج. بيتذكر وين وصلت، ولما تخسر كذا مرة بنفس المكان بيدوّر لحاله بالويكي والنت ويوتيوب وبيعطيك الحل بجملة. ضل كابس Ctrl+Shift+A واحكي سؤالك بصوتك. بياخد صورة صغيرة كل دقيقة تقريباً وبيبعتها لـ Google بمفتاحك.
 
 #### الجديد بنسخة 2.0
 - **تصميم جديد**: ست أقسام بالجنب (الرئيسية، الألعاب، الأداء، النظام، الشكل، الإعدادات) وكل قسم صفحاته تبويبات فوق، وبحث عن أي إعداد بـ Ctrl+K.
@@ -263,7 +264,8 @@
 - **One-file backup** of all your settings, restored in one click.
 
 #### New in 2.1
-- **Game assistant (Gemini, free)**: press Ctrl+Shift+A in a game; it takes a screenshot of the game and opens a chat on the side of the screen that explains the puzzle, the boss's weak points, or where to go. It looks things up in the game's Fandom wiki when it needs to, and you choose hint / explain / full solution. Everyone uses their own free AI Studio key. Nothing runs in the background.
+- **Game assistant (Gemini, free)**: press Ctrl+Shift+A in a game; it takes a screenshot of the game and opens a chat on the side of the screen that explains the puzzle, the boss's weak points, or where to go. It looks things up in the game's Fandom wiki when it needs to, and you choose hint / explain / full solution. Everyone uses their own free AI Studio key. Unless you switch on V, the companion that watches along, nothing runs in the background.
+- **V, your companion (off at first)**: a small robot at the edge of the screen that shows only its head while it watches. It remembers where you are, and when you keep losing at the same place it looks through the wiki, the web and YouTube by itself and gives you the way past it in a sentence. Hold Ctrl+Shift+A to ask aloud. It takes a small picture about once a minute and sends it to Google with your own key.
 
 #### New in 2.0
 - **New design**: six sections in the sidebar (Home, Games, Performance, System, Look, Settings), each with its pages as tabs on top, plus search for any setting with Ctrl+K.

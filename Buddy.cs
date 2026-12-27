@@ -3,7 +3,7 @@ using System.Windows.Media;
 
 namespace Vitrio;
 
-public enum BuddyMood { Idle, Watch, Look, Think, Search, Video, Talk, Happy, Sad, Sleep, Wave }
+public enum BuddyMood { Idle, Watch, Look, Think, Search, Video, Talk, Happy, Sad, Sleep, Wave, Listen }
 
 /// <summary>
 /// The companion itself: the program's V, alive. Its two tubes are the raised arms, a glass head sits between them,
@@ -225,13 +225,20 @@ public sealed class Buddy : FrameworkElement
     static void Head(DrawingContext dc, Point c, BuddyMood mood, double t, Color accent, Color light, Color night)
     {
         bool asleep = mood == BuddyMood.Sleep;
-        double tilt = mood switch { BuddyMood.Think => -7 + Math.Sin(t * 1.5) * 2, BuddyMood.Search => 3, BuddyMood.Wave => 6, BuddyMood.Sad => -5, BuddyMood.Sleep => 8, BuddyMood.Happy => Math.Sin(t * 7) * 4, _ => Math.Sin(t * 0.8) * 2 };
+        double tilt = mood switch { BuddyMood.Think => -7 + Math.Sin(t * 1.5) * 2, BuddyMood.Search => 3, BuddyMood.Listen => 9 + Math.Sin(t * 1.6) * 2, BuddyMood.Wave => 6, BuddyMood.Sad => -5, BuddyMood.Sleep => 8, BuddyMood.Happy => Math.Sin(t * 7) * 4, _ => Math.Sin(t * 0.8) * 2 };
         dc.PushTransform(new RotateTransform(tilt, c.X, c.Y + 30));
 
         // The drop on top: lights up the moment it takes a picture, so there's never a doubt about it
         bool seeing = mood == BuddyMood.Look;
         dc.DrawLine(P(Color.FromArgb(200, 150, 185, 188), 3), new Point(c.X, c.Y - 38), new Point(c.X, c.Y - 50));
-        double glow = seeing ? 0.9 : asleep ? 0.05 : 0.25 + 0.1 * Math.Sin(t * 2);
+        bool hearing = mood == BuddyMood.Listen;
+        double glow = seeing ? 0.9 : asleep ? 0.05 : hearing ? 0.75 : 0.25 + 0.1 * Math.Sin(t * 2);
+        if (hearing)
+            for (int i = 0; i < 2; i++)
+            {
+                double u = (t * 1.1 + i * 0.5) % 1; // rings around the drop: the microphone is open
+                dc.DrawEllipse(null, P(A(light, 0.8 * (1 - u)), 2.6), new Point(c.X, c.Y - 55), 8 + u * 16, 8 + u * 16);
+            }
         var halo = new RadialGradientBrush(A(seeing ? Colors.White : accent, glow), A(accent, 0)); halo.Freeze();
         dc.DrawEllipse(halo, null, new Point(c.X, c.Y - 55), seeing ? 24 : 14, seeing ? 24 : 14);
         dc.DrawEllipse(B(asleep ? Mix(accent, night, 0.6) : seeing ? Colors.White : accent), P(A(Colors.White, 0.5), 1), new Point(c.X, c.Y - 55), 6, 6);
@@ -284,7 +291,7 @@ public sealed class Buddy : FrameworkElement
                 dc.DrawGeometry(null, P(light, 5.5), arc);
                 continue;
             }
-            double w = seeing ? 9.5 : 7.5, h = Math.Max(1.8, (seeing ? 14 : sad ? 9 : 12.5) * (1 - shut));
+            double w = seeing || mood == BuddyMood.Listen ? 9.5 : 7.5, h = Math.Max(1.8, (seeing ? 14 : sad ? 9 : 12.5) * (1 - shut));
             var bloom = new RadialGradientBrush(A(accent, 0.45), A(accent, 0)); bloom.Freeze();
             dc.DrawEllipse(bloom, null, e, w * 2.6, h + 13);
             var iris = new LinearGradientBrush(light, accent, 90); iris.Freeze();

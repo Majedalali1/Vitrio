@@ -115,8 +115,12 @@ public sealed class Settings
     /// <summary>How much it says by itself: quiet / help / chat.</summary>
     public string AiTalk { get; set; } = "help";
     /// <summary>Where it sits, as a share of the screen.</summary>
-    public double AiBuddyX { get; set; } = 0.015;
-    public double AiBuddyY { get; set; } = 0.9;
+    public double AiBuddyX { get; set; } = 0.012;
+    public double AiBuddyY { get; set; } = 1;
+    /// <summary>How wide it is.</summary>
+    public int AiBuddySize { get; set; } = 64;
+    /// <summary>The assistant opens as a small strip instead of the whole chat.</summary>
+    public bool AiSmall { get; set; } = true;
     /// <summary>Game → its Fandom wiki host, found once and remembered (or set by hand).</summary>
     public Dictionary<string, string> AiWikis { get; set; } = new();
 
@@ -263,9 +267,12 @@ public sealed class Settings
     /// <summary>Screenshot runs: look, don't write.</summary>
     [System.Text.Json.Serialization.JsonIgnore] public static bool NoSave;
 
+    static readonly object SaveGate = new();
+
     public void Save()
     {
         if (NoSave) return;
+        lock (SaveGate) // some of it is learned in the background (a game's wiki)
         try
         {
             Directory.CreateDirectory(Dir);

@@ -276,8 +276,8 @@ public partial class App : Application, IHudHost
         _testRun = testRun;
         if (testRun) GlassBehind.Only = new(); // a test never looks at the user's windows
         else Pace.Set(false);
-        if (testRun) EtwService.SessionName = "Vitrio-Test" + testMode;   // different tests may run side by side
-        _mutex = new Mutex(true, testRun ? @"Global\Vitrio_Test" + testMode : @"Global\Vitrio_SingleInstance", out bool first);
+        if (testRun) EtwService.SessionName = "Vitrio-Test" + testMode + Environment.GetEnvironmentVariable("VITRIO_SIDE");   // different tests may run side by side
+        _mutex = new Mutex(true, testRun ? @"Global\Vitrio_Test" + testMode + Environment.GetEnvironmentVariable("VITRIO_SIDE") : @"Global\Vitrio_SingleInstance", out bool first);
         if (!testRun && first) _mutexBefore = new Mutex(true, Renamed.SingleBefore, out first); // a copy up to 3.3 counts, too
         if (!first)
         {
@@ -1016,9 +1016,29 @@ public partial class App : Application, IHudHost
     /// Opens the assistant over the game with a fresh screenshot (taken before the panel shows, so it isn't in it),
     /// or closes it. Nothing about it exists or runs between uses.
     /// </summary>
-    public async void ToggleAssistant(bool ask = true)
+    public void ToggleAssistant(bool ask = true)
     {
-        if (_assistant != null) { _assistant.Close(); return; }
+        if (_assistant != null) _assistant.Close(); else _ = OpenAssistant(ask);
+    }
+
+    /// <summary>A tap on the shortcut opens or closes the assistant; held down, it listens until the key is let go.</summary>
+    async Task AssistantKey()
+    {
+        static bool Held() => (Native.GetAsyncKeyState(0x41) & 0x8000) != 0;
+        if (GameAssistant.HasKey(_settings) && Mic.Exists)
+            for (var since = Stopwatch.StartNew(); Held(); await Task.Delay(20))
+            {
+                if (since.ElapsedMilliseconds < 380) continue;
+                var mic = new Mic(Held, false); // at once: they're speaking already
+                if (_assistant == null) await OpenAssistant(false);
+                if (_assistant is { } w) await w.Listen(mic); else mic.Stop();
+                return;
+            }
+        ToggleAssistant();
+    }
+
+    async Task OpenAssistant(bool ask)
+    {
         if (_assistantOpening) return;
         _assistantOpening = true;
         try
@@ -1524,7 +1544,7 @@ public partial class App : Application, IHudHost
                 if (_walls!.Turn(true)) _walls.Apply();
                 break;
             case HK_AI:
-                ToggleAssistant();
+                _ = AssistantKey();
                 return IntPtr.Zero; // nothing else to refresh
         }
         _panel?.Reload();
@@ -2417,7 +2437,7 @@ public partial class App : Application, IHudHost
                 for (int round = 0; round < 2; round++)
                     foreach (var phase in new[] { "none", "Watch", "none", "Search", "none", "pictures" })
                     {
-                        if (phase is "none") over.Hide(); else { over.Figure.Mood = phase == "Search" ? BuddyMood.Search : BuddyMood.Watch; over.Show(); }
+                        if (phase is "none") over.Hide(); else { over.Feel(phase == "Search" ? BuddyMood.Search : BuddyMood.Watch); over.Show(); }
                         await Task.Delay(400);
                         L($"phase {phase} {System.Diagnostics.Stopwatch.GetTimestamp()}");
                         for (int i = 0; i < 3; i++)
@@ -2462,6 +2482,22 @@ public partial class App : Application, IHudHost
             Check("reads an answer", g is { State: "fight", Place: "Margit, the Fell Omen", Retry: true, Stuck: false, Say: "" });
             Check("reads nonsense", Glance.Read("I can't help with that.") is { State: "other", Place: "", Say: "" });
 
+            var back = new Watcher();
+            bool helped = false;
+            for (int i = 0; i < 3; i++) // lost, back at the last checkpoint, and the way to the boss again
+            {
+                helped = back.Take(G("dead", "Margit, the Fell Omen"), t0.AddMinutes(i * 5), "help").Help;
+                back.Take(G("playing", "Stormhill"), t0.AddMinutes(i * 5 + 2), "help");
+                back.Take(G("fight", "Margit"), t0.AddMinutes(i * 5 + 4), "help");
+            }
+            Check("the way back to a boss doesn't start the count again", helped && back.Tries == 3);
+            Check("a wiki of something else isn't taken", !GameAssistant.Fits("Black Wiki", "Black Myth: Wukong", "b1-Win64-Shipping") && !GameAssistant.Fits("Ghost Wiki", "Ghost of Tsushima", ""));
+            Check("a game's own wiki is", GameAssistant.Fits("Phantom Blade Wiki", "Phantom Blade Zero", "") && GameAssistant.Fits("Hades Wiki", "Hades II", "") && GameAssistant.Fits("Witcher Wiki", "The Witcher 3: Wild Hunt", "") && GameAssistant.Fits("Elden Ring Wiki", "ELDEN RING NIGHTREIGN", "nightreign"));
+            string page = WebSearch.About("<aside><h3 class=\"pi-data-label x\">Health</h3><div class=\"pi-data-value\">4,680<br>5,000</div></aside><p>Nothing to see in this line at all.</p><p>Margit is weak to bleed and can be parried.</p><script>var margit=1;</script>", WebSearch.Words("Margit weakness"), 2000, wiki: true);
+            Check("reads a wiki page's box and the right line", page.StartsWith("Health: 4,680, 5,000") && page.Contains("weak to bleed") && !page.Contains("var margit"));
+            var wav = Mic.Wav(new byte[3200]);
+            Check("a recording is a proper file", wav.Length == 3244 && BitConverter.ToInt32(wav, 4) == wav.Length - 8 && BitConverter.ToInt32(wav, 24) == 16000);
+
             // 2. A whole run: our own window is the game
             if (AiChats.TestRoot != null && Environment.GetEnvironmentVariable("VITRIO_AIAPI") != null)
             {
@@ -2496,33 +2532,92 @@ public partial class App : Application, IHudHost
                 v.Changed();
                 Check("gone when switched off", v.Figure == null);
                 Check("kept on disk", AiChats.List().Count > 0);
+                if (Environment.GetEnvironmentVariable("VITRIO_MIC") != null)
+                {
+                    // Asked aloud (a file instead of the microphone), in the small strip
+                    var chat = new AiChat { Game = "Voice", Dir = Path.Combine(AiChats.Root, "Voice") };
+                    var strip = new AssistantWindow(s, () => { }, game.Handle, "Voice", "", chat, null, false, () => { });
+                    strip.Show();
+                    _ = strip.Listen(new Mic(() => true, true));
+                    await Task.Delay(700);
+                    Check("listens", strip.Mood == BuddyMood.Listen);
+                    for (int i = 0; i < 60 && chat.Turns.Count < 2; i++) await Task.Delay(100);
+                    Check("asked what it heard, and answered", chat.Turns is { Count: 2 } && chat.Turns[0].Text.Contains("الزعيم") && !chat.Turns[1].User);
+                    await Task.Delay(400);
+                    Check("the strip stays small", strip.ActualHeight < 330 && strip.ActualWidth < 380 && strip.Top + strip.ActualHeight <= SystemParameters.PrimaryScreenHeight);
+                    strip.Close();
+                    // Wherever V was dragged to, everything it opens stays on the screen
+                    bool all = true;
+                    foreach (var (px, py) in new[] { (0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.5, 0.5) })
+                    {
+                        var moved = new Settings { AiKey = s.AiKey, AiBuddy = true, AiBuddyX = px, AiBuddyY = py };
+                        var at = new AssistantWindow(moved, () => { }, game.Handle, "Voice", "", chat, null, false, () => { });
+                        at.Show();
+                        await Task.Delay(250);
+                        bool ok = at.Left >= 0 && at.Top >= 0 && at.Left + at.ActualWidth <= SystemParameters.PrimaryScreenWidth && at.Top + at.ActualHeight <= SystemParameters.PrimaryScreenHeight && at.ActualHeight < 330;
+                        if (!ok) L($"  at {px},{py}: {at.Left:0},{at.Top:0} {at.ActualWidth:0}x{at.ActualHeight:0}");
+                        all &= ok;
+                        at.Close();
+                    }
+                    Check("on the screen wherever V sits", all);
+                }
             }
 
-            // The pictures: the figure and its bubble over a landscape of our own
+            if (Environment.GetCommandLineArgs().Contains("--light")) { _settings.Theme = "light"; ApplyTheme(); }
+            if (Environment.GetCommandLineArgs().Contains("--right")) _settings.AiBuddyX = 0.988;
+            // The pictures, in the proportions of a real screen (2560x1440 at 150 %): over a landscape of our own
             foreach (var (name, mood, text, more) in new[] {
                 ("watch", BuddyMood.Watch, "", false),
+                ("look", BuddyMood.Look, "", false),
                 ("hello", BuddyMood.Wave, Tf($"رجعنا! آخر مرة كنا عند {"\u2068Margit\u2069"}."), false),
                 ("tip", BuddyMood.Talk, "انتظر ضربته المتأخرة، وبعدين تدحرج باتجاهه مو لورا.", true),
-                ("look", BuddyMood.Look, "", false) })
+                ("strip", BuddyMood.Idle, "", false),
+                ("listen", BuddyMood.Listen, "", false),
+                ("answer", BuddyMood.Idle, "", false) })
             {
-                var scene = new System.Windows.Controls.Canvas { Width = 960, Height = 540, FlowDirection = FlowDirection.LeftToRight, ClipToBounds = true };
+                const double SW = 1706, SH = 960;
+                var scene = new System.Windows.Controls.Canvas { Width = SW, Height = SH, FlowDirection = FlowDirection.LeftToRight, ClipToBounds = true };
                 scene.Background = new System.Windows.Media.LinearGradientBrush(System.Windows.Media.Color.FromRgb(38, 52, 84), System.Windows.Media.Color.FromRgb(214, 140, 92), 90);
-                void Hill(string path, byte r, byte g2, byte b2) => scene.Children.Add(new System.Windows.Shapes.Path { Data = System.Windows.Media.Geometry.Parse(path), Fill = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(r, g2, b2)) });
+                void Hill(string path, byte r, byte g2, byte b2) => scene.Children.Add(new System.Windows.Shapes.Path { Data = System.Windows.Media.Geometry.Parse(path), Fill = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(r, g2, b2)), RenderTransform = new System.Windows.Media.ScaleTransform(SW / 960, SH / 540) });
                 Hill("M0,340 L140,230 L260,320 L420,190 L600,330 L760,220 L960,340 L960,540 L0,540 Z", 70, 66, 92);
                 Hill("M620,330 L620,170 L650,150 L650,120 L664,96 L678,120 L678,150 L706,170 L706,330 Z", 48, 44, 66);
                 Hill("M0,400 C200,340 380,430 560,390 S860,350 960,410 L960,540 L0,540 Z", 40, 54, 52);
                 Hill("M0,460 C260,420 520,500 960,450 L960,540 L0,540 Z", 24, 34, 34);
-                var figure = new Buddy(BuddyWindow.Size) { Mood = mood };
-                System.Windows.Controls.Canvas.SetLeft(figure, 14); System.Windows.Controls.Canvas.SetTop(figure, 540 - figure.Height - 26);
-                scene.Children.Add(figure);
-                if (text != "")
+                double x = (SW - _settings.AiBuddySize) * _settings.AiBuddyX, size = _settings.AiBuddySize;
+                if (name is "strip" or "listen" or "answer")
                 {
-                    var look = Bubble.Look(text, more ? new (string, Action)[] { (Tr("التفاصيل"), () => { }) } : Array.Empty<(string, Action)>(), more);
-                    look.FlowDirection = Dir;
-                    System.Windows.Controls.Canvas.SetLeft(look, 14 + BuddyWindow.Size); System.Windows.Controls.Canvas.SetTop(look, 540 - figure.Height - 26 + (more ? -20 : 10));
-                    scene.Children.Add(look);
+                    var small = new AssistantWindow(_settings, () => { }, IntPtr.Zero, "Test Game", "", new AiChat(), null, false, () => { }) { ShowActivated = false };
+                    small.DemoSmall(name == "answer" ? "**انتظر ضربته المتأخرة، وبعدين تدحرج باتجاهه.**\n\n- بيأخّر العصا لحتى تتدحرج بكير: راقب إيده مو العصا.\n- بعد القفزة عندك وقت لضربتين.\n- تحت النص بيطلّع مطرقة: ابعد أول ضربة وادخل بعدها." : null, name == "listen");
+                    small.Show();
+                    small.Left = -4000;
+                    await Task.Delay(500);
+                    var part = (FrameworkElement)small.Content;
+                    var shot = new System.Windows.Media.Imaging.RenderTargetBitmap((int)Math.Ceiling(part.ActualWidth * 2), (int)Math.Ceiling(part.ActualHeight * 2), 192, 192, System.Windows.Media.PixelFormats.Pbgra32);
+                    shot.Render(part);
+                    var img = new System.Windows.Controls.Image { Source = shot, Width = part.ActualWidth, Height = part.ActualHeight };
+                    if (Dir == FlowDirection.RightToLeft) (img.RenderTransformOrigin, img.RenderTransform) = (new Point(0.5, 0.5), new System.Windows.Media.ScaleTransform(-1, 1)); // drawn by itself it comes out mirrored
+                    System.Windows.Controls.Canvas.SetLeft(img, Math.Clamp(x, 12, SW - part.ActualWidth - 12)); System.Windows.Controls.Canvas.SetTop(img, SH - part.ActualHeight - 12);
+                    scene.Children.Add(img);
+                    L($"{name}: {part.ActualWidth:0}x{part.ActualHeight:0} = {part.ActualWidth * part.ActualHeight / (SW * SH) * 100:0.0} % of the screen");
+                    small.Close();
                 }
-                var holder = new Window { Left = -4000, Top = 0, Width = 980, Height = 580, ShowActivated = false, ShowInTaskbar = false, WindowStyle = WindowStyle.None, Content = scene, FontFamily = (System.Windows.Media.FontFamily)FindResource("UiFont") };
+                else
+                {
+                    var figure = new Buddy(size) { Mood = mood };
+                    double top = SH - figure.Height * (mood is BuddyMood.Watch or BuddyMood.Look ? 0.52 : 1);
+                    System.Windows.Controls.Canvas.SetLeft(figure, x); System.Windows.Controls.Canvas.SetTop(figure, top);
+                    scene.Children.Add(figure);
+                    L($"{name}: figure {size:0}x{SH - top:0} = {size * (SH - top) / (SW * SH) * 100:0.00} % of the screen");
+                    if (text != "")
+                    {
+                        var look = Bubble.Look(text, more ? new (string, Action)[] { (Tr("التفاصيل"), () => { }) } : Array.Empty<(string, Action)>(), more);
+                        look.FlowDirection = Dir;
+                        look.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+                        System.Windows.Controls.Canvas.SetLeft(look, x < SW / 2 ? x + size : x - look.DesiredSize.Width); System.Windows.Controls.Canvas.SetTop(look, Math.Min(SH - look.DesiredSize.Height - 8, top + figure.Height / 3 - look.DesiredSize.Height / 2));
+                        scene.Children.Add(look);
+                    }
+                }
+                var holder = new Window { Left = -4000, Top = 0, Width = SW + 20, Height = SH + 40, ShowActivated = false, ShowInTaskbar = false, WindowStyle = WindowStyle.None, Content = scene, FontFamily = (System.Windows.Media.FontFamily)FindResource("UiFont") };
                 holder.Show();
                 await Task.Delay(650);
                 SaveElementPng(scene, Path.Combine(dir, $"scene-{name}.png"));
@@ -2539,7 +2634,7 @@ public partial class App : Application, IHudHost
             var win = new BuddyWindow(new Settings());
             win.Place(new Native.RECT { Left = 0, Top = 0, Right = 640, Bottom = 360 });
             win.Show();
-            foreach (var mood in new[] { BuddyMood.Watch, BuddyMood.Sleep, BuddyMood.Search }) { win.Figure.Mood = mood; await Task.Delay(300); L($"cpu, figure in mood {mood}: {await Cpu(5):0.00} %"); }
+            foreach (var mood in new[] { BuddyMood.Watch, BuddyMood.Sleep, BuddyMood.Search }) { win.Feel(mood); await Task.Delay(500); L($"cpu, figure in mood {mood}: {await Cpu(5):0.00} %"); }
             win.Close();
             using (var big = new System.Drawing.Bitmap(2560, 1440))
             {

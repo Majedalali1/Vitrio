@@ -32,6 +32,8 @@ public sealed class Watcher
     string _state = "";
     int _helpedAt;
     bool _helpedStuck;
+    /// <summary>Places left behind a moment ago: between two tries at a boss lies the way back to it, and that mustn't start the count again.</summary>
+    readonly List<(string Place, int Tries, DateTime Since, int HelpedAt, bool HelpedStuck, DateTime Left)> _before = new();
     readonly List<string> _said = new();
     public IReadOnlyList<string> Said => _said;
 
@@ -48,7 +50,7 @@ public sealed class Watcher
         _state = g.State;
         // Against other people it only watches: a hint there would be cheating.
         if (g.State == "pvp") { Tries = 0; return Nothing; }
-        if (g.State is not ("menu" or "loading") && g.Place != "" && !Same(g.Place, Place)) (Place, Tries, _since, _helpedAt, _helpedStuck) = (g.Place, 0, now, 0, false);
+        if (g.State is not ("menu" or "loading") && g.Place != "" && !Same(g.Place, Place)) GoTo(g.Place, now);
         if (g.State == "dead" && before != "dead" || g.Retry && before != "dead") Tries++;
 
         if (talk == "quiet") return Nothing;
@@ -66,6 +68,16 @@ public sealed class Watcher
         }
         if (g.Say == "" || g.State is "cutscene" or "loading" or "menu" || _said.Any(x => Plain(x) == Plain(g.Say))) return Nothing;
         return Rested(now, talk == "chat" ? 3 : 6) ? Speak(g.Say, now, false) : Nothing;
+    }
+
+    void GoTo(string place, DateTime now)
+    {
+        if (Place != "") _before.Add((Place, Tries, _since, _helpedAt, _helpedStuck, now));
+        _before.RemoveAll(b => now - b.Left > TimeSpan.FromMinutes(45));
+        int i = _before.FindLastIndex(b => Same(b.Place, place));
+        if (i < 0) { (Place, Tries, _since, _helpedAt, _helpedStuck) = (place, 0, now, 0, false); return; }
+        (Place, Tries, _since, _helpedAt, _helpedStuck, _) = _before[i];
+        _before.RemoveAt(i);
     }
 
     bool Rested(DateTime now, int minutes) => now - _lastSay >= TimeSpan.FromMinutes(minutes);
@@ -108,6 +120,25 @@ public static partial class GameAssistant
             """;
         try { return Glance.Read(await Quick(key, Body(system, new List<AiTurn> { new() { User = true, Text = "Now:", Image = picture } }, true), TimeSpan.FromSeconds(25), false, ct, "look")); }
         catch (GeminiError e) { throw new WatchPause(e.Status == 429 ? TimeSpan.FromMinutes(20) : TimeSpan.FromMinutes(3), e.Status == 429, Friendly(e)); }
+    }
+
+    /// <summary>What the player said, written down in their own words; "" when there was nothing to hear.</summary>
+    public static async Task<string> Hear(Settings s, string game, byte[] wav, CancellationToken ct)
+    {
+        string key = Key(s) ?? throw new InvalidOperationException(Tr("ما في مفتاح جيميناي. حطه من الإعدادات ← المساعد."));
+        string system = $"""
+            Write down what the person says, word for word, in the language and dialect they speak. They are playing "{game}" and ask about it: names from the game are written in English, as in the game.
+            Only their words: no quotation marks, no answer, no remarks. If nobody says anything, write only NONE.
+            """;
+        var body = Body(system, new List<AiTurn> { new() { User = true, Text = "Write it down:" } }, true);
+        ((JsonArray)body["contents"]![0]!["parts"]!).Add(new JsonObject { ["inline_data"] = new JsonObject { ["mime_type"] = "audio/wav", ["data"] = Convert.ToBase64String(wav) } });
+        try
+        {
+            string said = (await Quick(key, body, TimeSpan.FromSeconds(12), false, ct, "hear")).Trim().Trim('"', '«', '»');
+            return Regex.IsMatch(said, @"^\W*NONE\W*$", RegexOptions.IgnoreCase) ? "" : said.Length > 600 ? said[..600] : said;
+        }
+        catch (GeminiError e) { throw new InvalidOperationException(Friendly(e)); }
+        catch (System.Net.Http.HttpRequestException) { throw new InvalidOperationException(Tr("انقطع الاتصال مع Google. تأكد من النت وجرّب كمان مرة.")); }
     }
 
     /// <summary>The companion can't look for a while.</summary>

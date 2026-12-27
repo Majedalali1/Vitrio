@@ -55,7 +55,7 @@ public static class WebSearch
         string full = query.Contains(game, StringComparison.OrdinalIgnoreCase) ? query : game + " " + query;
         var hits = await Search(full, ct);
         if (hits.Count == 0) return null;
-        var words = Regex.Matches(query.ToLowerInvariant(), @"[\p{L}\p{N}']{3,}").Select(m => m.Value).Except(Common).Distinct().ToArray();
+        var words = Words(query);
         // Videos have their own way in.
         var pages = hits.Where(h => !Regex.IsMatch(h.Link, @"youtube\.com|youtu\.be|tiktok\.com|instagram\.com|facebook\.com|\.pdf($|\?)", RegexOptions.IgnoreCase)).Take(5).ToList();
         var texts = await Task.WhenAll(pages.Select(async h =>
@@ -84,20 +84,33 @@ public static class WebSearch
 
     static readonly string[] Common = { "the", "and", "how", "for", "what", "where", "with", "best", "guide", "reddit", "you", "are", "does", "can", "game", "get", "tips", "find" };
 
-    /// <summary>The lines of a page that are about these words, with what's around them, in their order.</summary>
-    public static string About(string html, string[] words, int most)
+    public static string[] Words(string query) => Regex.Matches(query.ToLowerInvariant(), @"[\p{L}\p{N}']{3,}").Select(m => m.Value).Except(Common).Distinct().ToArray();
+
+    static readonly TimeSpan Patience = TimeSpan.FromSeconds(2); // for a page that's broken in just the wrong way
+
+    /// <summary>The kind of line a stuck player is after.</summary>
+    static readonly Regex Useful = new(@"weak|resist|immun|strateg|dodge|parry|locat|found (in|at|on|by)|reward|obtain|unlock|defeat|behind|puzzle|solution", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    /// <summary>The lines of a page that are about these words, with what's around them, in their order. A wiki's info box comes first, as "name: value".</summary>
+    public static string About(string html, string[] words, int most, bool wiki = false)
     {
-        html = Regex.Replace(html, @"<!--.*?-->", "", RegexOptions.Singleline);
-        html = Regex.Replace(html, @"<(script|style|noscript|svg|nav|header|footer|aside|form|button|select|iframe|template)\b.*?</\1>", " ", RegexOptions.Singleline | RegexOptions.IgnoreCase);
+        html = Regex.Replace(html, @"<!--.*?-->", "", RegexOptions.Singleline, Patience);
+        string box = !wiki ? "" : string.Join("; ", Regex.Matches(html, @"pi-data-label[^>]*>(.*?)</h3>\s*<div[^>]*pi-data-value[^>]*>(.*?)</div>", RegexOptions.Singleline, Patience)
+            .Select(m => Text(m.Groups[1].Value) + ": " + Text(Regex.Replace(m.Groups[2].Value, @"<br\s*/?>|</li>", ", "))).Where(l => l.Length < 200).Take(25));
+        html = Regex.Replace(html, @"<(script|style|noscript|svg|nav|header|footer|aside|form|button|select|iframe|template)\b.*?</\1>", " ", RegexOptions.Singleline | RegexOptions.IgnoreCase, Patience);
         html = Regex.Replace(html, @"</?(p|div|li|ul|ol|h[1-6]|br|tr|table|section|article|blockquote|dd|dt|dl)\b[^>]*>", "\n", RegexOptions.IgnoreCase);
         html = Regex.Replace(html, @"</t[dh]>", " | ", RegexOptions.IgnoreCase);
-        var lines = html.Split('\n').Select(Text).Where(l => l.Length >= 25 && l.Count(char.IsLetter) > l.Length / 2).Distinct().ToList();
-        if (lines.Count == 0) return "";
-        var worth = lines.Select(l => { string low = l.ToLowerInvariant(); return words.Count(low.Contains) * 10.0 + Math.Min(l.Length, 300) / 100.0; }).ToArray();
+        var lines = html.Split('\n').Select(Text).Where(l => wiki ? l.Length >= 14 && l.Count(char.IsLetter) >= 8 : l.Length >= 25 && l.Count(char.IsLetter) > l.Length / 2).Distinct().ToList();
+        if (box.Length > 900) box = box[..900] + "…";
+        if (lines.Count == 0) return box;
+        var low = lines.Select(l => l.ToLowerInvariant()).ToArray();
+        // A word that's in nearly every line (the page's own subject) says little about one of them.
+        var weight = words.Select(w => 10 - 7.0 * low.Count(l => l.Contains(w)) / low.Length).ToArray();
+        var worth = low.Select(l => words.Select((w, i) => l.Contains(w) ? weight[i] : 0).Sum() + Math.Min(l.Length, 300) / 100.0 + (Useful.IsMatch(l) ? 4 : 0) - (l[0] is '"' or '“' or '«' ? 8 : 0)).ToArray();
         // A line counts more next to others that are about it.
         var near = worth.Select((w, i) => w + (i > 0 ? worth[i - 1] * 0.5 : 0) + (i + 1 < worth.Length ? worth[i + 1] * 0.5 : 0)).ToArray();
         var take = new SortedSet<int>();
-        int size = 0;
+        int size = box.Length;
         foreach (int i in Enumerable.Range(0, lines.Count).OrderByDescending(i => near[i]))
         {
             if (near[i] < 5) break;
@@ -106,6 +119,6 @@ public static class WebSearch
             take.Add(i);
             size += len + 1;
         }
-        return string.Join("\n", take.Select(i => lines[i].Length > 700 ? lines[i][..700] + "…" : lines[i]));
+        return (box != "" ? box + "\n" : "") + string.Join("\n", take.Select(i => lines[i].Length > 700 ? lines[i][..700] + "…" : lines[i]));
     }
 }

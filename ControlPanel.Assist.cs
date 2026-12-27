@@ -36,10 +36,18 @@ public partial class ControlPanel
             talk.Children.Add(new Border { Background = (Brush)FindResource("Card2"), CornerRadius = (CornerRadius)FindResource("RoundGroup"), Margin = new Thickness(2), Child = SegButton(name, "aitalk", S.AiTalk == id, () => { S.AiTalk = level; S.Save(); }) });
         }
         how2.Children.Add(talk);
+        how2.Children.Add(new TextBlock { Text = Tr("حجمه عالشاشة:"), Margin = new Thickness(0, 12, 0, 6) });
+        var sizes = new UniformGrid { Columns = 3, Width = 420, HorizontalAlignment = HorizontalAlignment.Left };
+        foreach (var (w, name) in new[] { (64, Tr("صغير")), (84, Tr("وسط")), (104, Tr("كبير")) })
+        {
+            int width = w;
+            sizes.Children.Add(new Border { Background = (Brush)FindResource("Card2"), CornerRadius = (CornerRadius)FindResource("RoundGroup"), Margin = new Thickness(2), Child = SegButton(name, "aisize", S.AiBuddySize == w, () => { S.AiBuddySize = width; S.Save(); _host.CompanionChanged(); }) });
+        }
+        how2.Children.Add(sizes);
         vBox.Children.Add(how2);
         vBox.Children.Add(new TextBlock
         {
-            Text = Tr("شو بينبعت: صورة صغيرة للعبة لـ Google كل دقيقة تقريباً، بس واللعبة قدامك. لما ياخد صورة بيصير الضو فوق راسه أبيض. بالخطة المجانية Google بتستعمل الصور لتحسين خدماتها، فإذا في شي خاص عالشاشة وقّفه.\nاسحبه بالماوس لتغيّر مكانه، واكبس عليه لتسأله، وبالزر اليمين بيوقف أو بيختفي. بالماتشات ضد ناس حقيقيين ما بيعطي معلومات."),
+            Text = Tr("شو بينبعت: صورة صغيرة للعبة لـ Google كل دقيقة تقريباً، بس واللعبة قدامك. لما ياخد صورة بيصير الضو فوق راسه أبيض. بالخطة المجانية Google بتستعمل الصور لتحسين خدماتها، فإذا في شي خاص عالشاشة وقّفه.\nاسحبه بالماوس لتغيّر مكانه، واكبس عليه لتسأله، وبالزر اليمين بيوقف أو بيختفي. إذا خليته بأسفل الشاشة بينزل وبيضل راسه بس. بالماتشات ضد ناس حقيقيين ما بيعطي معلومات."),
             Style = (Style)FindResource("DimText"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 12, 0, 0),
         });
         on.Click += (_, _) => { S.AiBuddy = on.IsChecked == true; S.Save(); _host.CompanionChanged(); fig.Mood = S.AiBuddy ? BuddyMood.Happy : BuddyMood.Idle; };
@@ -148,6 +156,11 @@ public partial class ControlPanel
         guide.Children.Add(new TextBlock { Text = Tr("🎬 جاوبني من ختمة على يوتيوب"), FontWeight = FontWeights.SemiBold });
         guide.Children.Add(new TextBlock { Text = Tr("افتح المساعد جوا اللعبة، واكبس «🎬 الختمة» والصق رابط البلاي ليست. لكل لعبة ختمتها. بعدها لما تسأل بيلاقي الفيديو والمقطع اللي فيه نفس المكان وبيجاوبك منه."), Style = (Style)FindResource("DimText"), TextWrapping = TextWrapping.Wrap });
         beh.Children.Add(guide);
+
+        var voice = new StackPanel { Margin = new Thickness(0, 14, 0, 0) };
+        voice.Children.Add(new TextBlock { Text = Tr("🎤 اسأل بصوتك"), FontWeight = FontWeights.SemiBold });
+        voice.Children.Add(new TextBlock { Text = Tr("ضل كابس Ctrl+Shift+A واحكي سؤالك، واترك لما تخلص. المايك ما بيشتغل إلا وانت كابس (أو لما تكبس زر المايك)، والصوت بينبعت لـ Google ليصير كتابة، وما بينحفظ على جهازك."), Style = (Style)FindResource("DimText"), TextWrapping = TextWrapping.Wrap });
+        beh.Children.Add(voice);
 
         var model = AssistantWindow.ModelPicker(S);
         model.Margin = new Thickness(0, 14, 0, 0);

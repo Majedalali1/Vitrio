@@ -13,8 +13,8 @@ namespace Vitrio;
 
 /// <summary>
 /// The in-game assistant: a screenshot of the game plus a question, sent to Google's Gemini (free tier), with
-/// the game's Fandom wiki looked up when the model asks for it. Nothing here runs until the hotkey is pressed:
-/// no timers, no background work, nothing loaded at start.
+/// what's needed looked up in the game's wiki, on the web and on YouTube first. Nothing here runs by itself: only a
+/// question starts it, from the player or from the companion while that's switched on.
 /// </summary>
 public static partial class GameAssistant
 {
@@ -180,6 +180,7 @@ public static partial class GameAssistant
         {SpoilerRule(spoiler)}
         خلي الجواب قصير ويناسب شخص بنص اللعب: أسطر قصيرة، ونقاط إذا لزم. لا تكتب مقدمات ولا خاتمة.
         إذا ما كنت متأكد لا تخترع؛ قل إنك مو متأكد.
+        لا تذكر حركة أو زراً أو غرضاً أو مكاناً إلا إذا كان موجوداً فعلاً في هذه اللعبة: من نتائج البحث أو مما أنت متأكد منه. لا تنقل حركات من ألعاب أخرى.
         اللعبة ممكن تكون أحدث من معلوماتك: اعتبرها النسخة الكاملة الصادرة، ولا تقل إنها ديمو أو لم تصدر بعد إلا إذا كان هذا مكتوباً في الصورة.
         """ + (!history ? "" : """
 
@@ -215,13 +216,15 @@ public static partial class GameAssistant
         run ??= new AiRun();
         chat = Prepare(chat);
         // The player's own walkthrough comes first: it shows this very place.
+        bool known = false;
         if (run.Memory?.Guide is { Videos.Count: > 0 } guide && await AskGuide(key, game, guide, chat, run, onStatus, ct) is { } shown)
         {
             var now = chat[^1];
             chat[^1] = new AiTurn { User = true, When = now.When, Image = now.Image, Text = now.Text + "\n\n" + shown };
             onStatus(Tr("📖 لقيت معلومات، عم يكتب الجواب…"));
+            known = true;
         }
-        return await Research(s, key, game, exeName, chat, spoiler, run, onText, onStatus, ct);
+        return await Research(s, key, game, exeName, chat, spoiler, run, known, onText, onStatus, ct);
     }
 
     const int MaxHistory = 60000, MaxImages = 3;
@@ -350,6 +353,8 @@ public static partial class GameAssistant
     static readonly TimeSpan HeadStart = TimeSpan.FromSeconds(4);
     /// <summary>The same for a model picked by hand: it gets more time, but silence isn't waited out.</summary>
     static readonly TimeSpan PickedStart = TimeSpan.FromSeconds(7);
+    static readonly TimeSpan FactsStart = TimeSpan.FromSeconds(2.5);
+    const string Steady = "gemini-3.5-flash-lite";
     const int TimedOut = 598;
 
     /// <summary>Models that were overloaded, silent or out of quota, and until when to try them last.</summary>
@@ -359,12 +364,15 @@ public static partial class GameAssistant
     /// Gets an answer from the chosen model, or from the next one when it fails. On "automatic" a slow model doesn't
     /// hold things up: the next one starts beside it, and whichever writes first carries on while the others stop.
     /// </summary>
-    static async Task<string> Generate(Settings s, string key, string system, List<AiTurn> chat, Action<string> onText, Action<string> onStatus, CancellationToken ct)
+    static async Task<string> Generate(Settings s, string key, string system, List<AiTurn> chat, Action<string> onText, Action<string> onStatus, CancellationToken ct, bool facts = false)
     {
         string chosen = string.IsNullOrWhiteSpace(s.AiModel) ? DefaultModel : s.AiModel.Trim();
         bool auto = s.AiAutoModel;
         bool Resting(string m) => _resting.TryGetValue(m, out var until) && until > DateTime.UtcNow;
-        var fallback = FallbackModels.OrderBy(m => Resting(m) ? 1 : 0); // stable: keeps the order otherwise
+        var order = FallbackModels.ToList();
+        // With the facts already in hand a small model answers just as right, and it's rarely busy: it goes second.
+        if (facts) { order.Remove(Steady); order.Insert(auto ? 1 : 0, Steady); }
+        var fallback = order.OrderBy(m => Resting(m) ? 1 : 0); // stable: keeps the order otherwise
         var queue = new Queue<string>(auto ? fallback : new[] { chosen }.Concat(fallback).Distinct());
 
         bool picked = !auto && !Resting(chosen); // slow a moment ago: the others start sooner beside it
@@ -397,7 +405,7 @@ public static partial class GameAssistant
                 var any = Task.WhenAny(running.Keys);
                 if (winner == null && queue.Count > 0)
                 {
-                    if (await Task.WhenAny(any, Task.Delay(picked ? PickedStart : HeadStart, ct)) != any)
+                    if (await Task.WhenAny(any, Task.Delay(facts ? FactsStart : picked ? PickedStart : HeadStart, ct)) != any)
                     {
                         ct.ThrowIfCancellationRequested();
                         picked = false;
@@ -538,22 +546,26 @@ public static partial class GameAssistant
     static async Task<string> StreamCore(string key, string model, string system, List<AiTurn> chat, bool thinking, Action<string> onText, CancellationTokenSource limit)
     {
         var ct = limit.Token;
-        using var req = new HttpRequestMessage(HttpMethod.Post, $"{Api}/models/{model}:streamGenerateContent?alt=sse")
-        {
-            Content = new StringContent(Body(system, chat, thinking).ToJsonString(), Encoding.UTF8, "application/json"),
-        };
-        req.Headers.Add("x-goog-api-key", key);
+        string body = Body(system, chat, thinking).ToJsonString();
         var t0 = System.Diagnostics.Stopwatch.StartNew();
         Trace?.Invoke($"→ {model} thinking={thinking}");
-        using var res = await Http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct);
+        using var res = await Send(() =>
+        {
+            var req = new HttpRequestMessage(HttpMethod.Post, $"{Api}/models/{model}:streamGenerateContent?alt=sse") { Content = new StringContent(body, Encoding.UTF8, "application/json") };
+            req.Headers.Add("x-goog-api-key", key);
+            return req;
+        }, HttpCompletionOption.ResponseHeadersRead, ct);
         Trace?.Invoke($"  headers {(int)res.StatusCode} after {t0.ElapsedMilliseconds} ms");
         if (!res.IsSuccessStatusCode) throw new GeminiError((int)res.StatusCode, ErrorText(await res.Content.ReadAsStringAsync(ct)));
 
         var all = new StringBuilder();
         using var reader = new StreamReader(await res.Content.ReadAsStreamAsync(ct), Encoding.UTF8);
-        string? line;
-        while ((line = await reader.ReadLineAsync(ct)) != null)
+        while (true)
         {
+            string? line;
+            try { line = await reader.ReadLineAsync(ct); }
+            catch (Exception e) when (e is IOException or HttpRequestException) { throw new GeminiError(TimedOut, "connection lost"); } // like any answer that breaks off: once more
+            if (line == null) break;
             if (!line.StartsWith("data:")) continue;
             limit.CancelAfter(StallWait);
             Trace?.Invoke($"  data {line.Length} chars at {t0.ElapsedMilliseconds} ms");
@@ -609,45 +621,68 @@ public static partial class GameAssistant
 
     // ---------- the game's wiki (Fandom, free and open) ----------
 
-    /// <summary>Finds the game's Fandom wiki, searches it, and returns the best pages as plain text (≤ ~8000 chars).</summary>
+    /// <summary>Finds the game's Fandom wiki, searches it, and returns what the best pages say about it (≤ ~8000 chars).</summary>
     public static async Task<string?> LookUp(Settings s, string game, string exeName, string query, CancellationToken ct, AiRun? run = null)
     {
         string? host = await FindWiki(s, game, exeName, ct);
         if (host == null) return null;
-        var found = await GetJson($"https://{host}/api.php?action=query&list=search&srlimit=8&srprop=size&format=json&srsearch={Uri.EscapeDataString(query)}", ct);
-        // Skip stubs and empty pages (small wikis have many).
-        var titles = (found?["query"]?["search"] as JsonArray)?
-            .Where(x => (x?["size"]?.GetValue<int>() ?? 1000) >= 400)
-            .Select(x => x?["title"]?.GetValue<string>()).Where(t => t != null).Take(2).ToList();
-        if (titles == null || titles.Count == 0) return null;
-        var sb = new StringBuilder();
-        foreach (var title in titles)
+        // A wiki only finds pages with every word in them: with nothing found, the last word goes ("Hornet guide" → "Hornet").
+        var titles = new List<string>();
+        for (var ask = query.Split(' ', StringSplitOptions.RemoveEmptyEntries); titles.Count == 0 && ask.Length > 0; ask = ask[..^1])
         {
-            var page = await GetJson($"https://{host}/api.php?action=parse&prop=wikitext&format=json&formatversion=2&redirects=1&page={Uri.EscapeDataString(title!)}", ct);
-            string? text = page?["parse"]?["wikitext"]?.GetValue<string>();
-            if (string.IsNullOrWhiteSpace(text)) continue;
-            string plain = Plain(text);
-            if (plain.Length > 4200) plain = plain[..4200] + " …";
-            run?.From("wiki", title!, $"https://{host}/wiki/{Uri.EscapeDataString(title!.Replace(' ', '_'))}");
-            sb.Append("### ").AppendLine(title).AppendLine(plain).AppendLine();
+            var found = await GetJson($"https://{host}/api.php?action=query&list=search&srlimit=8&srprop=size&format=json&srsearch={Uri.EscapeDataString(string.Join(' ', ask))}", ct);
+            // Skip stubs and empty pages (small wikis have many).
+            titles = (found?["query"]?["search"] as JsonArray)?
+                .Where(x => (x?["size"]?.GetValue<int>() ?? 1000) >= 400)
+                .Select(x => x?["title"]?.GetValue<string>()).OfType<string>().Take(2).ToList() ?? new();
+            if (ask.Length <= Math.Max(1, query.Split(' ').Length - 3)) break;
+        }
+        if (titles.Count == 0) return null;
+        // The page as a reader sees it: weak points, numbers and places are mostly in its tables and its info box.
+        var words = WebSearch.Words(query);
+        var pages = await Task.WhenAll(titles.Select(async title =>
+        {
+            var page = await GetJson($"https://{host}/api.php?action=parse&prop=text&disabletoc=1&disableeditsection=1&format=json&formatversion=2&redirects=1&page={Uri.EscapeDataString(title)}", ct);
+            return page?["parse"]?["text"]?.GetValue<string>() is { Length: > 0 } html ? WebSearch.About(html, words, 4200, wiki: true) : "";
+        }));
+        var sb = new StringBuilder();
+        for (int i = 0; i < titles.Count; i++)
+        {
+            if (pages[i] == "") continue;
+            run?.From("wiki", titles[i], $"https://{host}/wiki/{Uri.EscapeDataString(titles[i].Replace(' ', '_'))}");
+            sb.Append("### ").AppendLine(titles[i]).AppendLine(pages[i]).AppendLine();
         }
         return sb.Length > 0 ? sb.ToString() : null;
     }
 
-    static readonly Dictionary<string, string?> _wikiCache = new(StringComparer.OrdinalIgnoreCase);
+    static readonly System.Collections.Concurrent.ConcurrentDictionary<string, Lazy<Task<(string? Host, bool Offline)>>> _wikis = new(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>The Fandom host for a game: from settings, from the cache, or by trying likely names.</summary>
+    /// <summary>The Fandom host for a game: from settings, or by trying likely names (once per run; everyone who asks meanwhile waits for the same search).</summary>
     public static async Task<string?> FindWiki(Settings s, string game, string exeName, CancellationToken ct)
     {
         string id = Norm(game) != "" ? Norm(game) : Norm(exeName);
+        if (id == "") return null;
         if (s.AiWikis.TryGetValue(id, out var saved) && saved != "") return saved;
-        if (_wikiCache.TryGetValue(id, out var cached)) return cached;
-        foreach (var slug in Slugs(game, exeName))
+        var (host, offline) = await _wikis.GetOrAdd(id, _ => new(() => Task.Run(() => SeekWiki(game, exeName)))).Value.WaitAsync(ct);
+        if (host == null) { if (offline) _wikis.TryRemove(id, out var _); return null; } // no internet isn't "no wiki"
+        if (!s.AiWikis.ContainsKey(id))
+        {
+            s.AiWikis = new(s.AiWikis) { [id] = host }; // replaced, not changed: it may be being saved right now
+            s.Save();
+        }
+        return host;
+    }
+
+    static async Task<(string? Host, bool Offline)> SeekWiki(string game, string exeName)
+    {
+        int failed = 0;
+        var slugs = Slugs(game, exeName).ToList();
+        var found = await Task.WhenAll(slugs.Select(async slug =>
         {
             string host = slug + ".fandom.com";
             try
             {
-                var res = await Wiki.GetAsync($"https://{host}/api.php?action=query&meta=siteinfo&format=json", ct);
+                var res = await Wiki.GetAsync($"https://{host}/api.php?action=query&meta=siteinfo&format=json");
                 // A wiki that moved points to its new name (phantomblade → phantom-blade); an unknown one points to
                 // Fandom's "not a valid community" page, which isn't a wiki's api.php.
                 if ((int)res.StatusCode is 301 or 302 or 308 && res.Headers.Location is { } to
@@ -655,21 +690,28 @@ public static partial class GameAssistant
                 {
                     res.Dispose();
                     host = to.Host;
-                    res = await Wiki.GetAsync($"https://{host}/api.php?action=query&meta=siteinfo&format=json", ct);
+                    res = await Wiki.GetAsync($"https://{host}/api.php?action=query&meta=siteinfo&format=json");
                 }
                 using var _ = res;
-                if (res.StatusCode != HttpStatusCode.OK) continue;
-                if (!(await res.Content.ReadAsStringAsync(ct)).Contains("\"sitename\"")) continue;
-                _wikiCache[id] = host;
-                s.AiWikis[id] = host;
-                s.Save();
-                return host;
+                if (res.StatusCode != HttpStatusCode.OK) return null;
+                string? name = JsonNode.Parse(await res.Content.ReadAsStringAsync())?["query"]?["general"]?["sitename"]?.ToString();
+                return name != null && Fits(name, game, exeName) ? host : null;
             }
-            catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
-            catch { }
-        }
-        _wikiCache[id] = null;
-        return null;
+            catch (Exception) { Interlocked.Increment(ref failed); return null; }
+        }));
+        return (found.FirstOrDefault(h => h != null), failed == slugs.Count && failed > 0);
+    }
+
+    /// <summary>Whether a wiki's name is really about this game: "Black Wiki" isn't the one for "Black Myth: Wukong".</summary>
+    internal static bool Fits(string site, string game, string exe)
+    {
+        site = Regex.Replace(site, @"\b(the|wiki|wikia|fandom|official)\b", "", RegexOptions.IgnoreCase);
+        string own = Norm(site);
+        if (own == "") return false;
+        return new[] { Regex.Split(game, @"\s[:\-–—]\s|:\s")[0], game, System.IO.Path.GetFileNameWithoutExtension(exe ?? "") }
+            .Select(n => Norm(Regex.Replace(n, @"\bthe\b", "", RegexOptions.IgnoreCase))).Where(n => n != "")
+            // A single word in common has to be nearly the whole name.
+            .Any(n => own.Contains(n) || n.Contains(own) && own.Length >= n.Length * (site.Trim().Contains(' ') ? 0.4 : 0.65));
     }
 
     static string Norm(string x) => Regex.Replace(x.ToLowerInvariant(), "[^a-z0-9]", "");
@@ -700,28 +742,5 @@ public static partial class GameAssistant
         using var res = await Wiki.GetAsync(url, ct);
         if (!res.IsSuccessStatusCode) return null;
         return JsonNode.Parse(await res.Content.ReadAsStringAsync(ct));
-    }
-
-    /// <summary>Rough wikitext → readable text: templates, tables, refs and markup out; links keep their words.</summary>
-    static string Plain(string w)
-    {
-        w = Regex.Replace(w, @"<!--.*?-->", "", RegexOptions.Singleline);
-        w = Regex.Replace(w, @"<ref[^>]*/>|<ref[^>]*>.*?</ref>", "", RegexOptions.Singleline | RegexOptions.IgnoreCase);
-        for (int i = 0; i < 8; i++)
-        {
-            string before = w;
-            w = Regex.Replace(w, @"\{\{[^{}]*\}\}", "");
-            if (w == before) break;
-        }
-        w = Regex.Replace(w, @"\{\|.*?\|\}", "", RegexOptions.Singleline);
-        w = Regex.Replace(w, @"\[\[(?:File|Image|Category|Datei|Fichier):[^\]]*\]\]", "", RegexOptions.IgnoreCase);
-        w = Regex.Replace(w, @"\[\[[^\]|]*\|([^\]]*)\]\]", "$1");
-        w = Regex.Replace(w, @"\[\[([^\]]*)\]\]", "$1");
-        w = Regex.Replace(w, @"\[https?://\S+\s([^\]]*)\]", "$1");
-        w = Regex.Replace(w, @"'{2,}", "");
-        w = Regex.Replace(w, @"<[^>]+>", "");
-        w = Regex.Replace(w, @"^\s*__\w+__\s*$", "", RegexOptions.Multiline);
-        w = Regex.Replace(w, @"\n{3,}", "\n\n");
-        return w.Trim();
     }
 }

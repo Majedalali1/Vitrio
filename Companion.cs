@@ -27,8 +27,10 @@ public sealed class Companion
     IntPtr _hwnd;
     string _game = "", _exe = "";
     DateTime _next, _away = DateTime.MaxValue, _top;
-    bool _busy, _opening, _paused, _hidden, _toldBlack, _toldQuota;
-    int _still;
+    bool _busy, _opening, _paused, _toldBlack, _toldQuota;
+    int _still, _dark, _hiddenIn;
+    /// <summary>Looked up ahead while the player is still trying: the way past this place, ready for the moment it's needed.</summary>
+    (string Place, Task<(string Answer, AiRun Run)> Answer)? _ready;
     byte[]? _last;
 
     public Companion(App host, Settings s) => (_host, _s) = (host, s);
@@ -39,8 +41,9 @@ public sealed class Companion
     /// <summary>Once a second, from the program's own clock.</summary>
     public void Tick(ForegroundInfo fg, bool panelOpen)
     {
-        bool on = _s.AiBuddy && !_hidden && GameAssistant.HasKey(_s);
-        if (!on || _pid != 0 && fg.IsGame && fg.Pid != _pid) { Leave(); if (!on) { if (!_s.AiBuddy) _hidden = false; return; } }
+        if (fg.IsGame && fg.Pid != _hiddenIn) _hiddenIn = 0; // sent away for that game only
+        bool on = _s.AiBuddy && _hiddenIn == 0 && GameAssistant.HasKey(_s);
+        if (!on || _pid != 0 && fg.IsGame && fg.Pid != _pid) { Leave(); if (!on) return; }
         if (!fg.IsGame || panelOpen)
         {
             // Gone for a moment (Alt+Tab, or its big brother the panel is open): out of the way, but still there.
@@ -48,7 +51,7 @@ public sealed class Companion
             if (!panelOpen && _pid != 0 && DateTime.UtcNow - _away > TimeSpan.FromMinutes(3)) Leave();
             return;
         }
-        if (_pid == 0) { if (!_opening) _ = Come(fg); return; }
+        if (_pid == 0) { if (!_opening && !_busy && DateTime.UtcNow >= _next) _ = Come(fg); return; }
         if (_win is not { } win) return;
         if (!win.IsVisible) { win.Place(fg.Monitor); win.Show(); _next = Later(TimeSpan.FromSeconds(12)); Settle(); }
         if (DateTime.UtcNow - _top > TimeSpan.FromSeconds(5)) { _top = DateTime.UtcNow; win.OnTop(); }
@@ -73,17 +76,18 @@ public sealed class Companion
             var hwnd = Front();
             Native.GetWindowThreadProcessId(hwnd, out uint pid);
             if (pid != fg.Pid) return;
+            if (_ready != null || _dark != 0) (_ready, _dark) = (null, 0);
             var (name, exe, _) = _host.GameOf(hwnd);
             var chat = await Task.Run(() => AiChats.Load(name, exe));
             (_pid, _hwnd, _game, _exe, _chat, _watcher, _cts) = (fg.Pid, hwnd, name, exe, chat, new Watcher(), new CancellationTokenSource());
             (_last, _still, _toldBlack) = (null, 0, false);
             _win = new BuddyWindow(_s);
-            _win.Clicked += () => _host.ToggleAssistant();
+            _win.Clicked += () => _host.ToggleAssistant(ask: false);
             _win.Asked += Menu;
             _win.Moved += () => { _s.Save(); _bubble?.Beside(_win!); };
             _win.Place(fg.Monitor);
             _win.Show();
-            _win.Figure.Mood = BuddyMood.Wave;
+            _win.Feel(BuddyMood.Wave);
             _next = Later(TimeSpan.FromSeconds(25)); // menus and logos aren't worth a look
             await Task.Delay(1200);
             if (chat.Notes == null) Tell(Tr("أهلا! أنا V. رح اتفرج معك، وإذا علقت بمكان بدوّرلك عالحل."), null, 11);
@@ -91,7 +95,7 @@ public sealed class Companion
             await Task.Delay(3500);
             Settle();
         }
-        catch (Exception e) { App.Note(e); }
+        catch (Exception e) { App.Note(e); Leave(); _next = DateTime.UtcNow.AddMinutes(1); }
         finally { _opening = false; }
     }
 
@@ -101,13 +105,13 @@ public sealed class Companion
         _cts?.Cancel();
         _bubble?.Close();
         _win?.Close();
-        (_pid, _win, _bubble, _chat, _last) = (0, null, null, null, null);
+        (_pid, _win, _bubble, _chat, _last, _ready, _next) = (0, null, null, null, null, null, DateTime.MinValue);
     }
 
     /// <summary>Program closes, or the game's chat was deleted.</summary>
     public void Stop() => Leave();
 
-    void Settle() { if (_win != null && !_busy) _win.Figure.Mood = _paused ? BuddyMood.Sleep : BuddyMood.Watch; }
+    void Settle() { if (_win != null && !_busy) _win.Feel(_paused ? BuddyMood.Sleep : BuddyMood.Watch); }
 
     async Task LookNow()
     {
@@ -116,7 +120,7 @@ public sealed class Companion
         try
         {
             // Its light goes white for the moment of the picture: nobody has to wonder when it looks.
-            win.Figure.Mood = BuddyMood.Look;
+            win.Feel(BuddyMood.Look);
             bool black = false;
             var picture = await Gently(() =>
             {
@@ -126,20 +130,22 @@ public sealed class Companion
                 return Front() == hwnd ? p : null;
             });
             await Task.Delay(350, ct);
-            win.Figure.Mood = BuddyMood.Watch;
+            win.Feel(BuddyMood.Watch);
             if (picture == null) { _next = Later(TimeSpan.FromSeconds(15)); return; }
             if (black)
             {
-                _next = Later(Quiet);
-                if (!_toldBlack) { _toldBlack = true; Tell(Tr("ما عم شوف شي: اللعبة على Fullscreen حصري. خلّيها Borderless لاتفرج معك."), null, 12); }
+                // A loading screen is black for a moment, too: only a game that stays black can't be seen.
+                _next = Later(++_dark < 3 ? TimeSpan.FromSeconds(20) : Quiet);
+                if (_dark >= 3 && !_toldBlack) { _toldBlack = true; Tell(Tr("ما عم شوف شي: اللعبة على Fullscreen حصري. خلّيها Borderless لاتفرج معك."), null, 12); }
                 return;
             }
+            _dark = 0;
             var sketch = await Gently(() => GameAssistant.Sketch(picture));
             if (GameAssistant.Apart(_last, sketch) < 2.5)
             {
                 // Nothing moved: a menu, a pause, or nobody there. Not worth a question.
                 _next = Later(++_still > 4 ? Quiet : Usual);
-                if (_still > 4) win.Figure.Mood = BuddyMood.Sleep;
+                if (_still > 4) win.Feel(BuddyMood.Sleep);
                 return;
             }
             (_last, _still) = (sketch, 0);
@@ -156,10 +162,13 @@ public sealed class Companion
                 await Keep(chat);
             }
             _next = Later(seen.State switch { "fight" or "dead" => Fight, "pvp" => Quiet, _ => Usual });
+            // One loss before it would step in, it starts looking: then the way out is there without a wait.
+            if (!move.Help && watcher.Tries == 2 && _s.AiTalk != "quiet" && seen.State is "fight" or "dead" && watcher.Place != "" && _ready?.Place != watcher.Place)
+                _ready = (watcher.Place, Find(chat, picture, true, _ => { }, ct));
             if (move.Help) await Help(win, chat, picture, ct);
             else if (move.Say != "")
             {
-                win.Figure.Mood = move.Cheer ? BuddyMood.Happy : BuddyMood.Talk;
+                win.Feel(move.Cheer ? BuddyMood.Happy : BuddyMood.Talk);
                 Tell(move.Say, null);
                 await Task.Delay(move.Cheer ? 4000 : 2500, ct);
             }
@@ -168,7 +177,7 @@ public sealed class Companion
         catch (GameAssistant.WatchPause e)
         {
             _next = Later(e.Rest);
-            if (e.Quota) { win.Figure.Mood = BuddyMood.Sleep; if (!_toldQuota) { _toldQuota = true; Tell(Tr("خلص حد الفرجة المجاني لهلق، رح ارتاح شوي. فيك تضل تسألني."), null, 10); } }
+            if (e.Quota) { win.Feel(BuddyMood.Sleep); if (!_toldQuota) { _toldQuota = true; Tell(Tr("خلص حد الفرجة المجاني لهلق، رح ارتاح شوي. فيك تضل تسألني."), null, 10); } }
         }
         catch (Exception e) { App.Note(e); _next = Later(Quiet); }
         finally { _busy = false; if (_win == win && win.Figure.Mood != BuddyMood.Sleep) Settle(); }
@@ -178,28 +187,42 @@ public sealed class Companion
     async Task Help(BuddyWindow win, AiChat chat, byte[] picture, CancellationToken ct)
     {
         string place = "\u2068" + _watcher.Place + "\u2069";
-        win.Figure.Mood = _watcher.Tries >= 3 ? BuddyMood.Sad : BuddyMood.Think;
-        Tell(_watcher.Tries >= 3 ? Tf($"{place} متعبك شوي. لحظة، عم دوّرلك عطريقة…") : Tf($"شكلك علقت عند {place}. لحظة، عم دوّرلك…"), null, 6);
+        bool lost = _watcher.Tries >= 3;
+        var ready = _ready is { } r && r.Place == _watcher.Place && !r.Answer.IsFaulted && !r.Answer.IsCanceled ? r.Answer : null;
+        _ready = null;
+        win.Feel(lost ? BuddyMood.Sad : BuddyMood.Think);
+        if (ready is not { IsCompleted: true }) Tell(lost ? Tf($"{place} متعبك شوي. لحظة، عم دوّرلك عطريقة…") : Tf($"شكلك علقت عند {place}. لحظة، عم دوّرلك…"), null, 6);
         await Task.Delay(1800, ct);
-        win.Figure.Mood = BuddyMood.Search;
-        var asked = new AiTurn { User = true, Auto = true, Image = picture, Text = _watcher.Tries >= 3 ? Tf($"خسرت كذا مرة عند {place}") : Tf($"علقت عند {place}") };
-        var question = new AiTurn { User = true, Image = picture, Text = asked.Text + ". كيف أتخطاه؟ ابدأ الجواب بجملة واحدة قصيرة (أقل من 20 كلمة) فيها أهم نصيحة وتكفي لوحدها، ثم سطر فارغ، ثم التفاصيل. ابحث إذا لم تكن متأكداً." };
-        var run = new AiRun { Memory = chat };
-        var talk = chat.Turns.TakeLast(6).Append(question).ToList();
+        win.Feel(BuddyMood.Search);
+        var asked = new AiTurn { User = true, Auto = true, Image = picture, Text = lost ? Tf($"خسرت كذا مرة عند {place}") : Tf($"علقت عند {place}") };
         try
         {
-            string answer = await Task.Run(() => GameAssistant.Ask(_s, _game, _exe, talk, _s.AiSpoiler, _ => { },
-                st => win.Dispatcher.BeginInvoke(() => { if (_busy && _win == win) win.Figure.Mood = st.StartsWith("🎬") ? BuddyMood.Video : st.StartsWith("📖") ? BuddyMood.Think : BuddyMood.Search; }), ct, run), ct);
+            var (answer, run) = await (ready ?? Find(chat, picture, lost,
+                st => win.Dispatcher.BeginInvoke(() => { if (_busy && _win == win) win.Feel(st.StartsWith("🎬") ? BuddyMood.Video : st.StartsWith("📖") ? BuddyMood.Think : BuddyMood.Search); }), ct));
+            // What was looked up ahead was about an older picture: its circles would be in the wrong place.
             var (text, marks) = GameAssistant.SplitMarks(answer);
+            if (ready != null) marks.Clear();
+            // A question of the player's own that's still being answered comes first, so the two don't get mixed up.
+            while (chat.Turns.Count > 0 && chat.Turns[^1].User) await Task.Delay(300, ct);
             chat.Turns.Add(asked);
             chat.Turns.Add(new AiTurn { Text = text, Model = GameAssistant.ModelInUse, Marks = marks.Count > 0 ? marks : null, Clip = run.Clip, Sources = run.Sources is { Count: > 0 } from ? from : null });
             await Keep(chat);
-            win.Figure.Mood = BuddyMood.Talk;
+            win.Feel(BuddyMood.Talk);
             string first = text.Split('\n').FirstOrDefault(l => l.Trim() != "")?.Replace("**", "").Trim(' ', '#', '-', '*') ?? "";
-            Tell(first.Length > 190 ? first[..190] + "…" : first, () => _host.ToggleAssistant(ask: false), 16);
+            Tell(first.Length > 140 ? first[..140].TrimEnd() + "…" : first, () => _host.ToggleAssistant(ask: false), 16);
             await Task.Delay(4000, ct);
         }
-        catch (InvalidOperationException e) { Tell(Tr("ما زبط دوّر هلق: ") + e.Message, null, 7); }
+        catch (InvalidOperationException e) { win.Feel(BuddyMood.Sad); Tell(Tr("ما زبط دوّر هلق: ") + e.Message, null, 7); }
+    }
+
+    /// <summary>The way past the place the player is at, from the wiki, the web and videos.</summary>
+    async Task<(string Answer, AiRun Run)> Find(AiChat chat, byte[] picture, bool lost, Action<string> status, CancellationToken ct)
+    {
+        string place = "\u2068" + _watcher.Place + "\u2069", game = _game, exe = _exe;
+        var question = new AiTurn { User = true, Image = picture, Text = (lost ? Tf($"خسرت كذا مرة عند {place}") : Tf($"علقت عند {place}")) + ". كيف أتخطاه؟ ابدأ الجواب بجملة واحدة قصيرة (أقل من 20 كلمة) فيها أهم نصيحة وتكفي لوحدها، ثم سطر فارغ، ثم التفاصيل." };
+        var run = new AiRun { Memory = chat };
+        var talk = chat.Turns.Where((t, i) => !(t.User && i == chat.Turns.Count - 1)).TakeLast(6).Append(question).ToList();
+        return (await Task.Run(() => GameAssistant.Ask(_s, game, exe, talk, _s.AiSpoiler, _ => { }, status, ct, run), ct), run);
     }
 
     static async Task Keep(AiChat chat)
@@ -225,23 +248,29 @@ public sealed class Companion
         _bubble?.Close();
         if (more != null) buttons = new[] { (Tr("التفاصيل"), more) };
         _bubble = new Bubble(text, buttons, seconds > 0 ? seconds : Math.Clamp(4 + text.Length / 12.0, 6, 15), more != null, _s.HideFromCapture);
+        var said = _bubble;
+        said.Closed += (_, _) => { if (_bubble == said) win.Speaking = false; };
+        win.Speaking = true;
         _bubble.Beside(win);
     }
 
     /// <summary>A right click on it.</summary>
     void Menu() => Tell(_paused ? Tr("عم ارتاح. بدك ارجع اتفرج معك؟") : Tr("شو بدك اعمل؟"), null, 9,
         (_paused ? Tr("اتفرج معي") : Tr("وقّف فرجة"), () => { _paused = !_paused; _next = Later(TimeSpan.FromSeconds(3)); Settle(); }),
-        (Tr("خبّي حالك"), () => { _hidden = true; Leave(); }));
+        (Tr("خبّي حالك"), () => { _hiddenIn = _pid; Leave(); }));
 
     /// <summary>The settings changed: come back if it was sent away.</summary>
-    public void Changed() { _hidden = false; if (!_s.AiBuddy) Leave(); }
+    public void Changed() { _hiddenIn = 0; if (!_s.AiBuddy) Leave(); else _win?.Size(_s.AiBuddySize); }
 }
 
 /// <summary>The window the figure lives in: over the game, never in its way, never with the focus.</summary>
 public sealed class BuddyWindow : Window
 {
-    public const double Size = 104;
-    public readonly Buddy Figure = new(Size);
+    /// <summary>How much of the figure goes under the edge while it only watches: its head stays in view, and with it the light that says it's taking a picture.</summary>
+    const double Under = 0.48;
+    public readonly Buddy Figure;
+    readonly TranslateTransform _sink = new();
+    bool _tucked, _speaking;
     readonly Settings _s;
     Native.RECT _mon;
     System.Drawing.Point _from;
@@ -254,7 +283,10 @@ public sealed class BuddyWindow : Window
     public BuddyWindow(Settings s)
     {
         _s = s;
+        Figure = new Buddy(Math.Clamp(s.AiBuddySize, 48, 140)) { RenderTransform = _sink };
         (WindowStyle, AllowsTransparency, Background, Topmost, ShowInTaskbar, ShowActivated, Focusable, ResizeMode, Title) = (WindowStyle.None, true, Brushes.Transparent, true, false, false, false, ResizeMode.NoResize, "Vitrio V");
+        MouseEnter += (_, _) => Tuck();
+        MouseLeave += (_, _) => Tuck();
         (Width, Height, Content, Cursor, FlowDirection) = (Figure.Width, Figure.Height, Figure, Cursors.Hand, FlowDirection.LeftToRight);
         MouseLeftButtonDown += (_, _) => { (_down, _dragged, _from, _start) = (true, false, System.Windows.Forms.Cursor.Position, (_s.AiBuddyX, _s.AiBuddyY)); CaptureMouse(); };
         MouseMove += (_, _) =>
@@ -266,6 +298,7 @@ public sealed class BuddyWindow : Window
             _s.AiBuddyX = Math.Clamp(_start.X + (now.X - _from.X) / (double)Math.Max(1, _mon.Width), 0, 1);
             _s.AiBuddyY = Math.Clamp(_start.Y + (now.Y - _from.Y) / (double)Math.Max(1, _mon.Height), 0, 1);
             Place(_mon);
+            Tuck();
         };
         MouseLeftButtonUp += (_, _) => { if (!_down) return; _down = false; ReleaseMouseCapture(); if (_dragged) Moved?.Invoke(); else Clicked?.Invoke(); };
         MouseRightButtonUp += (_, _) => Asked?.Invoke();
@@ -283,6 +316,33 @@ public sealed class BuddyWindow : Window
         Native.SetWindowLongPtr(h, Native.GWL_EXSTYLE, new IntPtr(Native.GetWindowLongPtr(h, Native.GWL_EXSTYLE).ToInt64() | Native.WS_EX_TOOLWINDOW | Native.WS_EX_NOACTIVATE));
         Native.SetWindowDisplayAffinity(h, hide ? Native.WDA_EXCLUDEFROMCAPTURE : Native.WDA_NONE);
     }
+
+    public void Feel(BuddyMood mood) { Figure.Mood = mood; Tuck(); }
+    /// <summary>It has something to say: up it comes.</summary>
+    public bool Speaking { get => _speaking; set { _speaking = value; Tuck(); } }
+
+    public void Size(int width)
+    {
+        (Figure.Width, Figure.Height) = (width, width * Buddy.H / Buddy.W);
+        (Width, Height) = (Figure.Width, Figure.Height);
+        Place(_mon);
+        Tuck();
+    }
+
+    /// <summary>At the bottom of the screen it sinks until only its head looks over the edge, as long as it's just watching.</summary>
+    void Tuck()
+    {
+        bool down = !_speaking && !IsMouseOver && _s.AiBuddyY > 0.97 && Figure.Mood is BuddyMood.Watch or BuddyMood.Look or BuddyMood.Sleep or BuddyMood.Idle;
+        double to = down ? Figure.Height * Under : 0;
+        if (down == _tucked && Math.Abs((double)_sink.GetAnimationBaseValue(TranslateTransform.YProperty) - to) < 0.5) return;
+        _tucked = down;
+        var move = new System.Windows.Media.Animation.DoubleAnimation(_sink.Y, to, TimeSpan.FromMilliseconds(320)) { EasingFunction = new System.Windows.Media.Animation.CubicEase(), FillBehavior = System.Windows.Media.Animation.FillBehavior.Stop };
+        System.Windows.Media.Animation.Timeline.SetDesiredFrameRate(move, 45);
+        _sink.Y = to;
+        _sink.BeginAnimation(TranslateTransform.YProperty, move);
+    }
+
+    public bool Tucked => _tucked;
 
     const uint Async = 0x4000; // the game's window is never waited for
 
@@ -323,20 +383,20 @@ public sealed class Bubble : Window
     {
         Brush R(string k) => (Brush)Application.Current.FindResource(k);
         var box = new StackPanel();
-        box.Children.Add(new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, MaxWidth = 300, FontSize = 14.5, LineHeight = 22, Foreground = R("Text"), FlowDirection = UiExt.SideOf(text) });
+        box.Children.Add(new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, MaxWidth = 250, FontSize = 13, LineHeight = 19.5, Foreground = R("Text"), FlowDirection = UiExt.SideOf(text) });
         if (buttons.Length > 0)
         {
-            var row = new WrapPanel { Margin = new Thickness(0, 9, 0, 0) };
+            var row = new WrapPanel { Margin = new Thickness(0, 7, 0, 0) };
             foreach (var (label, act) in buttons)
             {
-                var b = new Button { Content = label, Style = (Style)Application.Current.FindResource(row.Children.Count == 0 ? "Primary" : "Btn"), Padding = new Thickness(12, 4, 12, 4), Margin = new Thickness(0, 0, 8, 0), FontSize = 13 };
+                var b = new Button { Content = label, Style = (Style)Application.Current.FindResource(row.Children.Count == 0 ? "Primary" : "Btn"), Padding = new Thickness(10, 3, 10, 3), Margin = new Thickness(0, 0, 8, 0), FontSize = 12 };
                 b.Click += (_, _) => act();
                 row.Children.Add(b);
             }
             if (keys) row.Children.Add(new TextBlock { Text = "Ctrl+Shift+A", Foreground = R("Dim"), FontSize = 11.5, VerticalAlignment = VerticalAlignment.Center, FlowDirection = FlowDirection.LeftToRight });
             box.Children.Add(row);
         }
-        return new Border { Background = R("Card"), BorderBrush = R("Accent"), BorderThickness = new Thickness(1.5), CornerRadius = new CornerRadius(16), Padding = new Thickness(15, 11, 15, 12), Margin = new Thickness(6), Child = box };
+        return new Border { Background = R("Card"), BorderBrush = R("Accent"), BorderThickness = new Thickness(1.5), CornerRadius = new CornerRadius(14), Padding = new Thickness(12, 8, 12, 9), Margin = new Thickness(5), Child = box };
     }
 
     protected override void OnSourceInitialized(EventArgs e) { base.OnSourceInitialized(e); BuddyWindow.Quietly(new WindowInteropHelper(this).Handle, _hide); }

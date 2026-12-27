@@ -41,6 +41,14 @@ public sealed class AssistantWindow : Window
     readonly WrapPanel _quick = new() { Margin = new Thickness(0, 8, 0, 0) };
     readonly Button _fromGuide;
     readonly Buddy _v = new(62);
+    readonly DockPanel _root = new(), _head, _typeRow;
+    readonly Border _frame;
+    readonly FrameworkElement _bottom, _guideRow, _more, _foot;
+    readonly WrapPanel _chips = new() { Margin = new Thickness(0, 0, 0, 6) };
+    readonly Button _mic, _large, _shut;
+    readonly TextBlock _hint;
+    bool _small, _history;
+    Mic? _hearing;
     bool _canFocus;
     Window? _big;
     readonly List<Window> _rings = new();
@@ -61,7 +69,7 @@ public sealed class AssistantWindow : Window
 
     public AssistantWindow(Settings s, Action save, IntPtr game, string gameName, string exeName, AiChat chat, byte[]? image, bool black, Action openSettings)
     {
-        _saved = chat; _chat = chat.Turns;
+        _saved = chat; _chat = chat.Turns; _shown = _chat.Count;
         _s = s; _save = save; _game = game; _gameName = gameName; _exeName = exeName; _openSettings = openSettings;
         _pendingImage = image; _black = black;
         WindowStyle = WindowStyle.None;
@@ -83,11 +91,6 @@ public sealed class AssistantWindow : Window
         double sx = dpi.DpiScaleX, sy = dpi.DpiScaleY;
         _dpi = (sx, sy);
         _screen = new Rect(scr.Left / sx, scr.Top / sy, scr.Width / sx, scr.Height / sy);
-        Width = 430;
-        Height = Math.Min(scr.Height / sy - 40, 900);
-        Left = scr.Right / sx - Width - 16;
-        Top = scr.Top / sy + 20;
-
         // Header
         var title = new StackPanel();
         title.VerticalAlignment = VerticalAlignment.Center;
@@ -95,7 +98,7 @@ public sealed class AssistantWindow : Window
         title.Children.Add(new TextBlock { Text = gameName, Foreground = R("Dim"), FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis });
         var close = new Button { Content = "✕", Style = (Style)Application.Current.FindResource("Btn"), Padding = new Thickness(10, 4, 10, 4), VerticalAlignment = VerticalAlignment.Top, ToolTip = Tr("سكّر (Esc)") };
         close.Click += (_, _) => Close();
-        var head = new DockPanel();
+        var head = _head = new DockPanel();
         DockPanel.SetDock(close, Dock.Right);
         head.Children.Add(close);
         _v.Margin = new Thickness(0, 0, 10, 0);
@@ -122,10 +125,14 @@ public sealed class AssistantWindow : Window
         var more = new StackPanel { Visibility = Visibility.Collapsed };
         more.Children.Add(spoil);
         more.Children.Add(model);
+        var shrink = new Button { Content = "\uE73F", Style = (Style)Application.Current.FindResource("Btn"), Padding = new Thickness(10, 4, 10, 4), Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Top, ToolTip = Tr("صغّرها") };
+        shrink.Click += (_, _) => Resize(true);
+        DockPanel.SetDock(shrink, Dock.Right);
+        head.Children.Insert(1, shrink);
         var gear = new Button { Content = "⚙", Style = (Style)Application.Current.FindResource("Btn"), Padding = new Thickness(10, 4, 10, 4), Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Top, ToolTip = Tr("كيف يجاوب") };
         gear.Click += (_, _) => more.Visibility = more.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
         DockPanel.SetDock(gear, Dock.Right);
-        head.Children.Insert(1, gear);
+        head.Children.Insert(2, gear);
 
         var guide = GuidePicker();
         guide.Margin = new Thickness(2, 6, 2, 0);
@@ -157,51 +164,60 @@ public sealed class AssistantWindow : Window
         ShowGuide();
         _input = new TextBox { MinHeight = 34, TextWrapping = TextWrapping.Wrap, AcceptsReturn = false, VerticalContentAlignment = VerticalAlignment.Center };
         _input.PreviewMouseDown += (_, _) => TakeFocus(_input);
-        _input.TextChanged += (_, _) => { if (_cts != null) _send!.Content = _input.Text.Trim() == "" ? Tr("وقّف") : Tr("اسأل"); };
-        _input.KeyDown += (_, e) => { if (e.Key == Key.Enter) { e.Handled = true; _ = AskTyped(); } };
+        _input.TextChanged += (_, _) => Buttons();
+        _input.KeyDown += (_, e) => { if (e.Key == Key.Enter) { e.Handled = true; _ = AskTyped(); if (_small) GiveBack(); } };
         _send = new Button { Content = Tr("اسأل"), Style = (Style)Application.Current.FindResource("Primary"), Padding = new Thickness(14, 6, 14, 6), Margin = new Thickness(0, 0, 8, 0) };
         _send.Click += (_, _) => { if (_cts != null && _input.Text.Trim() == "") _cts.Cancel(); else _ = AskTyped(); };
-        var typeRow = new DockPanel { Margin = new Thickness(0, 2, 0, 0) };
-        DockPanel.SetDock(_send, Dock.Right);
-        typeRow.Children.Add(_send);
-        typeRow.Children.Add(_input);
+        var typeRow = _typeRow = new DockPanel { Margin = new Thickness(0, 2, 0, 0) };
+        Button Tiny(string text, string tip, Action click)
+        {
+            var b = new Button { Content = text, Style = (Style)Application.Current.FindResource("Btn"), Padding = new Thickness(8, 5, 8, 5), Margin = new Thickness(0, 0, 6, 0), ToolTip = tip };
+            b.Click += (_, _) => click();
+            return b;
+        }
+        _mic = Tiny("🎤", Tr("احكي سؤالك (أو ضل كابس Ctrl+Shift+A واحكي)"), () => { if (_hearing != null) _hearing.Stop(); else _ = Listen(new Mic(() => true, true)); });
+        _large = Tiny("\uE740", Tr("كل المحادثة"), () => Resize(false));
+        foreach (var b in new[] { _large, shrink }) b.FontFamily = new FontFamily("Segoe MDL2 Assets");
+        _shut = Tiny("✕", Tr("سكّر (Esc)"), Close);
+        _hint = new TextBlock { Text = Tr("اسأل V…"), Foreground = R("Dim"), IsHitTestVisible = false, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 12, 0) };
+        var typing = new Grid();
+        typing.Children.Add(_input);
+        typing.Children.Add(_hint);
+        foreach (var b in new[] { _shut, _large, _send, _mic }) { b.Margin = new Thickness(6, 0, 0, 0); DockPanel.SetDock(b, Dock.Right); typeRow.Children.Add(b); }
+        typeRow.Children.Add(typing);
+        foreach (int i in new[] { 0, 1, 3 })
+        {
+            var ask = Quick[i].Question;
+            var b = Tiny(Quick[i].Label, "", () => _ = Ask(ask));
+            (b.ToolTip, b.FontSize, b.Padding) = (null, 12, new Thickness(8, 3, 8, 3));
+            _chips.Children.Add(b);
+        }
 
         var bottom = new StackPanel();
         bottom.Children.Add(_quick);
         bottom.Children.Add(typeRow);
-        bottom.Children.Add(new TextBlock { Text = Tr("Ctrl+Shift+A أو Esc بيسكّرها · المحادثة بتضل محفوظة لهاللعبة"), Foreground = R("Dim"), FontSize = 11, Margin = new Thickness(0, 6, 0, 0) });
-
-        var root = new DockPanel();
-        DockPanel.SetDock(head, Dock.Top);
-        DockPanel.SetDock(more, Dock.Top);
-        DockPanel.SetDock(guide, Dock.Top);
-        DockPanel.SetDock(_thumbBox, Dock.Top);
+        _foot = new TextBlock { Text = Tr("Ctrl+Shift+A أو Esc بيسكّرها · المحادثة بتضل محفوظة لهاللعبة"), Foreground = R("Dim"), FontSize = 11, Margin = new Thickness(0, 6, 0, 0) };
+        bottom.Children.Add(_foot);
+        (_bottom, _guideRow, _more) = (bottom, guide, more);
+        foreach (var top in new FrameworkElement[] { head, more, guide, _thumbBox }) DockPanel.SetDock(top, Dock.Top);
         DockPanel.SetDock(bottom, Dock.Bottom);
-        root.Children.Add(head);
-        root.Children.Add(more);
-        root.Children.Add(guide);
-        root.Children.Add(_thumbBox);
-        root.Children.Add(bottom);
-        root.Children.Add(_scroll);
-
-        Content = new Border
-        {
-            Background = R("Bg"), BorderBrush = R("Stroke"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(14),
-            Padding = new Thickness(16), Child = root, Opacity = 0.97,
-            Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 24, ShadowDepth = 0, Opacity = 0.5 },
-        };
+        DockPanel.SetDock(_chips, Dock.Bottom);
+        Content = _frame = new Border { Background = R("Bg"), BorderBrush = R("Stroke"), BorderThickness = new Thickness(1), Child = _root, Opacity = 0.97 };
+        SizeChanged += (_, _) => { if (_small) Beside(); };
+        // Without a game there's nothing to keep out of the way of.
+        Resize(_s.AiSmall && game != IntPtr.Zero && GameAssistant.HasKey(_s), false);
 
         PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape) { e.Handled = true; Close(); } };
         Closed += (_, _) =>
         {
             _cts?.Cancel();
+            _hearing?.Stop();
             _big?.Close();
             ClearRings();
             _pendingImage = null;
             if (_game != IntPtr.Zero && _canFocus) SetForegroundWindow(_game); // back to the game
         };
 
-        ShowHistory();
         if (!GameAssistant.HasKey(_s)) NoKey();
         else if (_black) Note(Tr("⚠ الصورة طلعت سودا: اللعبة على Fullscreen حصري. خلّيها Borderless أو Windowed Fullscreen لحتى يشوفها المساعد. فيك تسأل بالكتابة عادي."), true);
     }
@@ -213,6 +229,127 @@ public sealed class AssistantWindow : Window
         NoActivate(this);
     }
 
+    // ---------- small and large ----------
+
+    /// <summary>
+    /// Small: a strip beside V with the question and the newest answer, so the game stays in view. Large: the whole
+    /// conversation, the walkthrough and the settings. The same chat in both, and switching never interrupts an answer.
+    /// </summary>
+    void Resize(bool small, bool keep = true)
+    {
+        _small = small;
+        if (keep && _s.AiSmall != small) { _s.AiSmall = small; _save(); }
+        _root.Children.Clear();
+        _head.Children.Remove(_v);
+        _typeRow.Children.Remove(_v);
+        // In the strip it stays on the side of the screen it sits on.
+        DockPanel.SetDock(_v, small && FlowDirection == FlowDirection.RightToLeft == ((_s.AiBuddy ? _s.AiBuddyX : 0) < 0.5) ? Dock.Right : Dock.Left);
+        (_v.Width, _v.Height) = small ? (40, 40 * Buddy.H / Buddy.W) : (62, 62 * Buddy.H / Buddy.W);
+        _v.Margin = small ? new Thickness(DockPanel.GetDock(_v) == Dock.Right ? 6 : 0, 0, DockPanel.GetDock(_v) == Dock.Right ? 0 : 8, 0) : new Thickness(0, 0, 10, 0);
+        (_shut.Visibility, _large.Visibility, _quick.Visibility, _foot.Visibility) = small
+            ? (Visibility.Visible, Visibility.Visible, Visibility.Collapsed, Visibility.Collapsed) : (Visibility.Collapsed, Visibility.Collapsed, Visibility.Visible, Visibility.Visible);
+        if (small)
+        {
+            _typeRow.Children.Insert(0, _v);
+            _root.Children.Add(_bottom);
+            _root.Children.Add(_chips);
+            _root.Children.Add(_scroll);
+            (Width, MinHeight, SizeToContent) = (372, 0, SizeToContent.Height);
+            (_scroll.MaxHeight, _scroll.Margin) = (236, new Thickness(0));
+            (_frame.Padding, _frame.CornerRadius, _frame.Effect) = (new Thickness(10, 9, 10, 9), new CornerRadius(16), null);
+            OnlyNewest();
+            Beside();
+        }
+        else
+        {
+            _head.Children.Insert(_head.Children.Count - 1, _v);
+            foreach (var e in new UIElement[] { _head, _more, _guideRow, _thumbBox, _bottom, _scroll }) _root.Children.Add(e);
+            foreach (UIElement e in _log.Children) e.Visibility = Visibility.Visible;
+            if (!_history) { _history = true; ShowHistory(); }
+            (SizeToContent, Width, Height) = (SizeToContent.Manual, 430, Math.Min(_screen.Height - 40, 900));
+            (Left, Top) = (_screen.Right - Width - 16, _screen.Top + 20);
+            (_scroll.MaxHeight, _scroll.Margin) = (double.PositiveInfinity, new Thickness(0, 10, 0, 0));
+            (_frame.Padding, _frame.CornerRadius) = (new Thickness(16), new CornerRadius(14));
+            _frame.Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 24, ShadowDepth = 0, Opacity = 0.5 };
+            _scroll.ScrollToEnd();
+        }
+        Buttons();
+    }
+
+    /// <summary>The strip shows one exchange: the running or the last one of this visit, or what V has just found by itself.</summary>
+    void OnlyNewest()
+    {
+        if (!_history && _log.Children.Count == 0 && _chat.Count > 1 && _chat[^2] is { Auto: true } asked && DateTime.Now - _chat[^1].When < TimeSpan.FromMinutes(10))
+        {
+            _log.Children.Add(UserBubble(asked));
+            _log.Children.Add(AnswerBubble(_chat[^1], asked));
+            _shown = _chat.Count - 2; // the rest comes when it's made large
+        }
+        for (int i = 0; i < _log.Children.Count - 2; i++) _log.Children[i].Visibility = Visibility.Collapsed;
+        if (_log.Children.Count > 0 && _log.Children[^1] is Border newest) newest.Margin = new Thickness(0, 0, 0, 8); // every bit of the width is for the text
+        _chips.Visibility = _log.Children.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    /// <summary>Where V sits; it grows away from the edge of the screen.</summary>
+    void Beside()
+    {
+        double h = ActualHeight > 0 ? ActualHeight : 100, x = _s.AiBuddy ? _s.AiBuddyX : 0.012, y = _s.AiBuddy ? _s.AiBuddyY : 1;
+        Left = Math.Clamp(_screen.Left + (_screen.Width - _s.AiBuddySize) * x, _screen.Left + 12, _screen.Right - Width - 12);
+        double spot = _screen.Top + (_screen.Height - _s.AiBuddySize) * y;
+        Top = Math.Clamp(y > 0.5 ? spot + _s.AiBuddySize - h : spot, _screen.Top + 12, Math.Max(_screen.Top + 12, _screen.Bottom - h - 12));
+    }
+
+    /// <summary>Which buttons make sense right now.</summary>
+    void Buttons()
+    {
+        bool busy = _cts != null, typed = _input.Text.Trim() != "";
+        _send.Content = busy && !typed ? Tr("وقّف") : Tr("اسأل");
+        _send.Visibility = !_small || busy || typed ? Visibility.Visible : Visibility.Collapsed;
+        _mic.Visibility = _small && (busy || typed) || !Mic.Exists ? Visibility.Collapsed : Visibility.Visible;
+        _hint.Visibility = typed ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    // ---------- asking aloud ----------
+
+    /// <summary>Hears the player out and asks what they said.</summary>
+    public async Task Listen(Mic mic)
+    {
+        if (_hearing != null || !GameAssistant.HasKey(_s)) { mic.Stop(); return; }
+        _hearing = mic;
+        _v.Mood = BuddyMood.Listen;
+        _mic.Content = "⏹";
+        try
+        {
+            var show = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(120) };
+            show.Tick += (_, _) => _hint.Text = Tr("🎤 عم اسمعك ") + new string('▮', 1 + (int)(mic.Level * 7));
+            show.Start();
+            byte[]? sound;
+            try { sound = await mic.Sound; } finally { show.Stop(); }
+            if (!IsLoaded) return;
+            if (sound == null) { Tell(Tr("ما سمعت شي. قرّب عالمايك وجرّب كمان مرة.")); return; }
+            _v.Mood = BuddyMood.Think;
+            _hint.Text = Tr("عم يفهم عليك…");
+            using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(25));
+            string said = await Task.Run(() => GameAssistant.Hear(_s, _gameName, sound, limit.Token));
+            if (!IsLoaded) return;
+            if (said == "") { Tell(Tr("ما سمعت شي. قرّب عالمايك وجرّب كمان مرة.")); return; }
+            _input.Text = said;
+            _aloud = true;
+            _ = AskTyped();
+        }
+        catch (OperationCanceledException) { if (IsLoaded) Tell(Tr("جيميناي ما عم يرد هلق (جرّبت كذا موديل). جرّب كمان شوي.")); }
+        catch (Exception ex) { if (IsLoaded) Tell(ex.Message); }
+        finally
+        {
+            _hearing = null;
+            _mic.Content = "🎤";
+            _hint.Text = Tr("اسأل V…");
+            if (_v.Mood == BuddyMood.Listen || _cts == null) _v.Mood = BuddyMood.Idle;
+        }
+        void Tell(string text) { Note(text, true); if (_small) OnlyNewest(); _scroll.ScrollToEnd(); }
+    }
+    bool _aloud;
+
     void TakeFocus(TextBox box)
     {
         if (_canFocus) return;
@@ -221,6 +358,15 @@ public sealed class AssistantWindow : Window
         SetWindowLongPtr(h, -20, (IntPtr)((long)GetWindowLongPtr(h, -20) & ~0x08000000L));
         Activate();
         box.Focus();
+    }
+
+    /// <summary>Asked: the keyboard is the game's again while the answer is on its way.</summary>
+    void GiveBack()
+    {
+        if (!_canFocus || _game == IntPtr.Zero) return;
+        _canFocus = false;
+        NoActivate(this);
+        SetForegroundWindow(_game);
     }
 
     void ShowGuide() => _fromGuide.Visibility = _saved.Guide is { Videos.Count: > 0 } ? Visibility.Visible : Visibility.Collapsed;
@@ -431,22 +577,26 @@ public sealed class AssistantWindow : Window
         if (question == "" || _cts != null) return;
         if (!GameAssistant.HasKey(_s)) { NoKey(); return; }
         _input.Text = "";
+        bool aloud = _aloud;
+        _aloud = false;
 
         var user = new AiTurn { User = true, Text = question, Image = _black ? null : _pendingImage };
         if (user.Image != null) _live = user;
         _pendingImage = null;
         ClearRings();
         _chat.Add(user);
-        _log.Children.Add(Bubble(question));
+        var mine = Bubble(question);
+        _log.Children.Add(mine);
 
         var answerText = new TextBlock { TextWrapping = TextWrapping.Wrap, LineHeight = 21 };
         var status = new TextBlock { Text = Tr("عم يفكّر…"), Foreground = R("Dim"), FontSize = 12 };
         var box = AnswerBox(answerText);
         box.Children.Insert(0, status);
+        if (_small) { OnlyNewest(); if (!aloud) mine.Visibility = Visibility.Collapsed; } // what was heard stays in view: it may have been heard wrong
         _scroll.ScrollToEnd();
 
         _cts = new CancellationTokenSource();
-        _send.Content = Tr("وقّف");
+        Buttons();
         _v.Mood = BuddyMood.Think;
         foreach (Button b in _quick.Children) b.IsEnabled = false;
         var sb = new System.Text.StringBuilder();
@@ -457,7 +607,7 @@ public sealed class AssistantWindow : Window
         try
         {
             string answer = await Task.Run(() => GameAssistant.Ask(_s, _gameName, _exeName, asked, _s.AiSpoiler,
-                t => Dispatcher.BeginInvoke(() => { if (t == GameAssistant.StartOver) { sb.Clear(); answerText.Text = ""; return; } sb.Append(t); _v.Mood = BuddyMood.Talk; status.Visibility = Visibility.Collapsed; Render(answerText, GameAssistant.SplitMarks(sb.ToString()).Text); _scroll.ScrollToEnd(); }),
+                t => Dispatcher.BeginInvoke(() => { if (t == GameAssistant.StartOver) { sb.Clear(); answerText.Text = ""; return; } sb.Append(t); _v.Mood = BuddyMood.Talk; status.Visibility = Visibility.Collapsed; Render(answerText, GameAssistant.SplitMarks(sb.ToString()).Text); if (!_small) _scroll.ScrollToEnd(); }),
                 st => Dispatcher.BeginInvoke(() => { status.Text = st; status.Visibility = Visibility.Visible; _v.Mood = st.StartsWith("🎬") ? BuddyMood.Video : st.StartsWith("🔎") ? BuddyMood.Search : BuddyMood.Think; }),
                 _cts.Token, run));
             var (text, marks) = GameAssistant.SplitMarks(answer);
@@ -473,14 +623,14 @@ public sealed class AssistantWindow : Window
                 if (run.Sources.Count > 0) box.Children.Add(SourceRow(run.Sources));
                 if (picture != null && IsLoaded)
                 {
-                    box.Children.Add(Pointed(picture, marks));
+                    box.Children.Add(Pointed(picture, marks, _small));
                     // Over the game only while it's likely still showing the same thing.
                     if (_s.AiMarkGame && about == _live && DateTime.Now - _shotAt < TimeSpan.FromSeconds(60)) ShowOnGame(marks);
                 }
                 string used = "\u2066" + GameAssistant.ModelInUse?.Replace("gemini-", "") + "\u2069";
                 bool other = !_s.AiAutoModel && GameAssistant.ModelInUse != _s.AiModel;
                 status.Text = other ? Tf($"جاوب {used} لأن اللي اخترته مشغول") : used;
-                status.Visibility = Visibility.Visible;
+                status.Visibility = _small ? Visibility.Collapsed : Visibility.Visible;
                 _v.Mood = BuddyMood.Happy;
             });
         }
@@ -509,9 +659,9 @@ public sealed class AssistantWindow : Window
             if (IsLoaded)
             {
                 _ = Rest(2500);
-                _send.Content = Tr("اسأل");
+                Buttons();
                 foreach (Button b in _quick.Children) b.IsEnabled = true;
-                _scroll.ScrollToEnd();
+                if (!_small) _scroll.ScrollToEnd(); // the strip stays at the beginning of the answer
             }
         }
     }
@@ -519,14 +669,14 @@ public sealed class AssistantWindow : Window
     // ---------- pointing at things in the screenshot ----------
 
     /// <summary>The screenshot with what the answer talks about circled; a click opens it large.</summary>
-    FrameworkElement Pointed(byte[] picture, List<AiMark> marks)
+    FrameworkElement Pointed(byte[] picture, List<AiMark> marks, bool small = false)
     {
         var img = Marked(picture, marks, 344, 600);
         img.Cursor = Cursors.Hand;
         img.ToolTip = Tr("اكبس لتكبّرها");
         img.MouseLeftButtonUp += (_, _) => ShowBig(picture, marks);
         var stack = new StackPanel { Margin = new Thickness(0, 8, 0, 0) };
-        stack.Children.Add(img);
+        if (!small) stack.Children.Add(img);
         var row = new WrapPanel { Margin = new Thickness(0, 6, 0, 0) };
         row.Children.Add(Small(Tr("🔍 كبّرها"), () => ShowBig(picture, marks)));
         if (_game != IntPtr.Zero) row.Children.Add(Small(Tr("🎯 فوق اللعبة"), () => ShowOnGame(marks)));
@@ -664,7 +814,7 @@ public sealed class AssistantWindow : Window
     /// <summary>The end of the saved conversation; the rest comes page by page with a button.</summary>
     void ShowHistory()
     {
-        _shown = _chat.Count;
+        // What was asked in the strip is on screen already.
         if (_shown == 0) return;
         ShowOlder();
         Loaded += (_, _) => _scroll.ScrollToEnd();
@@ -779,12 +929,29 @@ public sealed class AssistantWindow : Window
         return ShowOnGame(marks, offScreen: true).Append(big).Select(w => (FrameworkElement)w.Content).ToList();
     }
 
+    /// <summary>Tests only.</summary>
+    internal BuddyMood Mood => _v.Mood;
+
+    /// <summary>Screenshots only: the small strip, empty, listening, or with a made-up answer.</summary>
+    internal void DemoSmall(string? answer, bool listening)
+    {
+        _log.Children.Clear();
+        _history = false;
+        if (answer != null)
+        {
+            _log.Children.Add(new Border());
+            _log.Children.Add(AnswerBubble(new AiTurn { Text = answer, Clip = new AiClip("00000000000", "Test", 164), Sources = new() { new("wiki", "Margit", "https://example.com/1"), new("web", "example.com", "https://example.com/2") } }, null));
+        }
+        Resize(true, false);
+        if (listening) (_v.Mood, _hint.Text, _mic.Content) = (BuddyMood.Listen, Tr("🎤 عم اسمعك ") + "▮▮▮▮", "⏹");
+    }
+
     /// <summary>Screenshots only: a made-up exchange, no network.</summary>
     public void Demo()
     {
         if (Content is Border { Child: DockPanel dock } && dock.Children.OfType<StackPanel>().SelectMany(x => x.Children.OfType<Button>()).FirstOrDefault(x => x.Content is string t && t.Contains("الموديل")) is { } mb)
             mb.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
-        if (Content is Border root) root.Effect = null; // the shadow's bounds throw the picture off
+        _frame.Effect = null; // the shadow's bounds throw the picture off
         _log.Children.Clear();
         _log.Children.Add(Bubble("شو نقاط ضعف هالبوس وكيف بغلبه؟"));
         var tb = new TextBlock { TextWrapping = TextWrapping.Wrap, LineHeight = 21 };

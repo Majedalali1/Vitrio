@@ -165,8 +165,9 @@ public static class AiChats
             var fresh = (from.Turns ?? new()).Where(t => t != null && have.Add((t.When, t.User, t.Text))).ToList();
             bool guide = chat.Guide == null && from.Guide is { Videos.Count: > 0 };
             if (guide) chat.Guide = from.Guide;
-            if (chat.Notes == null) (chat.Notes, chat.Place) = (from.Notes, from.Place);
-            if (fresh.Count == 0 && !guide) return 0;
+            bool notes = chat.Notes == null && from.Notes is { Count: > 0 };
+            if (notes) (chat.Notes, chat.Place) = (from.Notes, from.Place);
+            if (fresh.Count == 0 && !guide && !notes) return 0;
             foreach (var t in fresh)
             {
                 t.Image = t.ImageFile == null ? null : picture(t.ImageFile);
