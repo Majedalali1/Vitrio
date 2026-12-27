@@ -90,6 +90,7 @@ public sealed class MapFinder
     MapFinder(List<double[]> covered, Func<bool> stop) => (_covered, _stop) = (covered, stop);
 
     /// <summary>The zoom it was found at last time: tried first, because a map mostly opens the same way.</summary>
+    /// <summary>In the game map's own measure, so what's found on one map is right for the others, whose pictures are larger or smaller.</summary>
     public double Zoom { get => _zoom; set => _zoom = value; }
 
     public static MapFinder? Load(string dir, MapInfo info, Func<bool>? stop = null)
@@ -130,22 +131,22 @@ public sealed class MapFinder
         if (_zoom > 0)
             foreach (var s in _sheets.OrderBy(s => s == _last ? 0 : 1))
             {
-                if (Seek(screen, s, _zoom) is { Score: >= Sure } v) return Keep(s, v);
+                if (Seek(screen, s, _zoom / s.Info.Ax) is { Score: >= Sure } v) return Keep(screen, s, v);
                 if (_stop()) return null;
             }
         if (!everywhere) return null;
         foreach (var s in _sheets.OrderBy(s => s == _last ? 0 : 1))
         {
             var tried = new List<(double Fit, double X, double Y, double Zoom)>();
-            for (double z = 2.25; z > 0.2 && !_stop(); z /= 1.045) if (Coarse(screen, s, z) is { } c) tried.Add(c);
+            for (double z = 3.5 / s.Info.Ax; z > 0.24 / s.Info.Ax && !_stop(); z /= 1.045) if (Coarse(screen, s, z) is { } c) tried.Add(c);
             foreach (var c in tried.OrderByDescending(c => c.Fit).Take(4))
             {
                 if (_stop()) return null;
                 var v = Fine(screen, s, c.X, c.Y, c.Zoom);
                 if (best == null || v.Score > best.Value.Score) best = v;
-                if (v.Score >= Sure + 0.1) return Keep(s, v);
+                if (v.Score >= Sure + 0.1) return Keep(screen, s, v);
             }
-            if (best is { Score: >= Sure } ok && ok.Sheet == s.Info) return Keep(s, ok);
+            if (best is { Score: >= Sure } ok && ok.Sheet == s.Info) return Keep(screen, s, ok);
         }
         Best = best?.Score ?? 0;
         return null;
@@ -161,21 +162,31 @@ public sealed class MapFinder
         var screen = new Plane { W = W, H = H, A = Array.ConvertAll(shot, b => (float)b) };
         var near = Around(screen, s, 16, last.X, last.Y, last.Zoom, 9, new[] { 1.0 });
         var v = Fine(screen, s, near.X, near.Y, near.Zoom);
-        if (v.Score >= Sure) return Keep(s, v);
-        if (Seek(screen, s, last.Zoom) is { Score: >= Sure } far) return Keep(s, far);
+        if (v.Score >= Sure) return Keep(screen, s, v);
+        if (Seek(screen, s, last.Zoom) is { Score: >= Sure } far) return Keep(screen, s, far);
         foreach (var f in new[] { 1.06, 0.94, 1.13, 0.88, 1.2, 0.82, 1.3, 0.75 })
         {
             // Zooming keeps the middle of the screen where it is.
             double z = last.Zoom * f;
-            if (z is > 2.4 or < 0.18) continue;
+            if (z * s.Info.Ax is > 3.7 or < 0.2) continue;
             var c = Around(screen, s, z >= 1 ? 16 : 32, last.X + 960 / last.Zoom - 960 / z, last.Y + 540 / last.Zoom - 540 / z, z, 4, new[] { 1.0, 1.03, 0.97 });
             v = Fine(screen, s, c.X, c.Y, c.Zoom);
-            if (v.Score >= Sure) return Keep(s, v);
+            if (v.Score >= Sure) return Keep(screen, s, v);
         }
         return null;
     }
 
-    MapView Keep(Sheet s, MapView v) { (_last, _zoom) = (s, v.Zoom); return v; }
+    /// <summary>
+    /// Found. The land and what's under it are drawn in the same frame, and the one shows faintly through the other,
+    /// so the same spot is looked at on both.
+    /// </summary>
+    MapView Keep(Plane screen, Sheet s, MapView v)
+    {
+        foreach (var o in _sheets)
+            if (o != s && o.Info.Ax == s.Info.Ax && o.Info.Bx == s.Info.Bx && Fine(screen, o, v.X, v.Y, v.Zoom) is var twin && twin.Score > v.Score) (s, v) = (o, twin);
+        (_last, _zoom) = (s, v.Zoom * s.Info.Ax);
+        return v;
+    }
 
     MapView? Seek(Plane screen, Sheet s, double zoom) => Coarse(screen, s, zoom) is { } c ? Fine(screen, s, c.X, c.Y, c.Zoom) : null;
 

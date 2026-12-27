@@ -2512,6 +2512,11 @@ public partial class App : Application, IHudHost
         at = await Packed("كيف بجيب Blasphemous Blade");
         Check("another blade isn't it", !at.Contains("Mercy"));
         MapPointer.Wanted = null;
+        run = new AiRun();
+        string shown = "";
+        try { at = await Task.Run(() => GameAssistant.Ask(s, "Packed Game", "packed", new List<AiTurn> { new() { User = true, Text = "وين سيف Moon Sword" } }, "full", t => shown += t, _ => { }, default, run)); } catch (Exception e) { at = "✗ " + e.Message; }
+        Check("online it gets the exact place and the map points at it: " + at.Replace("\n", " / "), !run.Offline && at.EndsWith(Tr("🗺 افتح خريطة اللعبة وبأشّرلك.")) && shown.EndsWith(Tr("🗺 افتح خريطة اللعبة وبأشّرلك.")) && run.Exact!.Contains("Old Cave") && MapPointer.Wanted?.What.Name == "Moon Sword");
+        MapPointer.Wanted = null;
         await BookKeeper.Delete(packed);
         Check("deleted with its places", !File.Exists(Path.Combine(packed, "places.jsonl")) && !File.Exists(Path.Combine(packed, "pack.txt")));
         File.WriteAllText(packed + ".removed", "");
