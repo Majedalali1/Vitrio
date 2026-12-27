@@ -11,7 +11,7 @@ namespace GameHUD;
 /// real controls in a process of its own. That one is closed, killed and made to hang, and each time the board must end up
 /// as it was. No real fan is touched.
 /// </summary>
-public static class FanTest
+public static partial class FanTest
 {
     const string Lib = "LibreHardwareMonitor.Hardware.";
 

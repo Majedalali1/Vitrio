@@ -45,6 +45,11 @@
 - **الشكل:** طولي أو عرضي، ألوان قابلة للتعديل وثيمات جاهزة (نيون، أحمر غيمنغ، ماتريكس، ذهبي…).
 - بيكتشف اللعبة لحاله وبيطلع وقت تلعب بس (أو دايماً، أو مطفي).
 
+#### الجديد بنسخة 3.3.1
+- **اسم المعالج ما عاد يروح**: كان يختفي ويصير «CPU» إذا فشلت قراءة وحدة. صار ثابت.
+- **حرارة المعالج ما بتوقف على رقم قديم**: على معالجات Intel كان يضل آخر رقم معروض كأنه جديد إذا وقفت القراءة. هلق بيشيله، وبيضل يحاول لحاله لحد ما ترجع.
+- **سرعة المعالج**: صارت تظهر على Intel، وصار رقمها أدق على AMD.
+
 #### الجديد بنسخة 3.3
 - **التعريفات الناقصة كلها**: البرنامج صار يفحص كل قطع الجهاز، وأي قطعة تعريفها ناقص أو مو شغّال بتطلع بالصفحة الرئيسية.
 - **زر «إصلاح»**: بدل «شوف». كبسة وحدة بتفتحلك صفحة التعريف دغري.
@@ -188,6 +193,11 @@
 - **RAM/VRAM app manager:** see which apps use memory and close them right from the panel.
 - **Looks:** vertical or horizontal layout, custom colors and presets.
 - Auto-detects games and shows only while you play (or always, or off).
+
+#### New in 3.3.1
+- **The processor's name stays**: it used to turn into "CPU" when a single reading failed.
+- **The CPU temperature no longer stops at an old number**: on Intel processors the last number stayed on screen as if it were new when the reading stopped. It's removed now, and the program keeps trying by itself until it's back.
+- **CPU clock speed**: it now shows on Intel, and is more accurate on AMD.
 
 #### New in 3.3
 - **Every missing driver**: the program now checks all the devices in your PC, and any whose driver is missing or not working shows on the home page.

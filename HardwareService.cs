@@ -57,6 +57,7 @@ public sealed class HardwareService : IDisposable
     /// <summary>The board was asked at least once: no fans now means there are none for us.</summary>
     public bool BoardSeen { get; private set; }
     volatile bool _driver = true;
+    readonly CpuReader _cpuReader = new();
     /// <summary>The PawnIO driver, which the processor's temperature and the board's chip are read through.</summary>
     public bool PawnIoInstalled => _driver;
     /// <summary>Asked by ourselves: the library looks once, when it starts, and never notices an install after that. Replaced in --drivertest.</summary>
@@ -109,6 +110,7 @@ public sealed class HardwareService : IDisposable
             HwSnapshot? now = null;
             try { _latest = now = read(); } catch { }
             float? cpu = Fresh(ref _cpuSeen, now?.CpuTemp), gpu = Fresh(ref _gpuSeen, now?.GpuTemp);
+            if (_test == null && _driver && _cpuReader.OpenAgain()) ReopenCpu();
             try { ReadBoard(); } catch { }
             BoardSeen = true;
             try { DriveBoardFans(cpu, gpu); } catch (Exception ex) { FanError = Tr("⚠ البورد رفضت القيمة: ") + ex.Message; }
@@ -153,6 +155,19 @@ public sealed class HardwareService : IDisposable
             catch (Exception ex) { App.Note(ex); }
             Reopened++;
         }
+    }
+
+    /// <summary>Only the processor: its temperature stopped coming. The fans stay as they are.</summary>
+    void ReopenCpu()
+    {
+        if (_computer is not { } pc) return;
+        try
+        {
+            pc.IsCpuEnabled = false;
+            pc.IsCpuEnabled = true;
+        }
+        catch (Exception ex) { App.Note(ex); }
+        _cpu = pc.Hardware.FirstOrDefault(h => h.HardwareType == HardwareType.Cpu);
     }
 
     void Open()
@@ -304,23 +319,7 @@ public sealed class HardwareService : IDisposable
     {
         var s = new HwSnapshot();
         // Each on its own: a graphics driver that is starting over must not leave us with an old processor temperature.
-        if (_cpu != null) try
-        {
-            _cpu.Update();
-            s.CpuName = ShortCpu(_cpu.Name);
-            s.CpuTemp = Val(_cpu, SensorType.Temperature, "Core (Tctl/Tdie)", "CPU Package", "Core (Tctl)", "Package", "Core Max", "Core Average")
-                        ?? First(_cpu, SensorType.Temperature);
-            s.CpuLoad = Val(_cpu, SensorType.Load, "CPU Total");
-            s.CpuMaxCore = Val(_cpu, SensorType.Load, "CPU Core Max")
-                           ?? _cpu.Sensors.Where(x => x.SensorType == SensorType.Load && x.Name.StartsWith("CPU Core #") && x.Value.HasValue)
-                                          .Select(x => x.Value).DefaultIfEmpty(null).Max();
-            s.CpuPower = Val(_cpu, SensorType.Power, "Package", "CPU Package");
-            var clocks = _cpu.Sensors
-                .Where(x => x.SensorType == SensorType.Clock && x.Name.StartsWith("Core #") && x.Value is > 0)
-                .Select(x => x.Value!.Value).ToList();
-            if (clocks.Count > 0) s.CpuClock = clocks.Average();
-        }
-        catch (Exception) { }
+        _cpuReader.Read(_cpu, s);
         if (_gpu != null) try
         {
             _gpu.Update();
@@ -338,10 +337,6 @@ public sealed class HardwareService : IDisposable
         }
         catch (Exception) { }
 
-        // Without the PawnIO driver some CPU sensors read 0 instead of being missing.
-        if (s.CpuTemp <= 0) s.CpuTemp = null;
-        if (s.CpuPower <= 0) s.CpuPower = null;
-
         var m = new Native.MEMORYSTATUSEX { dwLength = (uint)Marshal.SizeOf<Native.MEMORYSTATUSEX>() };
         if (Native.GlobalMemoryStatusEx(ref m))
         {
@@ -352,7 +347,7 @@ public sealed class HardwareService : IDisposable
         return s;
     }
 
-    static float? Val(IHardware h, SensorType type, params string[] names)
+    internal static float? Val(IHardware h, SensorType type, params string[] names)
     {
         foreach (var n in names)
         {
