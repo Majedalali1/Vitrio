@@ -81,6 +81,7 @@ public sealed class GameBook
     /// <summary>The saved book of a game, by its name or its program; null when there's none.</summary>
     public static GameBook? Of(string game, string exe)
     {
+        BookPack.Ready();
         string dir = Path.Combine(Root, Id(game));
         if (File.Exists(Path.Combine(dir, "book.json"))) return Open(dir);
         static string Bare(string e) => e.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? e[..^4] : e;
@@ -118,12 +119,22 @@ public sealed class GameBook
     {
         lock (_gate)
         {
-            foreach (var f in new[] { PagesFile, CardsFile, Path.Combine(Dir, "book.json"), Path.Combine(Dir, "book.json.new") }) File.Delete(f);
+            foreach (var f in Files.Concat(new[] { "book.json", "book.json.new", "pack.txt" })) File.Delete(Path.Combine(Dir, f));
+            BookPack.Removed(Dir); // one that came with the program doesn't come back by itself
             try { Directory.Delete(Dir); } catch (IOException) { } // something else is in there: it stays
         }
     }
 
-    public long Size => new[] { PagesFile, CardsFile }.Sum(f => File.Exists(f) ? new FileInfo(f).Length : 0);
+    static readonly string[] Files = { "pages.jsonl", "arabic.jsonl", "places.jsonl", "maps.json", "map-s.jpg", "map-d.jpg", "map-u.jpg", "SOURCES.txt" };
+    public long Size => Files.Select(f => Path.Combine(Dir, f)).Sum(f => File.Exists(f) ? new FileInfo(f).Length : 0);
+
+    /// <summary>Pages were added from outside: the counters follow the files.</summary>
+    public void Recount()
+    {
+        Info.Pages = Lines<BookPage>(PagesFile).Select(p => p.U).Distinct().Count();
+        Info.Cards = Lines<BookCard>(CardsFile).Select(p => p.U).Distinct().Count();
+        Save();
+    }
     public bool HasText => Info.Pages > 0 || Info.Cards > 0;
 
     // ---------- reading and writing, a line a page ----------
@@ -486,6 +497,41 @@ public sealed class GameBook
             .OrderByDescending(h => h.Score).Take(most).ToList();
     }
 
+    /// <summary>The game's own names for what a question means ("نهر الدماء" → "Rivers of Blood"), from the saved Arabic pages.</summary>
+    public IEnumerable<string> NamesFor(string question)
+    {
+        if (!Arabic || !File.Exists(CardsFile)) yield break;
+        var words = BookWords.Of(question);
+        if (words.Count == 0) yield break;
+        foreach (var (page, score) in Search(question, true, 4).Where(f => f.Page.K == "wiki"))
+        {
+            if (page.N.Append(page.T).Max(n => BookWords.Name(words, n)) < 0.6) continue;
+            yield return page.T;
+            foreach (var n in page.N) yield return n;
+        }
+    }
+
+    /// <summary>The lines of a thing's own page that say how to get it, or what a boss can't stand; five at most.</summary>
+    public string? HowTo(string name, AiRun? run)
+    {
+        if (!Arabic || !File.Exists(CardsFile)) return null;
+        if (Lines<BookCard>(CardsFile).FirstOrDefault(c => c.K == "wiki" && (string.Equals(c.T, name, StringComparison.OrdinalIgnoreCase) || c.N.Contains(name, StringComparer.OrdinalIgnoreCase))) is not { } page) return null;
+        run?.From("wiki", page.T, page.U);
+        var lines = page.X.Split('\n', StringSplitOptions.TrimEntries).Where(l => Regex.IsMatch(l, @"^(كيف تحصل عليه|كيف تتغلب عليه|نقاط الضعف|المقاومة|الحالات)\s*:\s*\S")).Take(5);
+        string before = "";
+        return string.Join('\n', lines.Select(l => "- " + Bold(l.Length > 420 ? l[..420] + "…" : l, ref before)));
+    }
+
+    /// <summary>A line with its label in bold; the same label isn't said again on the next line.</summary>
+    static string Bold(string line, ref string before)
+    {
+        var m = Regex.Match(line, @"^([^:\n]{2,24}):\s*");
+        string label = m.Success ? m.Groups[1].Value : "";
+        bool again = label != "" && label == before;
+        before = label;
+        return !m.Success ? line : again ? line[m.Length..] : $"**{label}:** " + line[m.Length..];
+    }
+
     /// <summary>What the pages say about a question, for the model to answer from (online, but without waiting for the wiki).</summary>
     public string? Facts(string query, AiRun? run)
     {
@@ -514,6 +560,14 @@ public sealed class GameBook
         {
             var raw = Search(here ? place! : question, false, 5);
             if (raw.Count > 0 && raw[0].Score > (found.Count > 0 ? found[0].Score : 0) + 4) { found = raw; arabic = false; }
+        }
+        // The question names a page in the game's own words, and it isn't in Arabic yet: that page, not one that only sounds like it.
+        if (arabic && found.Count > 0 && Regex.IsMatch(question, "[A-Za-z]{4}") && !found[0].Page.N.Append(found[0].Page.T).Any(n => n.Length > 3 && question.Contains(n, StringComparison.OrdinalIgnoreCase))
+            && Search(question, false, 5) is { Count: > 0 } named && question.Contains(named[0].Page.T, StringComparison.OrdinalIgnoreCase))
+        {
+            var same = Lines<BookCard>(CardsFile).FirstOrDefault(c => c.U == named[0].Page.U);
+            if (same != null) found = found.Where(f => f.Page.U != same.U).Prepend((same, named[0].Score)).ToList();
+            else (found, arabic) = (named, false);
         }
         if (found.Count == 0 || found[0].Score < 5) return null;
         // "How do I beat Hornet" is answered on the page of the fight, not on the one that lists everything with that name.
@@ -550,9 +604,10 @@ public sealed class GameBook
             size += l.Line.Length;
         }
         foreach (int at in take.Select(t => above[t.At]).Where(a => a >= 0 && lines[a].EndsWith(':')).Distinct().ToList()) take.Add((lines[at], at));
+        string before = "";
         foreach (var (line, _) in take.OrderBy(t => t.At))
-            if (line.EndsWith(':')) sb.Append("\n**").Append(line).Append("**\n");
-            else sb.Append("- ").Append(Regex.Replace(line, @"^([^:\n]{2,24}):\s", "**$1:** ")).Append('\n');
+            if (line.EndsWith(':')) { sb.Append("\n**").Append(line).Append("**\n"); before = ""; }
+            else sb.Append("- ").Append(Bold(line, ref before)).Append('\n');
         var other = found.Where(f => f.Page.U != best.U && f.Score > top * 0.6).Take(3).Select(f => f.Page.T).Distinct().ToList();
         if (other.Count > 0) sb.Append('\n').Append(Tr("شوف كمان: ")).Append(string.Join(Tr("، "), other));
         run?.From(best.K == "wiki" ? "wiki" : "web", best.T, best.U);
@@ -733,18 +788,18 @@ public static class BookWords
 
     static readonly (Regex Asked, Regex Line)[] Kinds =
     {
-        (new(@"ضعف|weak|يتأثر|بيخاف"), new(@"ضعف|يضعف|المقاوم|مقاوم|تغلب|تفاد|تتفاد|هجوم|هجمات|ضرب|استخدم|تعاويذ|weak|resist|immun|vulnerab|dodge|attack", RegexOptions.IgnoreCase)),
+        (new(@"ضعف|weak|يتأثر|بيخاف"), new(@"ضعف|يضعف|المقاوم|مقاوم|الحالات|محصّن|بيوجعه|تغلب|تفاد|تتفاد|هجوم|هجمات|ضرب|استخدم|تعاويذ|weak|resist|immun|vulnerab|dodge|attack", RegexOptions.IgnoreCase)),
         (new(@"غلب|هزم|اقتل|أقتل|بقتل|beat|defeat|kill|fight", RegexOptions.IgnoreCase), new(@"تغلب|هزيم|ضعف|هجوم|هجمات|القتال|ضرب|يهاجم|يطلق|يندفع|تندفع|يقفز|تقفز|يرمي|ترمي|ضرر|الشفاء|تفاد|مرحل|تنبيه|strateg|weak|attack|dodge|phase", RegexOptions.IgnoreCase)),
         (new(@"وين|أين|اين|مكان|where|location", RegexOptions.IgnoreCase), new(@"المكان|مكان|يوجد|موجود|تجد|قرب|بجانب|طريق|locat|found|near|behind", RegexOptions.IgnoreCase)),
-        (new(@"جيب|أحصل|احصل|بحصل|آخد|get|obtain|unlock", RegexOptions.IgnoreCase), new(@"تحصل|الحصول|يباع|يشترى|تشتري|مكاف|المكان|drop|obtain|buy|sold|reward|locat", RegexOptions.IgnoreCase)),
+        (new(@"جيب|أحصل|احصل|بحصل|آخد|get|obtain|unlock", RegexOptions.IgnoreCase), new(@"تحصل|الحصول|يباع|يشترى|تشتري|مكاف|المكان|يستبدل|تبادل|drop|obtain|buy|sold|reward|locat|purchas|trade|exchang|remembrance|found", RegexOptions.IgnoreCase)),
         (new(@"مهمة|كويست|quest|mission|خطوات", RegexOptions.IgnoreCase), new(@"الخطوات|خطوة|^\d+|ثم|بعدها|step", RegexOptions.IgnoreCase)),
         (new(@"بيعمل|فايد|استعم|بستخدم|use|does", RegexOptions.IgnoreCase), new(@"الاستعمال|يزيد|يعطي|تأثير|effect|increase|grants", RegexOptions.IgnoreCase)),
     };
 
-    static readonly Regex Head = new(@"^(المكان|نقاط الضعف|المقاومة|كيف تتغلب عليه|كيف تحصل عليه|الخطوات|المكافأة|الاستعمال|معلومات|باختصار|تنبيه)\s*:|^## ", RegexOptions.Compiled);
+    static readonly Regex Head = new(@"^(المكان|نقاط الضعف|المقاومة|كيف تتغلب عليه|كيف تحصل عليه|الخطوات|المكافأة|الاستعمال|معلومات|باختصار|تنبيه|الحالات|محصّن من|نقاط الحياة)\s*:|^## ", RegexOptions.Compiled);
     public static bool Label(string line) => Head.IsMatch(line);
 
-    static readonly Regex Minor = new(@"^(الجنس|المؤدي|الممثل|الصوت|القصة|va|creator|dlc|عدد المطلوبين|رقم|الإصدار|gender|voice|patch|id)[^:]{0,20}:", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    static readonly Regex Minor = new(@"^(japanese|fp cost|weight|sell price|الجنس|المؤدي|الممثل|الصوت|القصة|va|creator|dlc|عدد المطلوبين|رقم|الإصدار|gender|voice|patch|id)[^:]{0,20}:", RegexOptions.IgnoreCase | RegexOptions.Compiled);
     static readonly Regex Who = new(@"^[^:]{2,45}\s(هو|هي|is an?|is the)\s", RegexOptions.IgnoreCase | RegexOptions.Compiled);
     /// <summary>"X is a boss in…": the question already knew that.</summary>
     public static bool Intro(string line) => Who.IsMatch(line);
@@ -781,16 +836,29 @@ public static partial class GameAssistant
     }
 
     /// <summary>The answer from what's saved on this PC: nothing is sent anywhere. Throws a readable reason when there's none.</summary>
-    static string FromBook(GameBook book, AiTurn asked, AiRun run)
+    internal static string FromBook(GameBook book, AiTurn asked, AiRun run)
     {
         run.Offline = true;
         string? place = run.Place;
         if (place == null && asked.Image != null && BookWords.Of(asked.Text).Count == 0 && book.Spot(ScreenText.Read(asked.Image)) is { Length: > 0 } seen) place = seen;
         place ??= run.Memory?.Place;
+        if (run.Place == null && Placed(book, BookWords.Of(asked.Text).Count == 0 && place != null ? asked.Text + " " + place : asked.Text, run) is { } spot) return spot;
         if (book.Answer(run.Place != null ? "كيف اغلب " + run.Place : asked.Text, place, run) is { } answer) return answer;
         throw new InvalidOperationException(BookWords.Of(asked.Text).Count == 0
             ? Tr("ما عرفت وين انت من الصورة. اكتبلي اسم الزعيم أو المكان أو الغرض.")
             : Tr("ما لقيتها بالمعلومات المحفوظة. جرّب اكتب الاسم متل ما هو باللعبة."));
+    }
+
+    /// <summary>"Where is…", "how many bosses…": answered from the list of the game's places, and pointed at on its map. Null when it's another question.</summary>
+    static string? Placed(GameBook book, string question, AiRun run)
+    {
+        if (GamePlaces.In(book.Dir) is not { } places || places.Find(question, book.NamesFor) is not { } found) return null;
+        MapPointer.Wanted = (book.Dir, found);
+        run.Exact = places.Facts(found);
+        string say = places.Say(found);
+        // What the pages add to it: how to get in there, what to do for it.
+        if (found.Name != null && book.HowTo(found.Name, run) is { Length: > 0 } more) say = say.Replace("\n\n🗺", "\n\n" + more + "\n\n🗺");
+        return say;
     }
 
     static readonly System.Collections.Concurrent.ConcurrentDictionary<string, DateTime> _bookResting = new();

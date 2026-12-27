@@ -19,6 +19,8 @@ public sealed class AiRun
     public AiClip? Clip;
     /// <summary>Where the player is, when that's known for sure (the companion asks about it).</summary>
     public string? Place;
+    /// <summary>Where things are, from the game's own list: goes along with the question.</summary>
+    public string? Exact;
     /// <summary>Answered from what's saved on this PC.</summary>
     public bool Offline;
 

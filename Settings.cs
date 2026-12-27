@@ -123,6 +123,10 @@ public sealed class Settings
     public bool AiSmall { get; set; } = true;
     /// <summary>Answers only from the game's saved pages; nothing goes to Google.</summary>
     public bool AiOffline { get; set; }
+    /// <summary>Points at things on the game's own map when it's open (games whose places are known).</summary>
+    public bool AiMap { get; set; } = true;
+    /// <summary>Which kinds of things it shows there.</summary>
+    public List<string> AiMapShow { get; set; } = new(GamePlaces.Usual);
     /// <summary>Questions can be spoken. Off at first: with loudspeakers the microphone mostly hears the game.</summary>
     public bool AiMic { get; set; }
     /// <summary>Game → its Fandom wiki host, found once and remembered (or set by hand).</summary>

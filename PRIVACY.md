@@ -13,11 +13,14 @@ This program will not transfer any information to other networked systems unless
 | What you say | Only if you switch the microphone on (off at first), and only while you hold the assistant's shortcut or press its microphone button; not kept on your PC | Google Gemini |
 | What to look up for your question (the game's name and a few words) | Only when the assistant needs it to answer, or V sees you stuck | Fandom, DuckDuckGo and the pages it finds, YouTube |
 | The name of a game you save for playing offline | Only when you save it | Fandom, Steam, Stack Exchange |
+| A request for the pictures of a game's map | Only when you press "Download the map pictures" | Fandom |
 | The saved pages' text, to be translated into Arabic | Only for a game you save, with your own key; pictures of your screen aren't part of it | Google Gemini |
 | Speed test (empty data) | Only when you start it | Cloudflare |
 | The city's name, or an approximate location if you press "Find my location" | Only when you set up prayer times | Open-Meteo, BigDataCloud, GeoJS |
 | The secret phone link | Only when you switch it on | Cloudflare |
 | A game's number, to learn its name | Once per game, only if the name isn't on your PC | Steam |
+
+To point at things on the game's own map, Vitrio looks at the screen while a game it knows is in front: one small spot, and the map itself when it's open. These pictures are compared on your PC, not saved and not sent. It can be switched off.
 
 When the assistant is set to offline, questions and pictures stay on your PC: the words on the screen are read by Windows itself.
 

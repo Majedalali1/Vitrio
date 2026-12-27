@@ -99,6 +99,36 @@ public partial class ControlPanel
         _bookClock = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.5) };
         _bookClock.Tick += (_, _) => { if (!IsLoaded) _bookClock?.Stop(); else if (box.IsVisible && shown != BookKeeper.Version) Fill(); };
         _bookClock.Start();
+
+        // On the game's own map.
+        box.Children.Add(new TextBlock { Text = Tr("على خريطة اللعبة"), FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 20, 0, 2) });
+        box.Children.Add(new TextBlock
+        {
+            Text = Tr("افتح الخريطة جوا اللعبة، وبيبين عليها وين كل شي. وإذا سألت «وين…» بيحط دائرة خضرا عليه. بيتعرف على الخريطة من صورة الشاشة بس، وما بيلمس ملفات اللعبة ولا ذاكرتها. هلق للعبة ELDEN RING."),
+            Style = (Style)FindResource("DimText"), TextWrapping = TextWrapping.Wrap,
+        });
+        var kinds = new WrapPanel { Margin = new Thickness(0, 8, 0, 0), IsEnabled = S.AiMap };
+        var on = Switch(Tr("أشّر على خريطة اللعبة"), S.AiMap, v => { S.AiMap = v; kinds.IsEnabled = v; S.Save(); });
+        on.Margin = new Thickness(0, 10, 0, 0);
+        box.Children.Add(on);
+        foreach (var g in GamePlaces.Groups)
+        {
+            var group = g;
+            var label = new StackPanel { Orientation = Orientation.Horizontal };
+            label.Children.Add(new System.Windows.Shapes.Ellipse { Width = 9, Height = 9, Margin = new Thickness(0, 0, 7, 0), VerticalAlignment = VerticalAlignment.Center, Fill = new SolidColorBrush((Color)ColorConverter.ConvertFromString(g.Color)) });
+            label.Children.Add(new TextBlock { Text = g.Label, VerticalAlignment = VerticalAlignment.Center, Foreground = (Brush)FindResource("Text") });
+            var tick = new CheckBox { Style = (Style)FindResource("Tick"), IsChecked = S.AiMapShow.Contains(g.Key), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 9, 0) };
+            System.Windows.Automation.AutomationProperties.SetName(tick, g.Label);
+            tick.Click += (_, _) => { S.AiMapShow = S.AiMapShow.Where(k => k != group.Key).Concat(tick.IsChecked == true ? new[] { group.Key } : Array.Empty<string>()).ToList(); S.Save(); };
+            label.Children.Insert(0, tick);
+            label.Background = Brushes.Transparent;
+            label.Cursor = System.Windows.Input.Cursors.Hand;
+            label.Margin = new Thickness(0, 5, 0, 5);
+            label.Width = 190;
+            label.MouseLeftButtonUp += (_, _) => { tick.IsChecked = tick.IsChecked != true; tick.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent)); };
+            kinds.Children.Add(label);
+        }
+        box.Children.Add(kinds);
         return box;
     }
 
@@ -120,6 +150,12 @@ public partial class ControlPanel
             await BookKeeper.Delete(b.Dir);
         }));
         if (!done) row.Children.Add(i.Wanted ? Small(Tr("وقّف"), () => BookKeeper.Leave(b.Dir)) : Small(Tr("كمّل"), () => { BookKeeper.Want(b); return Task.CompletedTask; }));
+        bool maps = BookPack.MapsMissing(b.Dir).Count > 0;
+        if (maps) row.Children.Add(Small(Tr("نزّل صور الخريطة"), async () =>
+        {
+            try { await BookPack.FetchMaps(b.Dir, i.Host); }
+            catch (Exception e) when (e is System.Net.Http.HttpRequestException or TaskCanceledException or System.IO.IOException or System.IO.InvalidDataException or NotSupportedException) { App.Note(e); MessageBox.Show(this, Tr("ما زبط التنزيل. تأكد من النت وجرّب مرة تانية."), "Vitrio"); }
+        }));
         var text = new StackPanel();
         text.Children.Add(new TextBlock { Text = i.Game, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
         string state;
@@ -133,6 +169,7 @@ public partial class ControlPanel
             (state, part) = (Tf($"بالعربي: {i.Cards} من {i.Pages} صفحة  ·  {SaveBackups.Size(b.Size)}") + about, 0.15 + 0.85 * i.Cards / Math.Max(1, i.Pages));
         }
         text.Children.Add(new TextBlock { Text = state, Style = (Style)FindResource("DimText"), TextWrapping = TextWrapping.Wrap });
+        if (maps) text.Children.Add(new TextBlock { Text = Tr("ليأشّرلك على الخريطة بدو صورتها من الويكي مرة وحدة (حوالي 28 ميجا)."), Style = (Style)FindResource("DimText"), TextWrapping = TextWrapping.Wrap });
         if (!done)
         {
             string why = now || i.Wanted && BookKeeper.Said != "" ? BookKeeper.Said : i.Wanted ? Tr("بالدور.") : Tr("واقف. اللي تنزّل فيك تستعمله من هلق.");

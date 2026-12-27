@@ -34,6 +34,9 @@
     <Resource Include="Assets/scenes/*.jpg" />
     <EmbeddedResource Include="Scenes/*.hlsl" LogicalName="scene/%(Filename)%(Extension)" />
     <EmbeddedResource Include="Languages/*.json" LogicalName="lang/%(Filename)%(Extension)" />
+    <!-- Books that come with the program. -p:BookPack=<file>: another one instead, for a copy that isn't given away. -->
+    <EmbeddedResource Include="Assets/books/*.vbook" LogicalName="book/%(Filename)%(Extension)" Condition="'$(BookPack)' == ''" />
+    <EmbeddedResource Include="$(BookPack)" LogicalName="book/%(Filename)%(Extension)" Condition="'$(BookPack)' != ''" />
     <None Remove="tools/**" />
   </ItemGroup>
 

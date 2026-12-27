@@ -356,6 +356,7 @@ For UI work without UAC (no CPU temps / FPS), build with `-p:NoAdmin=true`; `Vit
 - [Microsoft.Diagnostics.Tracing.TraceEvent](https://github.com/microsoft/perfview) — MIT
 - [PawnIO](https://pawnio.eu) — CPU sensor driver (installed separately)
 - [QRCoder](https://github.com/codebude/QRCoder) — MIT
+- The ELDEN RING book that comes with it: pages from the [Elden Ring Wiki on Fandom](https://eldenring.fandom.com) (CC BY-SA 3.0), questions from [Arqade](https://gaming.stackexchange.com) and [Wikipedia](https://en.wikipedia.org/wiki/Elden_Ring) (CC BY-SA 4.0), shortened and put into Arabic by machine and under the same licence; places from [MapForGoblins](https://github.com/VirusAlex/ERR-MapForGoblins-DLL), Goblin-ERR, [EldenRing_MapInteractive](https://github.com/CreateDDy/EldenRing_MapInteractive) and [Elden-Ring-Automatic-Checklist](https://github.com/CyberGiant7/Elden-Ring-Automatic-Checklist) (MIT). The notices are in the book's `SOURCES.txt`. ELDEN RING belongs to FromSoftware and Bandai Namco, who have nothing to do with Vitrio
 - The wallpaper "City above the clouds" is drawn from scratch by Vitrio's own code, after the look of a clip shared by @toggleops
 - Speed test uses Cloudflare's public endpoints (speed.cloudflare.com)
 - Remote phone link uses [cloudflared](https://github.com/cloudflare/cloudflared) (Apache-2.0), downloaded from Cloudflare's GitHub releases and checked against its published SHA-256 the first time you switch it on

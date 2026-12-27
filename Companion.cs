@@ -266,9 +266,16 @@ public sealed class Companion
     }
 
     /// <summary>A right click on it.</summary>
-    void Menu() => Tell(_paused ? Tr("عم ارتاح. بدك ارجع اتفرج معك؟") : Tr("شو بدك اعمل؟"), null, 9,
-        (_paused ? Tr("اتفرج معي") : Tr("وقّف فرجة"), () => { _paused = !_paused; _next = Later(TimeSpan.FromSeconds(3)); Settle(); }),
-        (Tr("خبّي حالك"), () => { _hiddenIn = _pid; Leave(); }));
+    void Menu()
+    {
+        var all = new List<(string, Action)>
+        {
+            (_paused ? Tr("اتفرج معي") : Tr("وقّف فرجة"), () => { _paused = !_paused; _next = Later(TimeSpan.FromSeconds(3)); Settle(); }),
+            (Tr("خبّي حالك"), () => { _hiddenIn = _pid; Leave(); }),
+        };
+        if (MapPointer.Wanted != null) all.Add((Tr("شيل الدائرة عن الخريطة"), () => MapPointer.Wanted = null));
+        Tell(_paused ? Tr("عم ارتاح. بدك ارجع اتفرج معك؟") : Tr("شو بدك اعمل؟"), null, 9, all.ToArray());
+    }
 
     /// <summary>The settings changed: come back if it was sent away.</summary>
     public void Changed() { _hiddenIn = 0; if (!_s.AiBuddy) Leave(); else _win?.Size(_s.AiBuddySize); }

@@ -270,7 +270,7 @@ public partial class App : Application, IHudHost
         if (wp >= 0 && wp + 1 < e.Args.Length && int.TryParse(e.Args[wp + 1], out int oldPid))
             try { using var old = Process.GetProcessById(oldPid); old.WaitForExit(15000); } catch { }
 
-        string[] testModes = { "--drivertest", "--behindtest", "--smoothtest", "--shots", "--nettest", "--boosttest", "--dualtest", "--phonetest", "--updatetest", "--dltest", "--remotetest", "--ctltest", "--battest", "--welcometest", "--widgetshots", "--panelshots", "--stresstest", "--scantest", "--aitest", "--chattest", "--themetest", "--backuptest", "--wallbench", "--walltest", "--walllive", "--walljobs", "--wallmake", "--greettest", "--greetlive", "--filmtest", "--wallfilm", "--glasstest", "--docshots", "--praytest", "--reporttest", "--buddytest", "--booktest" };
+        string[] testModes = { "--drivertest", "--behindtest", "--smoothtest", "--shots", "--nettest", "--boosttest", "--dualtest", "--phonetest", "--updatetest", "--dltest", "--remotetest", "--ctltest", "--battest", "--welcometest", "--widgetshots", "--panelshots", "--stresstest", "--scantest", "--aitest", "--chattest", "--themetest", "--backuptest", "--wallbench", "--walltest", "--walllive", "--walljobs", "--wallmake", "--greettest", "--greetlive", "--filmtest", "--wallfilm", "--glasstest", "--docshots", "--praytest", "--reporttest", "--buddytest", "--booktest", "--maptest" };
         string? testMode = e.Args.FirstOrDefault(testModes.Contains);
         bool testRun = testMode != null;
         _testRun = testRun;
@@ -656,6 +656,8 @@ public partial class App : Application, IHudHost
         if (bdt >= 0 && bdt + 1 < e.Args.Length) { _timer.Stop(); Settings.NoSave = true; _ = BuddyTest(e.Args[bdt + 1]); return; }
         int book = Array.IndexOf(e.Args, "--booktest");
         if (book >= 0 && book + 4 < e.Args.Length) { _timer.Stop(); Settings.NoSave = true; _ = BookTest(e.Args[book + 1], e.Args[book + 2], int.Parse(e.Args[book + 3]), int.Parse(e.Args[book + 4]), e.Args.Skip(book + 5).ToArray()); return; }
+        int mpt = Array.IndexOf(e.Args, "--maptest");
+        if (mpt >= 0 && mpt + 2 < e.Args.Length) { _timer.Stop(); Settings.NoSave = true; _ = MapTest(e.Args[mpt + 1], e.Args[mpt + 2], e.Args.Skip(mpt + 3).ToArray()); return; }
         int at = Array.IndexOf(e.Args, "--aitest");
         if (at >= 0 && at + 3 < e.Args.Length) { AiTest(e.Args[at + 1], e.Args[at + 2], e.Args[at + 3], at + 4 < e.Args.Length ? e.Args[at + 4] : null); return; }
         int bt = Array.IndexOf(e.Args, "--boosttest");
@@ -806,6 +808,7 @@ public partial class App : Application, IHudHost
         Step("companion");
         if (!_testRun) BookKeeper.Tick(_settings, () => GameRunning);
         if (!_testRun) (_companion ??= new Companion(this, _settings)).Tick(_fg, _assistant != null);
+        if (!_testRun) (_map ??= new MapPointer(_settings)).Tick(_fg, GameOf);
         Step("game server");
         UpdateGameServer();
         if (_fg.IsGame) _walls!.Tell(_fg.Pid, string.IsNullOrWhiteSpace(_fg.Title) ? _fg.ProcName : _fg.Title);
@@ -1065,6 +1068,7 @@ public partial class App : Application, IHudHost
     }
 
     Companion? _companion;
+    MapPointer? _map;
 
     /// <summary>The name a window's chat goes by: the game's name, or the program's for anything else, whose titles change all the time.</summary>
     public (string Name, string Exe, bool IsGame) GameOf(IntPtr hwnd)
@@ -2473,9 +2477,213 @@ public partial class App : Application, IHudHost
             v.Stop();
         }
 
+        // A book that comes with the program, and the places in it
+        MemoryStream Pack(string version, params (string Name, string Text)[] files)
+        {
+            var to = new MemoryStream();
+            using (var zip = new System.IO.Compression.ZipArchive(to, System.IO.Compression.ZipArchiveMode.Create, true))
+                foreach (var (name, body) in files.Append(("pack.txt", version))) { using var w = new StreamWriter(zip.CreateEntry(name).Open()); w.Write(body); }
+            to.Position = 0;
+            return to;
+        }
+        const string Page1 = "{\"U\":\"https://x.fandom.com/wiki/A\",\"T\":\"Tall Knight\",\"K\":\"wiki\",\"X\":\"A tall knight.\",\"R\":20}", Page2 = "{\"U\":\"https://x.fandom.com/wiki/B\",\"T\":\"Moon Sword\",\"K\":\"wiki\",\"X\":\"A sword.\",\"R\":20}";
+        const string Card1 = "{\"U\":\"https://x.fandom.com/wiki/A\",\"T\":\"الفارس الطويل (Tall Knight)\",\"K\":\"wiki\",\"N\":[\"الفارس الطويل\",\"Tall Knight\"],\"X\":\"باختصار: فارس طويل.\\nنقاط الضعف: النار (Fire) بيوجعه 20% زيادة.\\nالمقاومة: البرق.\"}";
+        const string Info = "{\"Game\":\"Packed Game\",\"Exe\":\"packed\",\"Host\":\"x.fandom.com\",\"WikiDone\":true,\"GuidesDone\":true,\"AnswersDone\":true,\"Pages\":2,\"Cards\":1}";
+        const string Spots = "[\"WorldBosses\",\"Tall Knight\",\"Old Cave\",\"\",\"s\",1000,1000,1,\"Limgrave\",\"Cave Gate\"]\n[\"WorldBosses\",\"Tall Knight\",\"\",\"\",\"s\",3000,1000,0,\"Caelid\",\"Red Rock\"]\n[\"EquipArmaments\",\"Moon Sword\",\"Old Cave\",\"Tall Knight\",\"s\",1000,1000,1,\"Limgrave\",\"Cave Gate\"]\n[\"EquipArmaments\",\"Blade of Mercy\",\"\",\"\",\"u\",50,60,0,\"Siofra River\",\"Well\"]\n";
+        string packed = Path.Combine(GameBook.Root, "packed-game");
+        BookPack.Unpack(Pack("1", ("pages.jsonl", Page1 + "\n"), ("arabic.jsonl", Card1 + "\n"), ("places.jsonl", Spots), ("book.json", Info)), "packed-game");
+        Check("a book that comes along is there", GameBook.Of("Packed Game", "packed") is { Info.Pages: 2 });
+        File.AppendAllText(Path.Combine(packed, "pages.jsonl"), "{\"U\":\"https://x.fandom.com/wiki/Mine\",\"T\":\"Mine\",\"K\":\"wiki\",\"X\":\"Mine.\",\"R\":5}\n");
+        BookPack.Unpack(Pack("2", ("pages.jsonl", Page1 + "\n" + Page2 + "\n"), ("arabic.jsonl", Card1 + "\n"), ("places.jsonl", Spots), ("book.json", Info)), "packed-game");
+        var links = File.ReadLines(Path.Combine(packed, "pages.jsonl")).Where(l => l.Length > 2).ToList();
+        Check("a newer one adds what's missing and keeps the rest", links.Count == 3 && links.Any(l => l.Contains("/Mine")) && links.Any(l => l.Contains("/B")) && GameBook.Open(packed)!.Info is { Pages: 3, Cards: 1 });
+        async Task<string> Packed(string q) { run = new AiRun(); s.AiOffline = true; try { return await Task.Run(() => GameAssistant.Ask(s, "Packed Game", "packed", new List<AiTurn> { new() { User = true, Text = q } }, "full", _ => { }, _ => { }, default, run)); } catch (Exception e) { return "✗ " + e.Message; } finally { s.AiOffline = false; } }
+        MapPointer.Wanted = null;
+        string at = await Packed("وين سيف Moon Sword");
+        Check("where a thing is: " + at.Replace("\n", " / "), at.Contains("Old Cave") && at.Contains("Tall Knight") && MapPointer.Wanted?.What.Name == "Moon Sword");
+        at = await Packed("وين الفارس الطويل");
+        Check("where, by its Arabic name, and what it can't stand", at.Contains("Old Cave") && at.Contains("Caelid") && at.Contains("النار"));
+        at = await Packed("كم زعيم باللعبة");
+        Check("how many bosses", at.Contains("2 ") && at.Contains("1 "));
+        at = await Packed("كم زعيم بكايليد");
+        Check("how many in one region", at.Contains("Red Rock") && !at.Contains("Old Cave"));
+        at = await Packed("شو نقطة ضعف الفارس الطويل");
+        Check("a weak point comes from the page", at.Contains("النار") && at.Contains("البرق"));
+        at = await Packed("كيف بجيب Blasphemous Blade");
+        Check("another blade isn't it", !at.Contains("Mercy"));
+        MapPointer.Wanted = null;
+        await BookKeeper.Delete(packed);
+        Check("deleted with its places", !File.Exists(Path.Combine(packed, "places.jsonl")) && !File.Exists(Path.Combine(packed, "pack.txt")));
+        File.WriteAllText(packed + ".removed", "");
+        BookPack.Unpack(Pack("3", ("pages.jsonl", Page1), ("book.json", Info)), "packed-game");
+        Check("one that was deleted stays away", !File.Exists(Path.Combine(packed, "book.json")));
+
         File.WriteAllText(Path.Combine(other.Dir, "mine.txt"), "x");
         await BookKeeper.Delete(other.Dir);
         Check("delete takes only its own files", GameBook.Open(other.Dir) == null && File.Exists(Path.Combine(other.Dir, "mine.txt")) && !File.Exists(Path.Combine(other.Dir, "pages.jsonl")) && GameBook.Of("Test Game", "test") != null);
+    }
+
+    /// <summary>
+    /// Finds pictures of an open game map on the saved map and draws the pins on them ("picture" or "picture?question"),
+    /// answers "q:question" from the places; "live:picture" shows the picture in a window and lets the pointer work on it.
+    /// </summary>
+    async Task MapTest(string dir, string outDir, string[] what)
+    {
+        Directory.CreateDirectory(outDir);
+        var log = new System.Text.StringBuilder();
+        void L(string x) { lock (log) { log.AppendLine(x); File.WriteAllText(Path.Combine(outDir, "map.txt"), log.ToString()); } }
+        try
+        {
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            BookPack.Ready();
+            var places = GamePlaces.In(dir);
+            L($"places: {places?.All.Count} in {sw.ElapsedMilliseconds} ms");
+            var book = GameBook.Open(dir);
+            var info = MapInfo.In(dir)!;
+            MapFinder? finder = null;
+            int no = 0;
+            foreach (var w in what)
+            {
+                if (w.StartsWith("q:"))
+                {
+                    sw.Restart();
+                    var f = places!.Find(w[2..], q => book?.NamesFor(q) ?? Array.Empty<string>());
+                    L($"\n=== {w[2..]}  ({sw.Elapsed.TotalMilliseconds:0.0} ms)\n{(f == null ? "—" : places.Say(f))}");
+                    continue;
+                }
+                if (w == "fetch") // the map's pictures from the wiki, as in the public version
+                {
+                    sw.Restart();
+                    await BookPack.FetchMaps(dir, book!.Info.Host);
+                    L($"fetched in {sw.Elapsed.TotalSeconds:0} s, still missing {BookPack.MapsMissing(dir).Count}, most memory {System.Diagnostics.Process.GetCurrentProcess().PeakWorkingSet64 / 1048576} MB");
+                    continue;
+                }
+                if (w.StartsWith("live:")) { await MapLive(dir, w[5..], places!, L); continue; }
+                if (finder == null)
+                {
+                    long before = GC.GetTotalMemory(true);
+                    sw.Restart();
+                    finder = await Task.Run(() => MapFinder.Load(dir, info))!;
+                    L($"map pictures ready in {sw.ElapsedMilliseconds} ms, {(GC.GetTotalMemory(true) - before) / 1048576} MB");
+                }
+                var parts = w.Split('?', 2);
+                using var pic = new System.Drawing.Bitmap(parts[0]);
+                byte[] Small(int x, int y, int fw, int fh, int tw, int th)
+                {
+                    using var s = new System.Drawing.Bitmap(tw, th, System.Drawing.Imaging.PixelFormat.Format32bppRgb);
+                    using (var g = System.Drawing.Graphics.FromImage(s)) { g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBilinear; g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.Half; g.DrawImage(pic, new System.Drawing.Rectangle(0, 0, tw, th), new System.Drawing.Rectangle(x, y, fw, fh), System.Drawing.GraphicsUnit.Pixel); }
+                    var d = s.LockBits(new(0, 0, tw, th), System.Drawing.Imaging.ImageLockMode.ReadOnly, s.PixelFormat);
+                    var px = new byte[tw * th * 4];
+                    System.Runtime.InteropServices.Marshal.Copy(d.Scan0, px, 0, px.Length);
+                    s.UnlockBits(d);
+                    return MapFinder.Grey(px, tw * th);
+                }
+                double k = pic.Width / 1920.0;
+                var shot = Small(0, 0, pic.Width, pic.Height, MapFinder.W, MapFinder.H);
+                double sign = MapFinder.Alike(Small((int)(info.Sign!.X * k), (int)(info.Sign.Y * k), (int)(info.Sign.Side * k), (int)(info.Sign.Side * k), 24, 24), Convert.FromBase64String(info.Sign.Look));
+                finder.Zoom = 0;
+                sw.Restart();
+                var cold = await Task.Run(() => finder.Find(shot));
+                double t1 = sw.Elapsed.TotalMilliseconds;
+                finder.Zoom = 2.25;
+                sw.Restart();
+                var warm = await Task.Run(() => finder.Find(shot, false));
+                double t2 = sw.Elapsed.TotalMilliseconds, t3 = 0;
+                if (warm is { } v0) { sw.Restart(); await Task.Run(() => finder.Follow(shot, v0 with { X = v0.X + 40, Y = v0.Y - 25 })); t3 = sw.Elapsed.TotalMilliseconds; }
+                string Of(MapView? v) => v is { } n ? $"{n.Sheet.Layer} x={n.X:0.0} y={n.Y:0.0} zoom={n.Zoom:0.000} fit={n.Score:0.00}" : $"not found (best {finder.Best:0.00})";
+                L($"{Path.GetFileName(parts[0])}: sign {sign:0.00}; from nothing: {Of(cold)} {t1:0} ms; usual zoom: {Of(warm)} {t2:0} ms; following {t3:0} ms");
+                if (cold is not { } view) continue;
+                var f2 = parts.Length > 1 ? places!.Find(parts[1]) : null;
+                var face = new MapFace { Width = 1920, Height = 1080 };
+                face.Set(places!, view, f2, _settings.AiMapShow, true);
+                var all = new System.Windows.Controls.Grid { Width = 1920, Height = 1080, FlowDirection = FlowDirection.LeftToRight };
+                all.Children.Add(new System.Windows.Controls.Image { Source = new System.Windows.Media.Imaging.BitmapImage(new Uri(Path.GetFullPath(parts[0]))), Stretch = System.Windows.Media.Stretch.Fill });
+                all.Children.Add(face);
+                all.Measure(new Size(1920, 1080));
+                all.Arrange(new Rect(0, 0, 1920, 1080));
+                all.UpdateLayout();
+                var img = new System.Windows.Media.Imaging.RenderTargetBitmap(1920, 1080, 96, 96, System.Windows.Media.PixelFormats.Pbgra32);
+                img.Render(all);
+                var png = new System.Windows.Media.Imaging.PngBitmapEncoder();
+                png.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(img));
+                using (var to = File.Create(Path.Combine(outDir, $"map-{no++}.png"))) png.Save(to);
+                L($"   dots {face.Dots}, names {face.Names}");
+            }
+        }
+        catch (Exception e) { L(e.ToString()); }
+        Shutdown();
+    }
+
+    /// <summary>The whole pointer at work on a window that shows the picture as if it were the game, moves it, closes and opens the map.</summary>
+    async Task MapLive(string dir, string file, GamePlaces places, Action<string> L)
+    {
+        void Check(string what, bool ok, string more = "") => L((ok ? "ok     " : "WRONG  ") + what + (more == "" ? "" : "  (" + more + ")"));
+        using var pic = new System.Drawing.Bitmap(file);
+        using var game = new System.Windows.Forms.Form { FormBorderStyle = System.Windows.Forms.FormBorderStyle.None, StartPosition = System.Windows.Forms.FormStartPosition.Manual, Bounds = new System.Drawing.Rectangle(0, 0, 960, 540), TopMost = true, ShowInTaskbar = false };
+        typeof(System.Windows.Forms.Control).GetProperty("DoubleBuffered", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.SetValue(game, true);
+        bool open = false;
+        int dx = 0;
+        game.Paint += (_, p) =>
+        {
+            var g = p.Graphics;
+            g.Clear(System.Drawing.Color.FromArgb(40, 60, 50));
+            if (!open) { g.FillRectangle(System.Drawing.Brushes.DimGray, 300, 200, 200, 120); return; }
+            float k = pic.Width / 960f;
+            g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBilinear;
+            g.DrawImage(pic, new System.Drawing.RectangleF(-dx, 0, 960, 540), new System.Drawing.RectangleF(0, 0, pic.Width, pic.Height), System.Drawing.GraphicsUnit.Pixel);
+            foreach (var r in new[] { new System.Drawing.RectangleF(865, 10, 80, 85), new System.Drawing.RectangleF(800, 365, 160, 175) }) // the compass and the disk don't move with the map
+                g.DrawImage(pic, r, new System.Drawing.RectangleF(r.X * k, r.Y * k, r.Width * k, r.Height * k), System.Drawing.GraphicsUnit.Pixel);
+        };
+        game.Show();
+        var old = MapPointer.Front;
+        var seen = new List<string>();
+        MapPointer.Front = () => game.Handle;
+        MapPointer.Trace = x => { lock (seen) seen.Add(x); };
+        var m = new MapPointer(new Settings());
+        var fg = new ForegroundInfo(Environment.ProcessId, "eldenring", "ELDEN RING", new Native.RECT { Left = 0, Top = 0, Right = 960, Bottom = 540 }, true, true);
+        async Task Wait(double seconds, Func<bool>? until = null)
+        {
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            for (int i = 0; sw.Elapsed.TotalSeconds < seconds && until?.Invoke() != true; i++) { if (i % 20 == 0) m.Tick(fg, _ => ("ELDEN RING", "eldenring", true)); await Task.Delay(50); }
+        }
+        int Looks() { lock (seen) return seen.Count; }
+        var me = System.Diagnostics.Process.GetCurrentProcess();
+        TimeSpan Cpu() { me.Refresh(); return me.TotalProcessorTime; }
+
+        await Wait(3);
+        Check("nothing drawn while the map is closed", m.Pins?.IsVisible != true && Looks() == 0);
+        var from = Cpu(); await Wait(5); double closed = (Cpu() - from).TotalMilliseconds / 50;
+        L($"       closed: {closed:0.0}% of one core");
+        open = true; game.Invalidate();
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        await Wait(9, () => m.Pins is { IsVisible: true, Face.Dots: > 0 });
+        Check("the map is open: pins", m.Pins is { IsVisible: true } p1 && p1.Face.Dots > 0, $"{clock.ElapsedMilliseconds} ms, {m.Pins?.Face.Dots} dots");
+        await Wait(1.5);
+        Check("names when it stands still", m.Pins?.Face.Names > 0, $"{m.Pins?.Face.Names}");
+        int looks = Looks(); from = Cpu(); await Wait(4);
+        Check("its own drawing doesn't disturb it", Looks() - looks < 4 && m.Pins?.Face.Names > 0, $"{Looks() - looks} looks, {(Cpu() - from).TotalMilliseconds / 40:0.0}% of one core");
+        looks = Looks(); from = Cpu();
+        for (int i = 0; i < 40; i++) { dx += 4; game.Invalidate(); await Task.Delay(33); }
+        L($"       moving: {Looks() - looks} looks in 1.3 s, {(Cpu() - from).TotalMilliseconds / 13.2:0}% of one core");
+        await Wait(1.2);
+        string last; lock (seen) last = seen[^1];
+        Check("follows when it's moved", m.Pins is { IsVisible: true } && !last.Contains("not found"), last);
+        MapPointer.Wanted = (dir, places.Find("وين Moonveil")!);
+        await Wait(1);
+        Check("still there with something asked for", m.Pins is { IsVisible: true });
+        MapPointer.Wanted = null;
+        open = false; game.Invalidate();
+        clock.Restart(); await Wait(4, () => m.Pins?.IsVisible != true);
+        Check("gone when the map closes", m.Pins?.IsVisible != true, $"{clock.ElapsedMilliseconds} ms");
+        dx = 0; open = true; game.Invalidate();
+        clock.Restart(); await Wait(6, () => m.Pins?.IsVisible == true);
+        Check("back when it opens again", m.Pins?.IsVisible == true, $"{clock.ElapsedMilliseconds} ms");
+        fg = fg with { IsGame = false };
+        await Wait(3, () => m.Pins?.IsVisible != true);
+        Check("gone when another window is in front", m.Pins?.IsVisible != true);
+        lock (seen) foreach (var x in seen.Take(6)) L("       " + x);
+        m.Leave();
+        MapPointer.Front = old; MapPointer.Trace = null;
     }
 
     async Task BookTest(string outFile, string game, int pages, int lots, string[] questions)
@@ -2538,7 +2746,9 @@ public partial class App : Application, IHudHost
             {
                 sw.Restart();
                 var (ask, place) = q.Split('@') is { Length: 2 } two ? (two[0], two[1]) : (q, null);
-                string? a = b.Answer(ask, place, null);
+                string? a;
+                try { a = place != null ? b.Answer(ask, place, null) : GameAssistant.FromBook(b, new AiTurn { User = true, Text = ask }, new AiRun()); }
+                catch (InvalidOperationException) { a = null; }
                 L($"Q: {q}  ({sw.ElapsedMilliseconds} ms)\n{a ?? "(nothing)"}\n----");
             }
         }

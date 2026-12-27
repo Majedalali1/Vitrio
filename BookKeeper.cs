@@ -44,6 +44,7 @@ public static class BookKeeper
 
     static async Task Work(Settings s, Func<bool> game)
     {
+        BookPack.Ready();
         var next = GameBook.All().FirstOrDefault(b => b.Info.Wanted && !Done(b.Info));
         if (next == null) { _rest = DateTime.UtcNow.AddSeconds(5); return; }
         var stop = new CancellationTokenSource();

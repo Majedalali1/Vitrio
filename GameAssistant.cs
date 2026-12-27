@@ -223,7 +223,16 @@ public static partial class GameAssistant
             return saved;
         }
         var asked = chat[^1];
-        try { return await AskOnline(s, game, exeName, chat, spoiler, onText, onStatus, ct, run); }
+        // Where something is doesn't have to be looked up: it's known to the step, and the map can point at it.
+        if (book != null && run.Place == null) await Task.Run(() => Placed(book, asked.Text, run), ct);
+        try
+        {
+            string said = await AskOnline(s, game, exeName, chat, spoiler, onText, onStatus, ct, run);
+            if (run.Exact == null) return said;
+            string map = "\n\n" + Tr("🗺 افتح خريطة اللعبة وبأشّرلك.");
+            onText(map);
+            return said + map;
+        }
         catch (Exception e) when (book != null && e is InvalidOperationException or System.Net.Http.HttpRequestException)
         {
             // The connection went, or the free limit did: what's saved is still there.
@@ -241,6 +250,7 @@ public static partial class GameAssistant
     {
         string key = Key(s) ?? throw new InvalidOperationException(Tr("ما في مفتاح جيميناي. حطه من الإعدادات ← المساعد."));
         chat = Prepare(chat);
+        if (run.Exact is { } exact) { var q = chat[^1]; chat[^1] = new AiTurn { User = true, When = q.When, Image = q.Image, Text = q.Text + "\n\n" + exact }; }
         // The player's own walkthrough comes first: it shows this very place.
         bool known = false;
         if (run.Memory?.Guide is { Videos.Count: > 0 } guide && await AskGuide(key, game, guide, chat, run, onStatus, ct) is { } shown)
