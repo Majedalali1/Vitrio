@@ -39,6 +39,8 @@ public sealed class AssistantWindow : Window
     readonly Image _thumb = new() { Stretch = Stretch.UniformToFill };
     readonly Border _thumbBox;
     readonly WrapPanel _quick = new() { Margin = new Thickness(0, 8, 0, 0) };
+    readonly Button _fromGuide;
+    readonly Buddy _v = new(62);
     bool _canFocus;
     Window? _big;
     readonly List<Window> _rings = new();
@@ -88,14 +90,20 @@ public sealed class AssistantWindow : Window
 
         // Header
         var title = new StackPanel();
-        title.Children.Add(new TextBlock { Text = Tr("🎮 مساعد اللعب"), FontSize = 16, FontWeight = FontWeights.SemiBold });
+        title.VerticalAlignment = VerticalAlignment.Center;
+        title.Children.Add(new TextBlock { Text = Tr("V، رفيقك باللعب"), FontSize = 16, FontWeight = FontWeights.SemiBold });
         title.Children.Add(new TextBlock { Text = gameName, Foreground = R("Dim"), FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis });
         var close = new Button { Content = "✕", Style = (Style)Application.Current.FindResource("Btn"), Padding = new Thickness(10, 4, 10, 4), VerticalAlignment = VerticalAlignment.Top, ToolTip = Tr("سكّر (Esc)") };
         close.Click += (_, _) => Close();
         var head = new DockPanel();
         DockPanel.SetDock(close, Dock.Right);
         head.Children.Add(close);
+        _v.Margin = new Thickness(0, 0, 10, 0);
+        DockPanel.SetDock(_v, Dock.Left);
+        head.Children.Add(_v);
         head.Children.Add(title);
+        _v.Mood = BuddyMood.Wave;
+        _ = Rest(3000);
 
         // How much to give away
         var spoil = new UniformGrid { Columns = 3, Margin = new Thickness(0, 10, 0, 0) };
@@ -109,6 +117,18 @@ public sealed class AssistantWindow : Window
 
         var model = ModelPicker(_s);
         model.Margin = new Thickness(2, 8, 2, 0);
+
+        // Seldom changed, so out of the way: how much to give away, and the model.
+        var more = new StackPanel { Visibility = Visibility.Collapsed };
+        more.Children.Add(spoil);
+        more.Children.Add(model);
+        var gear = new Button { Content = "⚙", Style = (Style)Application.Current.FindResource("Btn"), Padding = new Thickness(10, 4, 10, 4), Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Top, ToolTip = Tr("كيف يجاوب") };
+        gear.Click += (_, _) => more.Visibility = more.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
+        DockPanel.SetDock(gear, Dock.Right);
+        head.Children.Insert(1, gear);
+
+        var guide = GuidePicker();
+        guide.Margin = new Thickness(2, 6, 2, 0);
 
         // The screenshot
         var reshoot = new Button { Content = Tr("📸 صورة جديدة"), Style = (Style)Application.Current.FindResource("Btn"), Padding = new Thickness(10, 4, 10, 4), Margin = new Thickness(6),
@@ -131,8 +151,12 @@ public sealed class AssistantWindow : Window
             b.Click += (_, _) => _ = Ask(q);
             _quick.Children.Add(b);
         }
+        _fromGuide = new Button { Content = Tr("🎬 شو عمل بالختمة هون؟"), Style = (Style)Application.Current.FindResource("Btn"), Padding = new Thickness(10, 5, 10, 5), Margin = new Thickness(0, 0, 6, 6) };
+        _fromGuide.Click += (_, _) => _ = Ask(Tr("دوّر بالختمة: شو عمل صاحبها بهالمكان؟"));
+        _quick.Children.Insert(0, _fromGuide);
+        ShowGuide();
         _input = new TextBox { MinHeight = 34, TextWrapping = TextWrapping.Wrap, AcceptsReturn = false, VerticalContentAlignment = VerticalAlignment.Center };
-        _input.PreviewMouseDown += (_, _) => TakeFocus();
+        _input.PreviewMouseDown += (_, _) => TakeFocus(_input);
         _input.TextChanged += (_, _) => { if (_cts != null) _send!.Content = _input.Text.Trim() == "" ? Tr("وقّف") : Tr("اسأل"); };
         _input.KeyDown += (_, e) => { if (e.Key == Key.Enter) { e.Handled = true; _ = AskTyped(); } };
         _send = new Button { Content = Tr("اسأل"), Style = (Style)Application.Current.FindResource("Primary"), Padding = new Thickness(14, 6, 14, 6), Margin = new Thickness(0, 0, 8, 0) };
@@ -149,13 +173,13 @@ public sealed class AssistantWindow : Window
 
         var root = new DockPanel();
         DockPanel.SetDock(head, Dock.Top);
-        DockPanel.SetDock(spoil, Dock.Top);
-        DockPanel.SetDock(model, Dock.Top);
+        DockPanel.SetDock(more, Dock.Top);
+        DockPanel.SetDock(guide, Dock.Top);
         DockPanel.SetDock(_thumbBox, Dock.Top);
         DockPanel.SetDock(bottom, Dock.Bottom);
         root.Children.Add(head);
-        root.Children.Add(spoil);
-        root.Children.Add(model);
+        root.Children.Add(more);
+        root.Children.Add(guide);
         root.Children.Add(_thumbBox);
         root.Children.Add(bottom);
         root.Children.Add(_scroll);
@@ -189,14 +213,122 @@ public sealed class AssistantWindow : Window
         NoActivate(this);
     }
 
-    void TakeFocus()
+    void TakeFocus(TextBox box)
     {
         if (_canFocus) return;
         _canFocus = true;
         var h = new WindowInteropHelper(this).Handle;
         SetWindowLongPtr(h, -20, (IntPtr)((long)GetWindowLongPtr(h, -20) & ~0x08000000L));
         Activate();
-        _input.Focus();
+        box.Focus();
+    }
+
+    void ShowGuide() => _fromGuide.Visibility = _saved.Guide is { Videos.Count: > 0 } ? Visibility.Visible : Visibility.Collapsed;
+
+    /// <summary>
+    /// "Walkthrough: … ▾": where the player gives a YouTube playlist (or one video) for this game. The assistant then
+    /// looks for the answer in there first.
+    /// </summary>
+    StackPanel GuidePicker()
+    {
+        var btn = (Style)Application.Current.FindResource("Btn");
+        var open = new Button { Style = btn, Padding = new Thickness(10, 5, 10, 5), HorizontalAlignment = HorizontalAlignment.Left };
+        var link = new TextBox { MinHeight = 32, VerticalContentAlignment = VerticalAlignment.Center, FlowDirection = FlowDirection.LeftToRight, MaxLength = 400 };
+        var save = new Button { Style = (Style)Application.Current.FindResource("Primary"), Content = Tr("احفظ"), Padding = new Thickness(12, 5, 12, 5), Margin = new Thickness(0, 0, 8, 0) };
+        var remove = new Button { Style = btn, Content = Tr("شيل الختمة"), Padding = new Thickness(10, 4, 10, 4), Margin = new Thickness(0, 6, 0, 0), HorizontalAlignment = HorizontalAlignment.Left };
+        var said = new TextBlock { FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0), Visibility = Visibility.Collapsed };
+        var row = new DockPanel { Margin = new Thickness(0, 6, 0, 0) };
+        DockPanel.SetDock(save, Dock.Right);
+        row.Children.Add(save);
+        row.Children.Add(link);
+        var drop = new StackPanel { Visibility = Visibility.Collapsed };
+        drop.Children.Add(row);
+        drop.Children.Add(said);
+        drop.Children.Add(remove);
+        drop.Children.Add(new TextBlock
+        {
+            Text = Tr("حط رابط بلاي ليست يوتيوب لختمة اللعبة (أو فيديو واحد). لما تسأل، بيلاقي الفيديو المناسب وبيحضر المقطع وبيجاوبك منه. الجواب بياخد وقت أطول، والفيديو لازم يكون عام. الحد المجاني 8 ساعات فيديو باليوم."),
+            Foreground = R("Dim"), FontSize = 11, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0),
+        });
+
+        void Label()
+        {
+            var g = _saved.Guide;
+            string name = g == null ? Tr("ما في") : g.Title.Length > 30 ? g.Title[..30] + "…" : g.Title;
+            open.Content = Tr("🎬 الختمة: ") + (g == null ? name : "\u2068" + name + "\u2069" + (g.Videos.Count > 1 ? Tf($" ({g.Videos.Count} فيديو)") : "")) + " " + (drop.Visibility == Visibility.Visible ? "▴" : "▾");
+            remove.Visibility = g == null ? Visibility.Collapsed : Visibility.Visible;
+        }
+        void Say(string text, string color) { said.Text = text; said.Foreground = R(color); said.Visibility = Visibility.Visible; }
+        async Task Keep(AiGuide? guide)
+        {
+            _saved.Guide = guide;
+            var turns = new List<AiTurn>(_chat);
+            // While an answer is on its way the question isn't part of the chat yet; both are saved after it.
+            string? failed = _cts != null ? null : await Task.Run(() => AiChats.Save(_saved, turns));
+            if (failed != null) Say(Tr("⚠ ما قدرت احفظ المحادثة: ") + failed, "Warn");
+            ShowGuide();
+            Label();
+        }
+        async Task Save()
+        {
+            string text = link.Text.Trim();
+            if (text == "" || !save.IsEnabled) return;
+            save.IsEnabled = false;
+            Say(Tr("عم يجيب الفيديوهات من يوتيوب…"), "Dim");
+            try
+            {
+                var guide = await Task.Run(() => YouTube.Load(text, CancellationToken.None));
+                Say(guide.Videos.Count == 1 ? Tr("✓ تمام، حفظت الفيديو.") : Tf($"✓ تمام، حفظت {guide.Videos.Count} فيديو."), "Accent");
+                link.Clear();
+                await Keep(guide);
+            }
+            catch (Exception ex) { Say("✗ " + ex.Message, "Danger"); }
+            finally { save.IsEnabled = true; }
+        }
+        link.PreviewMouseDown += (_, _) => TakeFocus(link);
+        link.KeyDown += (_, e) => { if (e.Key == Key.Enter) { e.Handled = true; _ = Save(); } };
+        save.Click += (_, _) => _ = Save();
+        remove.Click += (_, _) => { said.Visibility = Visibility.Collapsed; _ = Keep(null); };
+        open.Click += (_, _) =>
+        {
+            bool show = drop.Visibility != Visibility.Visible;
+            drop.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+            Label();
+            if (!show || link.Text != "" || _saved.Guide != null) return;
+            // A link that was just copied is almost certainly the one meant.
+            try { if (Clipboard.ContainsText() && Clipboard.GetText().Trim() is { Length: < 400 } copied && YouTube.Parse(copied) != default) link.Text = copied; } catch { }
+        };
+        Label();
+        var panel = new StackPanel();
+        panel.Children.Add(open);
+        panel.Children.Add(drop);
+        return panel;
+    }
+
+    /// <summary>"From: …": the pages an answer was put together from, each a click away.</summary>
+    static WrapPanel SourceRow(List<AiSource> sources)
+    {
+        var row = new WrapPanel { Margin = new Thickness(0, 8, 0, 0) };
+        row.Children.Add(new TextBlock { Text = Tr("المصادر:"), Foreground = R("Dim"), FontSize = 11.5, Margin = new Thickness(0, 0, 6, 0) });
+        foreach (var source in sources)
+        {
+            var link = source.Link;
+            string icon = source.Kind switch { "wiki" => "📖 ", "video" => "🎬 ", _ => "🌐 " }, title = source.Title.Length > 26 ? source.Title[..26] + "…" : source.Title;
+            var t = new TextBlock { Text = icon + "\u2068" + title + "\u2069", Foreground = R("Accent"), FontSize = 11.5, Cursor = Cursors.Hand, ToolTip = source.Title, Margin = new Thickness(0, 0, 10, 3), Background = Brushes.Transparent };
+            t.MouseLeftButtonUp += (_, _) => { try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(link) { UseShellExecute = true })?.Dispose(); } catch { } };
+            row.Children.Add(t);
+        }
+        return row;
+    }
+
+    /// <summary>Opens the walkthrough at the moment the answer came from.</summary>
+    static Button ClipButton(AiClip clip)
+    {
+        var b = Small(Tf($"▶ شوفها بالفيديو {clip.Time}"), () => { try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(clip.Link) { UseShellExecute = true })?.Dispose(); } catch { } });
+        b.ToolTip = clip.Title;
+        b.HorizontalAlignment = HorizontalAlignment.Left;
+        b.Margin = new Thickness(0, 8, 0, 0);
+        return b;
     }
 
     /// <summary>
@@ -207,7 +339,7 @@ public sealed class AssistantWindow : Window
         var btn = (Style)Application.Current.FindResource("Btn");
         var open = new Button { Style = btn, Padding = new Thickness(10, 5, 10, 5), HorizontalAlignment = HorizontalAlignment.Left };
         var list = new WrapPanel { Margin = new Thickness(0, 6, 0, 0) };
-        var note = new TextBlock { Text = Tr("تلقائي: إذا موديل تأخر بيشغّل غيره معه، وبيجاوبك الأسرع. إذا اخترت واحد بيلتزم فيه، إلا إذا كان مشغول أو خلص حده. موديلات Pro ممكن ما تكون بالمجاني."), Foreground = R("Dim"), FontSize = 11, TextWrapping = TextWrapping.Wrap };
+        var note = new TextBlock { Text = Tr("تلقائي: إذا موديل تأخر بيشغّل غيره معه، وبيجاوبك الأسرع. إذا اخترت واحد بيبلش فيه، وإذا تأخر أو كان مشغول أو خلص حده بيساعده غيره. موديلات Pro ممكن ما تكون بالمجاني."), Foreground = R("Dim"), FontSize = 11, TextWrapping = TextWrapping.Wrap };
         var drop = new StackPanel { Visibility = Visibility.Collapsed };
         drop.Children.Add(new ScrollViewer { MaxHeight = 170, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = list });
         note.Margin = new Thickness(0, 4, 0, 0);
@@ -242,6 +374,9 @@ public sealed class AssistantWindow : Window
     }
 
     public bool Busy => _cts != null;
+
+    /// <summary>The figure goes back to waiting after a while, unless it's working again.</summary>
+    async Task Rest(int after) { await Task.Delay(after); if (_cts == null) _v.Mood = BuddyMood.Idle; }
 
     void ShowThumb()
     {
@@ -312,25 +447,30 @@ public sealed class AssistantWindow : Window
 
         _cts = new CancellationTokenSource();
         _send.Content = Tr("وقّف");
+        _v.Mood = BuddyMood.Think;
         foreach (Button b in _quick.Children) b.IsEnabled = false;
         var sb = new System.Text.StringBuilder();
         var about = _chat.LastOrDefault(t => t.HasImage); // the picture the answer talks about
         var asked = new List<AiTurn>(_chat);
+        var run = new AiRun { Memory = _saved };
+        run.Note = n => Dispatcher.BeginInvoke(() => box.Children.Insert(0, new TextBlock { Text = n, Foreground = R("Warn"), FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 6) }));
         try
         {
             string answer = await Task.Run(() => GameAssistant.Ask(_s, _gameName, _exeName, asked, _s.AiSpoiler,
-                t => Dispatcher.BeginInvoke(() => { if (t == GameAssistant.StartOver) { sb.Clear(); answerText.Text = ""; return; } sb.Append(t); status.Visibility = Visibility.Collapsed; Render(answerText, GameAssistant.SplitMarks(sb.ToString()).Text); _scroll.ScrollToEnd(); }),
-                st => Dispatcher.BeginInvoke(() => { status.Text = st; status.Visibility = Visibility.Visible; }),
-                _cts.Token));
+                t => Dispatcher.BeginInvoke(() => { if (t == GameAssistant.StartOver) { sb.Clear(); answerText.Text = ""; return; } sb.Append(t); _v.Mood = BuddyMood.Talk; status.Visibility = Visibility.Collapsed; Render(answerText, GameAssistant.SplitMarks(sb.ToString()).Text); _scroll.ScrollToEnd(); }),
+                st => Dispatcher.BeginInvoke(() => { status.Text = st; status.Visibility = Visibility.Visible; _v.Mood = st.StartsWith("🎬") ? BuddyMood.Video : st.StartsWith("🔎") ? BuddyMood.Search : BuddyMood.Think; }),
+                _cts.Token, run));
             var (text, marks) = GameAssistant.SplitMarks(answer);
             if (text == "" && marks.Count > 0) text = Tr("هون 👇");
-            _chat.Add(new AiTurn { User = false, Text = text, Model = GameAssistant.ModelInUse, Marks = marks.Count > 0 ? marks : null });
+            _chat.Add(new AiTurn { User = false, Text = text, Model = GameAssistant.ModelInUse, Marks = marks.Count > 0 ? marks : null, Clip = run.Clip, Sources = run.Sources is { Count: > 0 } from ? from : null });
             var turns = new List<AiTurn>(_chat);
             var (picture, failed) = await Task.Run(() => (marks.Count > 0 ? about?.Picture() : null, AiChats.Save(_saved, turns)));
             if (failed != null) Note(Tr("⚠ ما قدرت احفظ المحادثة: ") + failed, true);
             await Dispatcher.InvokeAsync(() =>
             {
                 Render(answerText, text);
+                if (run.Clip != null) box.Children.Add(ClipButton(run.Clip));
+                if (run.Sources.Count > 0) box.Children.Add(SourceRow(run.Sources));
                 if (picture != null && IsLoaded)
                 {
                     box.Children.Add(Pointed(picture, marks));
@@ -341,6 +481,7 @@ public sealed class AssistantWindow : Window
                 bool other = !_s.AiAutoModel && GameAssistant.ModelInUse != _s.AiModel;
                 status.Text = other ? Tf($"جاوب {used} لأن اللي اخترته مشغول") : used;
                 status.Visibility = Visibility.Visible;
+                _v.Mood = BuddyMood.Happy;
             });
         }
         catch (OperationCanceledException) when (_cts?.IsCancellationRequested == true)
@@ -357,6 +498,7 @@ public sealed class AssistantWindow : Window
             if (IsLoaded) _pendingImage ??= user.Image; // so asking again still sends the picture
             status.Text = "✗ " + ex.Message;
             status.Foreground = R("Danger");
+            _v.Mood = BuddyMood.Sad;
             status.TextWrapping = TextWrapping.Wrap;
             status.Visibility = Visibility.Visible;
         }
@@ -366,6 +508,7 @@ public sealed class AssistantWindow : Window
             _cts = null;
             if (IsLoaded)
             {
+                _ = Rest(2500);
                 _send.Content = Tr("اسأل");
                 foreach (Button b in _quick.Children) b.IsEnabled = true;
                 _scroll.ScrollToEnd();
@@ -555,6 +698,8 @@ public sealed class AssistantWindow : Window
     /// <summary>A saved question, with its screenshot as a small picture (read from disk without holding up the window).</summary>
     FrameworkElement UserBubble(AiTurn t)
     {
+        // Not typed by the player: the companion noticed it.
+        if (t.Auto) return new TextBlock { Text = Tr("👀 V انتبه لحاله: ") + t.Text, Foreground = R("Dim"), FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 6) };
         var bubble = Bubble(t.Text);
         if (!t.HasImage) return bubble;
         var img = new Image { Width = 130, Height = 73, Stretch = Stretch.UniformToFill };
@@ -578,6 +723,8 @@ public sealed class AssistantWindow : Window
         Render(text, t.Text);
         var box = new StackPanel();
         box.Children.Add(text);
+        if (t.Clip is { } clip) box.Children.Add(ClipButton(clip));
+        if (t.Sources is { Count: > 0 } sources) box.Children.Add(SourceRow(sources));
         if (t.Marks is { Count: > 0 } marks && about != null)
         {
             var show = Small(Tr("🔍 الصورة مع الدوائر"), async () => { if (await Task.Run(about.Picture) is { } full && IsLoaded) ShowBig(full, marks); });

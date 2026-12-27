@@ -270,7 +270,7 @@ public partial class App : Application, IHudHost
         if (wp >= 0 && wp + 1 < e.Args.Length && int.TryParse(e.Args[wp + 1], out int oldPid))
             try { using var old = Process.GetProcessById(oldPid); old.WaitForExit(15000); } catch { }
 
-        string[] testModes = { "--drivertest", "--behindtest", "--smoothtest", "--shots", "--nettest", "--boosttest", "--dualtest", "--phonetest", "--updatetest", "--dltest", "--remotetest", "--ctltest", "--battest", "--welcometest", "--widgetshots", "--panelshots", "--stresstest", "--scantest", "--aitest", "--chattest", "--themetest", "--backuptest", "--wallbench", "--walltest", "--walllive", "--walljobs", "--wallmake", "--greettest", "--greetlive", "--filmtest", "--wallfilm", "--glasstest", "--docshots", "--praytest", "--reporttest" };
+        string[] testModes = { "--drivertest", "--behindtest", "--smoothtest", "--shots", "--nettest", "--boosttest", "--dualtest", "--phonetest", "--updatetest", "--dltest", "--remotetest", "--ctltest", "--battest", "--welcometest", "--widgetshots", "--panelshots", "--stresstest", "--scantest", "--aitest", "--chattest", "--themetest", "--backuptest", "--wallbench", "--walltest", "--walllive", "--walljobs", "--wallmake", "--greettest", "--greetlive", "--filmtest", "--wallfilm", "--glasstest", "--docshots", "--praytest", "--reporttest", "--buddytest" };
         string? testMode = e.Args.FirstOrDefault(testModes.Contains);
         bool testRun = testMode != null;
         _testRun = testRun;
@@ -652,6 +652,8 @@ public partial class App : Application, IHudHost
 
         int ch = Array.IndexOf(e.Args, "--chattest");
         if (ch >= 0 && ch + 6 < e.Args.Length) { ChatTest(e.Args[ch + 1], e.Args[ch + 2], e.Args[ch + 3], e.Args[ch + 4], e.Args[ch + 5], e.Args[ch + 6]); return; }
+        int bdt = Array.IndexOf(e.Args, "--buddytest");
+        if (bdt >= 0 && bdt + 1 < e.Args.Length) { _timer.Stop(); Settings.NoSave = true; _ = BuddyTest(e.Args[bdt + 1]); return; }
         int at = Array.IndexOf(e.Args, "--aitest");
         if (at >= 0 && at + 3 < e.Args.Length) { AiTest(e.Args[at + 1], e.Args[at + 2], e.Args[at + 3], at + 4 < e.Args.Length ? e.Args[at + 4] : null); return; }
         int bt = Array.IndexOf(e.Args, "--boosttest");
@@ -799,6 +801,8 @@ public partial class App : Application, IHudHost
 
         Step("detect");
         _fg = GameDetector.Detect(_settings, _etw);
+        Step("companion");
+        if (!_testRun) (_companion ??= new Companion(this, _settings)).Tick(_fg, _assistant != null);
         Step("game server");
         UpdateGameServer();
         if (_fg.IsGame) _walls!.Tell(_fg.Pid, string.IsNullOrWhiteSpace(_fg.Title) ? _fg.ProcName : _fg.Title);
@@ -1012,7 +1016,7 @@ public partial class App : Application, IHudHost
     /// Opens the assistant over the game with a fresh screenshot (taken before the panel shows, so it isn't in it),
     /// or closes it. Nothing about it exists or runs between uses.
     /// </summary>
-    async void ToggleAssistant()
+    public async void ToggleAssistant(bool ask = true)
     {
         if (_assistant != null) { _assistant.Close(); return; }
         if (_assistantOpening) return;
@@ -1023,30 +1027,38 @@ public partial class App : Application, IHudHost
             Native.GetWindowThreadProcessId(hwnd, out uint pid);
             bool own = pid == Environment.ProcessId;
             if (own) hwnd = IntPtr.Zero;
-            string exe = "", name = "";
-            bool isGame = false;
-            if (!own && pid != 0)
-            {
-                exe = ProcessNames.Name((int)pid);
-                string? path = Native.ExePath((int)pid);
-                var lib = _saveLib;
-                var game = path == null ? null : lib?.FirstOrDefault(g => g.Dir.Length > 3 && path.StartsWith(g.Dir.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase));
-                isGame = game != null || _fg is { IsGame: true } g2 && g2.Pid == pid;
-                name = game?.Name ?? (_fg is { IsGame: true } f && f.Pid == pid && !string.IsNullOrWhiteSpace(f.Title) ? f.Title : Native.WindowText(hwnd).Trim());
-            }
-            if (name == "") name = exe != "" ? exe : Tr("لعبة");
-            // Window titles of anything else (a browser…) change all the time: those chats go by the program's name.
-            string chatName = isGame || exe == "" ? name : exe;
+            var (chatName, exe, isGame) = GameOf(hwnd);
+            string name = isGame || hwnd == IntPtr.Zero || Native.WindowText(hwnd).Trim() is not { Length: > 0 } title ? chatName : title;
             bool black = false;
             var (img, chat) = await Task.Run(() => (own ? null : GameAssistant.Capture(hwnd, out black), AiChats.Load(chatName, exe)));
+            chat = _companion?.ChatOf(chat.Dir) ?? chat; // one and the same, or each would write over the other's
             var w = ShowAssistant(hwnd, name, exe, chat, img, black);
             // Only a game's picture goes out without being asked for.
-            if (_settings.AiAutoAsk && isGame && GameAssistant.HasKey(_settings) && img != null && !black)
+            if (ask && _settings.AiAutoAsk && isGame && GameAssistant.HasKey(_settings) && img != null && !black)
                 _ = w.Ask(AssistantWindow.Quick[0].Question);
         }
         catch (Exception ex) { Flash(Tr("المساعد ما زبط: ") + ex.Message, 4); }
         finally { _assistantOpening = false; }
     }
+
+    Companion? _companion;
+
+    /// <summary>The name a window's chat goes by: the game's name, or the program's for anything else, whose titles change all the time.</summary>
+    public (string Name, string Exe, bool IsGame) GameOf(IntPtr hwnd)
+    {
+        if (hwnd == IntPtr.Zero) return (Tr("لعبة"), "", false);
+        Native.GetWindowThreadProcessId(hwnd, out uint pid);
+        string exe = ProcessNames.Name((int)pid);
+        string? path = Native.ExePath((int)pid);
+        var game = path == null ? null : _saveLib?.FirstOrDefault(g => g.Dir.Length > 3 && path.StartsWith(g.Dir.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase));
+        bool front = _fg is { IsGame: true } f && f.Pid == pid, isGame = game != null || front;
+        string name = game?.Name ?? (front && !string.IsNullOrWhiteSpace(_fg!.Title) ? _fg.Title : Native.WindowText(hwnd).Trim());
+        if (!isGame && exe != "" || name == "") name = exe != "" ? exe : Tr("لعبة");
+        return (name, exe, isGame);
+    }
+
+    /// <summary>The companion was switched on or off, or told how much to say.</summary>
+    public void CompanionChanged() => _companion?.Changed();
 
     AssistantWindow ShowAssistant(IntPtr hwnd, string name, string exe, AiChat chat, byte[]? img, bool black)
     {
@@ -1061,12 +1073,13 @@ public partial class App : Application, IHudHost
     public void OpenAssistantChat(string dir)
     {
         _assistant?.Close();
-        if (AiChats.Open(dir) is { } chat) ShowAssistant(IntPtr.Zero, chat.Game, chat.Exe, chat, null, false);
+        if ((_companion?.ChatOf(dir) ?? AiChats.Open(dir)) is { } chat) ShowAssistant(IntPtr.Zero, chat.Game, chat.Exe, chat, null, false);
     }
 
     public void DeleteAssistantChat(string dir)
     {
         _assistant?.Close(); // it would write the chat back after its next answer
+        if (_companion?.ChatOf(dir) != null) _companion.Stop();
         AiChats.Delete(dir);
     }
 
@@ -2263,6 +2276,34 @@ public partial class App : Application, IHudHost
             Settings.NoSave = true;
             GameAssistant.Trace = L;
             if (Environment.GetEnvironmentVariable("VITRIO_AIMODEL") is { Length: > 0 } force) { _settings.AiAutoModel = false; _settings.AiModel = force; }
+            if (Environment.GetEnvironmentVariable("VITRIO_LOOK") is { Length: > 0 } looks)
+            {
+                // What the companion makes of these pictures, one after the other, with its notes growing.
+                var memory = new AiChat { Notes = new() };
+                var watcher = new Watcher();
+                foreach (var file in looks.Split('|'))
+                {
+                    using var from = System.Drawing.Image.FromFile(file);
+                    var small = GameAssistant.Pack(from, 1024, 70);
+                    var clock = System.Diagnostics.Stopwatch.StartNew();
+                    using var most = new CancellationTokenSource(TimeSpan.FromSeconds(26));
+                    try
+                    {
+                        var g = await GameAssistant.Look(new Settings { AiKey = _settings.AiKey, AiTalk = question }, game, small, memory, watcher, most.Token);
+                        var move = watcher.Take(g, DateTime.Now, question);
+                        memory.Notes.Add(new AiNote(DateTime.Now, $"[{g.Place}] {g.Note}"));
+                        L($"{Path.GetFileName(file)} {small.Length / 1024} KB {clock.Elapsed.TotalSeconds:0.0} s: {g} → {move}");
+                    }
+                    catch (Exception e) { L($"{Path.GetFileName(file)} {clock.Elapsed.TotalSeconds:0.0} s ✗ {e.Message}"); }
+                }
+                return;
+            }
+            if (Environment.GetEnvironmentVariable("VITRIO_WATCH")?.Split('|') is { Length: 3 } w)
+            {
+                using var most = new CancellationTokenSource(TimeSpan.FromSeconds(55));
+                await GameAssistant.TryWatching(_settings, new AiVideo { Id = w[0], From = int.Parse(w[1]), Seconds = int.Parse(w[2]), Part = w[1] == "0" ? 0 : 1 }, game, question, L, most.Token);
+                return;
+            }
             L("models: " + string.Join(", ", await GameAssistant.Models(_settings)));
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(180));
             var sw = System.Diagnostics.Stopwatch.StartNew();
@@ -2278,18 +2319,32 @@ public partial class App : Application, IHudHost
             sw.Restart();
             var (img, black) = imagePath != null ? (File.ReadAllBytes(imagePath), false) : ((byte[]?)null, false); // never the real screen: it would be sent
             L($"image: {(img?.Length ?? 0) / 1024} KB black={black} in {sw.ElapsedMilliseconds} ms");
-            if (!GameAssistant.HasKey(_settings)) { L("no key saved: skipping Gemini"); return; }
+            if (question != "-" && !GameAssistant.HasKey(_settings)) { L("no key saved: skipping Gemini"); return; }
             sw.Restart();
+            // VITRIO_GUIDE: a YouTube playlist or video to answer from.
+            AiGuide? guide = null;
+            if (Environment.GetEnvironmentVariable("VITRIO_GUIDE") is { Length: > 0 } link)
+            {
+                guide = await YouTube.Load(link, cts.Token);
+                L($"guide: «{guide.Title}» {guide.Videos.Count} videos in {sw.ElapsedMilliseconds} ms, {YouTube.Clock(guide.Videos.Sum(v => v.Seconds))} in all");
+                foreach (var v in guide.Videos.Take(5).Concat(guide.Videos.Skip(5).TakeLast(2))) L($"  {v.Id} {YouTube.Clock(v.Seconds)} {v.Title}");
+                if (question == "-") return;
+                sw.Restart();
+            }
             // Several questions separated by | are asked side by side.
             await Task.WhenAll(question.Split('|').Select(async q =>
             {
                 var chat = new List<AiTurn> { new() { User = true, Text = q, Image = img } };
                 long first = -1;
+                var run = new AiRun { Memory = new AiChat { Guide = guide }, Note = n => L("note: " + n) };
                 var seen = new StringBuilder(); // what the chat window would show while it's written
                 try
                 {
                     string answer = await GameAssistant.Ask(_settings, game, "", chat, "explain",
-                        t => { if (first < 0) first = sw.ElapsedMilliseconds; if (t == GameAssistant.StartOver) seen.Clear(); else seen.Append(t); }, st => L("status: " + st), cts.Token);
+                        t => { if (first < 0) first = sw.ElapsedMilliseconds; if (t == GameAssistant.StartOver) seen.Clear(); else seen.Append(t); }, st => L("status: " + st), cts.Token,
+                        run);
+                    if (run.Clip is { } c) L($"clip: {c.Title} {c.Time} {c.Link}");
+                    foreach (var from in run.Sources) L($"source: {from.Kind} {from.Title} {from.Link}");
                     if (seen.ToString() != answer) L($"MISMATCH: streamed '{seen}'");
                     L($"model: {GameAssistant.ModelInUse} first text {first} ms, total {sw.ElapsedMilliseconds} ms\nQ: {q}\nanswer:\n{answer}\n----");
                 }
@@ -2337,6 +2392,167 @@ public partial class App : Application, IHudHost
         }
         catch (Exception ex) { L("ERROR: " + ex); }
         finally { ExitApp(); }
+    }
+
+    /// <summary>
+    /// The companion without a real game: when it speaks, a whole evening against a stand-in for Google (VITRIO_AIAPI)
+    /// with a small window of our own as the game, and what it costs the processor. Pictures of our own drawings only.
+    /// </summary>
+    async Task BuddyTest(string dir)
+    {
+        Directory.CreateDirectory(dir);
+        var log = new StringBuilder();
+        void L(string x) { lock (log) { log.AppendLine(x); File.WriteAllText(Path.Combine(dir, "buddytest.txt"), log.ToString()); } }
+        void Check(string what, bool ok) => L((ok ? "ok    " : "WRONG ") + what);
+        System.Windows.Forms.Form? game = null;
+        try
+        {
+            if (Environment.GetEnvironmentVariable("VITRIO_BENCH") is { Length: > 0 } title)
+            {
+                // Beside a window that draws as fast as it can: which seconds had the figure in them, on the clock both share.
+                var hwnd = System.Diagnostics.Process.GetProcesses().FirstOrDefault(p => p.MainWindowTitle == title)?.MainWindowHandle ?? IntPtr.Zero;
+                L("window " + (hwnd != IntPtr.Zero) + " front " + (Native.GetForegroundWindow() == hwnd));
+                var over = new BuddyWindow(new Settings());
+                over.Place(new Native.RECT { Left = 0, Top = 0, Right = System.Windows.Forms.Screen.PrimaryScreen!.Bounds.Width, Bottom = System.Windows.Forms.Screen.PrimaryScreen.Bounds.Height });
+                for (int round = 0; round < 2; round++)
+                    foreach (var phase in new[] { "none", "Watch", "none", "Search", "none", "pictures" })
+                    {
+                        if (phase is "none") over.Hide(); else { over.Figure.Mood = phase == "Search" ? BuddyMood.Search : BuddyMood.Watch; over.Show(); }
+                        await Task.Delay(400);
+                        L($"phase {phase} {System.Diagnostics.Stopwatch.GetTimestamp()}");
+                        for (int i = 0; i < 3; i++)
+                        {
+                            if (phase == "pictures")
+                            {
+                                var done = new TaskCompletionSource<string>();
+                                new Thread(() => { var c = System.Diagnostics.Stopwatch.StartNew(); long at = System.Diagnostics.Stopwatch.GetTimestamp(); var j = GameAssistant.Capture(hwnd, out _, 1024, 70); if (j != null) GameAssistant.Sketch(j); done.SetResult($"picture {at} {System.Diagnostics.Stopwatch.GetTimestamp()} {c.ElapsedMilliseconds} ms"); }) { Priority = ThreadPriority.Lowest, IsBackground = true }.Start();
+                                L(await done.Task);
+                            }
+                            await Task.Delay(1000);
+                        }
+                        L($"end {phase} {System.Diagnostics.Stopwatch.GetTimestamp()}");
+                    }
+                over.Close();
+                return;
+            }
+
+            // 1. When it speaks
+            var t0 = new DateTime(2026, 1, 1, 20, 0, 0);
+            Glance G(string state, string place = "Malenia", string say = "", bool retry = false, bool stuck = false) => new(state, place, "note", retry, stuck, say);
+            var w = new Watcher();
+            Check("two losses: quiet", !w.Take(G("dead"), t0, "help").Help && !w.Take(G("fight"), t0.AddMinutes(1), "help").Help && !w.Take(G("dead"), t0.AddMinutes(2), "help").Help);
+            w.Take(G("fight"), t0.AddMinutes(3), "help");
+            Check("third loss: helps", w.Take(G("dead"), t0.AddMinutes(4), "help").Help);
+            w.Take(G("fight"), t0.AddMinutes(5), "help");
+            Check("fourth: not again", !w.Take(G("dead"), t0.AddMinutes(6), "help").Help);
+            Check("dead twice in a row counts once", w.Tries == 4 && !w.Take(G("dead"), t0.AddMinutes(6.5), "help").Help && w.Tries == 4);
+            Check("win after a fight: cheers at once", w.Take(G("win", say: "Nice!"), t0.AddMinutes(7), "help") is { Cheer: true, Say: "Nice!" });
+            Check("same win screen: quiet", w.Take(G("win", say: "Nice again!"), t0.AddMinutes(8), "help").Say == "");
+            Check("tip too soon: quiet", w.Take(G("playing", "Haligtree", "Look up"), t0.AddMinutes(9), "help").Say == "");
+            Check("tip later: says it", w.Take(G("playing", "Haligtree", "Look up"), t0.AddMinutes(14), "help").Say == "Look up");
+            Check("same tip: not twice", w.Take(G("playing", "Haligtree", "Look up!"), t0.AddMinutes(30), "help").Say == "");
+            Check("stuck for long: helps", w.Take(G("playing", "Haligtree", stuck: true), t0.AddMinutes(31), "help").Help);
+            Check("still stuck: once only", !w.Take(G("playing", "Haligtree", stuck: true), t0.AddMinutes(45), "help").Help);
+            Check("players against players: nothing", w.Take(G("pvp", say: "behind you", retry: true, stuck: true), t0.AddMinutes(60), "chat") is { Help: false, Say: "" });
+            var q = new Watcher();
+            bool any = false;
+            for (int i = 0; i < 20; i++) { var m = q.Take(G(i % 2 == 0 ? "dead" : "fight", say: "tip " + i), t0.AddMinutes(i * 5), "quiet"); any |= m.Help || m.Say != ""; }
+            Check("quiet means quiet", !any);
+            var g = Glance.Read("**STATE:** fight\nPLACE: \"Margit, the Fell Omen\"\nNOTE: boss at half health\nRETRY: yes\nSTUCK: no\nSAY: NONE");
+            Check("reads an answer", g is { State: "fight", Place: "Margit, the Fell Omen", Retry: true, Stuck: false, Say: "" });
+            Check("reads nonsense", Glance.Read("I can't help with that.") is { State: "other", Place: "", Say: "" });
+
+            // 2. A whole run: our own window is the game
+            if (AiChats.TestRoot != null && Environment.GetEnvironmentVariable("VITRIO_AIAPI") != null)
+            {
+                game = new System.Windows.Forms.Form { FormBorderStyle = System.Windows.Forms.FormBorderStyle.None, StartPosition = System.Windows.Forms.FormStartPosition.Manual, Bounds = new System.Drawing.Rectangle(0, 0, 640, 360), TopMost = true, ShowInTaskbar = false };
+                int n = 0;
+                game.Paint += (_, p) => { using var b = new System.Drawing.Drawing2D.LinearGradientBrush(game.ClientRectangle, System.Drawing.Color.FromArgb(40 + n * 23 % 180, 60, 90), System.Drawing.Color.FromArgb(200, 40 + n * 37 % 180, 40), n * 40f); p.Graphics.FillRectangle(b, game.ClientRectangle); };
+                game.Show();
+                var s = new Settings { AiKey = "test", AiBuddy = true, AiTalk = "help" };
+                Companion.Front = () => game.Handle;
+                Companion.Hurry = 25;
+                Companion.Trace = L;
+                var v = new Companion(this, s);
+                var mon = new Native.RECT { Left = 0, Top = 0, Right = 640, Bottom = 360 };
+                var fg = new ForegroundInfo(Environment.ProcessId, "test", "Test Game", mon, true, true);
+                var moods = new HashSet<BuddyMood>();
+                var sw = System.Diagnostics.Stopwatch.StartNew();
+                while (sw.Elapsed.TotalSeconds < 26)
+                {
+                    v.Tick(fg, false);
+                    if (v.Figure != null) moods.Add(v.Figure.Figure.Mood);
+                    if (sw.ElapsedMilliseconds / 1000 != n) { n++; game.Invalidate(); }
+                    await Task.Delay(100);
+                }
+                L("moods: " + string.Join(", ", moods));
+                L("notes: " + string.Join(" | ", v.Chat?.Notes?.Select(x => x.Text) ?? Array.Empty<string>()));
+                Check("found out by itself", v.Chat?.Turns.Any(x => x.Auto) == true && v.Chat.Turns[^1] is { User: false });
+                v.Tick(fg, true);
+                Check("out of the way when the panel opens", v.Figure is { IsVisible: false });
+                v.Tick(fg, false);
+                Check("back afterwards", v.Figure is { IsVisible: true });
+                s.AiBuddy = false;
+                v.Changed();
+                Check("gone when switched off", v.Figure == null);
+                Check("kept on disk", AiChats.List().Count > 0);
+            }
+
+            // The pictures: the figure and its bubble over a landscape of our own
+            foreach (var (name, mood, text, more) in new[] {
+                ("watch", BuddyMood.Watch, "", false),
+                ("hello", BuddyMood.Wave, Tf($"رجعنا! آخر مرة كنا عند {"\u2068Margit\u2069"}."), false),
+                ("tip", BuddyMood.Talk, "انتظر ضربته المتأخرة، وبعدين تدحرج باتجاهه مو لورا.", true),
+                ("look", BuddyMood.Look, "", false) })
+            {
+                var scene = new System.Windows.Controls.Canvas { Width = 960, Height = 540, FlowDirection = FlowDirection.LeftToRight, ClipToBounds = true };
+                scene.Background = new System.Windows.Media.LinearGradientBrush(System.Windows.Media.Color.FromRgb(38, 52, 84), System.Windows.Media.Color.FromRgb(214, 140, 92), 90);
+                void Hill(string path, byte r, byte g2, byte b2) => scene.Children.Add(new System.Windows.Shapes.Path { Data = System.Windows.Media.Geometry.Parse(path), Fill = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(r, g2, b2)) });
+                Hill("M0,340 L140,230 L260,320 L420,190 L600,330 L760,220 L960,340 L960,540 L0,540 Z", 70, 66, 92);
+                Hill("M620,330 L620,170 L650,150 L650,120 L664,96 L678,120 L678,150 L706,170 L706,330 Z", 48, 44, 66);
+                Hill("M0,400 C200,340 380,430 560,390 S860,350 960,410 L960,540 L0,540 Z", 40, 54, 52);
+                Hill("M0,460 C260,420 520,500 960,450 L960,540 L0,540 Z", 24, 34, 34);
+                var figure = new Buddy(BuddyWindow.Size) { Mood = mood };
+                System.Windows.Controls.Canvas.SetLeft(figure, 14); System.Windows.Controls.Canvas.SetTop(figure, 540 - figure.Height - 26);
+                scene.Children.Add(figure);
+                if (text != "")
+                {
+                    var look = Bubble.Look(text, more ? new (string, Action)[] { (Tr("التفاصيل"), () => { }) } : Array.Empty<(string, Action)>(), more);
+                    look.FlowDirection = Dir;
+                    System.Windows.Controls.Canvas.SetLeft(look, 14 + BuddyWindow.Size); System.Windows.Controls.Canvas.SetTop(look, 540 - figure.Height - 26 + (more ? -20 : 10));
+                    scene.Children.Add(look);
+                }
+                var holder = new Window { Left = -4000, Top = 0, Width = 980, Height = 580, ShowActivated = false, ShowInTaskbar = false, WindowStyle = WindowStyle.None, Content = scene, FontFamily = (System.Windows.Media.FontFamily)FindResource("UiFont") };
+                holder.Show();
+                await Task.Delay(650);
+                SaveElementPng(scene, Path.Combine(dir, $"scene-{name}.png"));
+                holder.Close();
+            }
+            if (Environment.GetEnvironmentVariable("VITRIO_JUSTPICTURES") != null) return;
+
+            // 3. What it costs
+            var me = System.Diagnostics.Process.GetCurrentProcess();
+            async Task<double> Cpu(double seconds) { me.Refresh(); var a = me.TotalProcessorTime; var c = System.Diagnostics.Stopwatch.StartNew(); await Task.Delay(TimeSpan.FromSeconds(seconds)); me.Refresh(); return (me.TotalProcessorTime - a).TotalMilliseconds / c.Elapsed.TotalMilliseconds * 100 / Environment.ProcessorCount; }
+            game?.Hide();
+            await Task.Delay(1000);
+            L($"cpu, nothing shown: {await Cpu(4):0.00} % of the whole processor");
+            var win = new BuddyWindow(new Settings());
+            win.Place(new Native.RECT { Left = 0, Top = 0, Right = 640, Bottom = 360 });
+            win.Show();
+            foreach (var mood in new[] { BuddyMood.Watch, BuddyMood.Sleep, BuddyMood.Search }) { win.Figure.Mood = mood; await Task.Delay(300); L($"cpu, figure in mood {mood}: {await Cpu(5):0.00} %"); }
+            win.Close();
+            using (var big = new System.Drawing.Bitmap(2560, 1440))
+            {
+                var rnd = new Random(1);
+                using (var gr = System.Drawing.Graphics.FromImage(big)) for (int i = 0; i < 4000; i++) { using var b = new System.Drawing.SolidBrush(System.Drawing.Color.FromArgb(rnd.Next(256), rnd.Next(256), rnd.Next(256))); gr.FillRectangle(b, rnd.Next(2560), rnd.Next(1440), 90, 60); }
+                me.Refresh(); var a = me.TotalProcessorTime; var c = System.Diagnostics.Stopwatch.StartNew(); byte[] j = Array.Empty<byte>();
+                for (int i = 0; i < 10; i++) { j = GameAssistant.Pack(big, 1024, 70); GameAssistant.Sketch(j); }
+                me.Refresh();
+                L($"packing one 2560x1440 picture: {c.ElapsedMilliseconds / 10.0:0.0} ms, {(me.TotalProcessorTime - a).TotalMilliseconds / 10:0.0} ms of processor, {j.Length / 1024} KB");
+            }
+        }
+        catch (Exception ex) { L("ERROR: " + ex); }
+        finally { game?.Close(); ExitApp(); }
     }
 
     void BoostTest(string dir)

@@ -110,6 +110,13 @@ public sealed class Settings
     public bool AiAutoAsk { get; set; } = true;
     /// <summary>Circle what the answer points at over the game itself for a few seconds, not only in the chat.</summary>
     public bool AiMarkGame { get; set; } = true;
+    /// <summary>V sits in the corner of the game, watches along and helps when things get stuck. Off until it's switched on: it sends pictures.</summary>
+    public bool AiBuddy { get; set; }
+    /// <summary>How much it says by itself: quiet / help / chat.</summary>
+    public string AiTalk { get; set; } = "help";
+    /// <summary>Where it sits, as a share of the screen.</summary>
+    public double AiBuddyX { get; set; } = 0.015;
+    public double AiBuddyY { get; set; } = 0.9;
     /// <summary>Game → its Fandom wiki host, found once and remembered (or set by hand).</summary>
     public Dictionary<string, string> AiWikis { get; set; } = new();
 

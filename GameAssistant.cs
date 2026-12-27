@@ -16,7 +16,7 @@ namespace Vitrio;
 /// the game's Fandom wiki looked up when the model asks for it. Nothing here runs until the hotkey is pressed:
 /// no timers, no background work, nothing loaded at start.
 /// </summary>
-public static class GameAssistant
+public static partial class GameAssistant
 {
     public const string DefaultModel = "gemini-3.8-flash";
     static readonly string[] FallbackModels = { "gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite" };
@@ -100,7 +100,7 @@ public static class GameAssistant
     /// so notifications or other windows don't go along. <paramref name="black"/> is set when the game draws in a
     /// way the screen copy can't see (exclusive full screen).
     /// </summary>
-    public static byte[]? Capture(IntPtr hwnd, out bool black)
+    public static byte[]? Capture(IntPtr hwnd, out bool black, int longest = 1536, long quality = 82)
     {
         black = false;
         var r = Area(hwnd);
@@ -112,10 +112,12 @@ public static class GameAssistant
                 g.CopyFromScreen(r.Left, r.Top, 0, 0, new Drawing.Size(w, h), Drawing.CopyPixelOperation.SourceCopy);
             black = IsBlack(shot);
 
-            return Jpeg(shot, 1536, 82);
+            return Jpeg(shot, longest, quality);
         }
         catch { return null; }
     }
+
+    internal static byte[] Pack(Drawing.Image from, int longest, long quality) => Jpeg(from, longest, quality);
 
     static byte[] Jpeg(Drawing.Image from, int longest, long quality)
     {
@@ -167,10 +169,10 @@ public static class GameAssistant
     {
         English => "Answer in plain English only, including the short names after MARK, whatever language these instructions are in.",
         Formal => "جاوب بالعربية الفصحى البسيطة، بلا أي لهجة، وأسماء الأشياء داخل اللعبة اكتبها كما هي بالإنجليزي.",
-        _ => "جاوب بالعربي البسيط (لهجة شامية خفيفة مقبولة)، وأسماء الأشياء داخل اللعبة اكتبها كما هي بالإنجليزي.",
+        _ => "جاوب بعربي بسيط وصحيح يفهمه كل العرب (لهجة شامية خفيفة مقبولة)، بلا كلمات مخترعة ولا ترجمة حرفية، وأسماء الأشياء داخل اللعبة اكتبها كما هي بالإنجليزي.",
     };
 
-    static string SystemPrompt(string game, string spoiler, bool searched, bool image, bool history) =>
+    static string SystemPrompt(string game, string spoiler, bool searched, bool image, bool history, AiChat? memory = null) =>
         $"""
         أنت مساعد ألعاب فيديو داخل برنامج Vitrio. اللاعب يلعب الآن: «{game}».
         معك لقطة شاشة من اللعبة وسؤال اللاعب. اعتمد على ما تراه في الصورة وعلى معرفتك باللعبة.
@@ -194,67 +196,33 @@ public static class GameAssistant
         إذا كان الشيء ظاهراً لكنك تخمّن ما هو أو ماذا يعني (مثلاً علامة على الخريطة لا تعرف أكيد أنها مكان البوس)، فاكتب MARK? بدل MARK:
         MARK?: [ymin, xmin, ymax, xmax] اسم قصير
         لا تكتب MARK أبداً لشيء غير ظاهر في الصورة، ولا تذكر الأرقام داخل الجواب.
-        """) + (searched ? "" : """
+        """) + Seen(memory, 25) + (searched ? "" : ToolRule);
 
-        إذا كنت تحتاج معلومات عن هذه اللعبة بالتحديد (بوس، لغز، مكان، غرض) ولست متأكداً منها، أو طلب اللاعب البحث في الويكي، فلا تجب الآن،
-        بل اكتب سطراً واحداً فقط بهذا الشكل بالضبط ولا شيء غيره:
-        SEARCH: <عبارة بحث قصيرة بالإنجليزية لويكي اللعبة>
-        """);
+    /// <summary>What the companion noted while watching, for the model to build on.</summary>
+    static string Seen(AiChat? memory, int most) => memory?.Notes is not { Count: > 0 } notes ? "" :
+        "\n\nأنت أيضاً رفيق اللاعب الذي يتفرج على لعبه. هذه ملاحظاتك مما شفته (الأحدث آخراً)، استفد منها لتعرف أين وصل وماذا جرّب، بلا أن تسردها:\n"
+        + string.Join("\n", notes.TakeLast(most).Select(n => $"{n.When:yyyy-MM-dd HH:mm} {n.Text}"));
 
     /// <summary>
     /// Answers the last user turn. Streams the text through <paramref name="onText"/>; <paramref name="onStatus"/>
     /// gets short progress lines ("looking in the wiki…"). Returns the full answer, or throws with a readable message.
     /// </summary>
     public static async Task<string> Ask(Settings s, string game, string exeName, List<AiTurn> chat, string spoiler,
-        Action<string> onText, Action<string> onStatus, CancellationToken ct)
+        Action<string> onText, Action<string> onStatus, CancellationToken ct,
+        AiRun? run = null)
     {
         string key = Key(s) ?? throw new InvalidOperationException(Tr("ما في مفتاح جيميناي. حطه من الإعدادات ← المساعد."));
-
-        string question = chat.LastOrDefault(t => t.User)?.Text ?? "";
+        run ??= new AiRun();
         chat = Prepare(chat);
-        bool image = chat.Any(t => t.Image != null), history = chat.Count > 1;
-        // Asking first whether the wiki is needed doubles the wait, so only where it's likely to help.
-        bool direct = !WikiWords.IsMatch(question);
-
-        // First pass: the model may ask for the wiki instead of answering.
-        var buffer = new StringBuilder();
-        bool decided = false, search = false;
-        void First(string t)
+        // The player's own walkthrough comes first: it shows this very place.
+        if (run.Memory?.Guide is { Videos.Count: > 0 } guide && await AskGuide(key, game, guide, chat, run, onStatus, ct) is { } shown)
         {
-            if (t == StartOver) { buffer.Clear(); decided = search = false; onText(t); return; }
-            buffer.Append(t);
-            if (decided) { if (!search) onText(t); return; }
-            string head = buffer.ToString().TrimStart();
-            if (head.Length < 7 && "SEARCH:".StartsWith(head, StringComparison.OrdinalIgnoreCase)) return;
-            decided = true;
-            search = head.StartsWith("SEARCH:", StringComparison.OrdinalIgnoreCase);
-            if (!search) onText(buffer.ToString());
+            var now = chat[^1];
+            chat[^1] = new AiTurn { User = true, When = now.When, Image = now.Image, Text = now.Text + "\n\n" + shown };
+            onStatus(Tr("📖 لقيت معلومات، عم يكتب الجواب…"));
         }
-        string answer = await Generate(s, key, SystemPrompt(game, spoiler, direct, image, history), chat, First, onStatus, ct);
-        if (!answer.TrimStart().StartsWith("SEARCH:", StringComparison.OrdinalIgnoreCase))
-        {
-            if (!decided) onText(answer); // a very short answer that was still being held back
-            return answer;
-        }
-
-        string query = answer.Trim().Split('\n')[0]["SEARCH:".Length..].Trim();
-        onStatus(Tf($"🔎 عم دوّر بويكي اللعبة: {query}"));
-        string? wiki = null;
-        try { wiki = await LookUp(s, game, exeName, query, ct); } catch (OperationCanceledException) { throw; } catch { }
-        onStatus(wiki != null ? Tr("📖 لقيت بالويكي، عم يكتب الجواب…") : Tr("ما لقيت شي بالويكي، رح يجاوب من معرفته…"));
-
-        var withWiki = new List<AiTurn>(chat)
-        {
-            new() { User = false, Text = "SEARCH: " + query },
-            new() { User = true, Text = wiki != null
-                ? $"هذا ما وجدته في ويكي اللعبة عن «{query}»:\n\n{wiki}\n\nالآن جاوب على سؤالي الأصلي اعتماداً على الصورة وعلى هذه المعلومات."
-                : "لم أجد شيئاً في الويكي. جاوب على سؤالي الأصلي بأفضل ما تعرف، وقل إذا لم تكن متأكداً." },
-        };
-        return await Generate(s, key, SystemPrompt(game, spoiler, true, image, history), withWiki, onText, onStatus, ct);
+        return await Research(s, key, game, exeName, chat, spoiler, run, onText, onStatus, ct);
     }
-
-    /// <summary>Questions worth a look in the wiki: bosses, puzzles, items, secrets, or asking for it.</summary>
-    static readonly Regex WikiWords = new(@"بوس|زعيم|boss|[أا]?لغ[اأ]?ز|[أا]حجي[ةه]|puzzle|ضعف|weak|غرض|[أا]غراض|سلاح|[أا]سلح[ةه]|item|weapon|build|بيلد|كنز|\b(ال)?سر\b|[أا]سرار|secret|نهاي[ةه]|ending|treasure|collectible|ويكي|wiki|دو+ّ?ر|[إا]بحث|search", RegexOptions.IgnoreCase);
 
     const int MaxHistory = 60000, MaxImages = 3;
 
@@ -379,7 +347,9 @@ public static class GameAssistant
     /// <summary>How long a model may stay silent before giving up on it, and how long a started answer may stall.</summary>
     static readonly TimeSpan FirstWait = TimeSpan.FromSeconds(25), StallWait = TimeSpan.FromSeconds(20);
     /// <summary>On "automatic": a model silent for this long gets the next one racing beside it.</summary>
-    static readonly TimeSpan HeadStart = TimeSpan.FromSeconds(5);
+    static readonly TimeSpan HeadStart = TimeSpan.FromSeconds(4);
+    /// <summary>The same for a model picked by hand: it gets more time, but silence isn't waited out.</summary>
+    static readonly TimeSpan PickedStart = TimeSpan.FromSeconds(7);
     const int TimedOut = 598;
 
     /// <summary>Models that were overloaded, silent or out of quota, and until when to try them last.</summary>
@@ -397,6 +367,7 @@ public static class GameAssistant
         var fallback = FallbackModels.OrderBy(m => Resting(m) ? 1 : 0); // stable: keeps the order otherwise
         var queue = new Queue<string>(auto ? fallback : new[] { chosen }.Concat(fallback).Distinct());
 
+        bool picked = !auto && !Resting(chosen); // slow a moment ago: the others start sooner beside it
         string? winner = null;
         var gate = new object();
         bool startedOver = false;
@@ -420,14 +391,16 @@ public static class GameAssistant
         try
         {
             Start();
+            if (!auto && !picked && queue.Count > 0) Start(); // its silence is known already: two from the beginning
             while (running.Count > 0)
             {
                 var any = Task.WhenAny(running.Keys);
-                if (auto && winner == null && queue.Count > 0)
+                if (winner == null && queue.Count > 0)
                 {
-                    if (await Task.WhenAny(any, Task.Delay(HeadStart, ct)) != any)
+                    if (await Task.WhenAny(any, Task.Delay(picked ? PickedStart : HeadStart, ct)) != any)
                     {
                         ct.ThrowIfCancellationRequested();
+                        picked = false;
                         if (winner == null) Start();
                         continue;
                     }
@@ -443,7 +416,7 @@ public static class GameAssistant
                     ModelInUse = model;
                     _resting.TryRemove(model, out _);
                     // The ones it beat were too slow just now: next time start with this one (also for the wiki answer).
-                    foreach (var (slow, _) in running.Values) _resting[slow] = DateTime.UtcNow.AddMinutes(10);
+                    foreach (var (slow, _) in running.Values) _resting[slow] = DateTime.UtcNow.AddMinutes(20);
                     return r;
                 }
                 catch (GeminiError e)
@@ -608,21 +581,11 @@ public static class GameAssistant
         var input = new JsonArray(new JsonObject { ["type"] = "text", ["text"] = transcript.ToString() });
         foreach (var img in chat.Select(t => t.Image).OfType<byte[]>())
             input.Add(new JsonObject { ["type"] = "image", ["data"] = Convert.ToBase64String(img), ["mime_type"] = "image/jpeg" });
-        var body = new JsonObject { ["model"] = model, ["input"] = input, ["system_instruction"] = system };
-        using var req = new HttpRequestMessage(HttpMethod.Post, $"{Api}/interactions")
-        { Content = new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json") };
-        req.Headers.Add("x-goog-api-key", key);
-        req.Headers.Add("Api-Revision", "2026-05-20");
-        using var res = await Http.SendAsync(req, ct);
-        string json = await res.Content.ReadAsStringAsync(ct);
-        if (!res.IsSuccessStatusCode) throw new GeminiError((int)res.StatusCode, ErrorText(json));
-        var root = JsonNode.Parse(json);
-        if (root?["output_text"]?.GetValue<string>() is { Length: > 0 } direct) return direct;
-        var sb = new StringBuilder();
-        foreach (var arr in new[] { root?["outputs"], root?["steps"], root?["output"] })
-            if (arr is JsonArray a) CollectText(a, sb);
-        return sb.Length > 0 ? sb.ToString() : throw new GeminiError(500, Tr("جواب فاضي"));
+        return await Interact(key, new JsonObject { ["model"] = model, ["input"] = input, ["system_instruction"] = system }, ct);
     }
+
+    static async Task<string> Interact(string key, JsonObject body, CancellationToken ct) =>
+        Said(await Post(key, "interactions", body, ct)) is { Length: > 0 } text ? text : throw new GeminiError(500, Tr("جواب فاضي"));
 
     static void CollectText(JsonNode? n, StringBuilder sb)
     {
@@ -647,7 +610,7 @@ public static class GameAssistant
     // ---------- the game's wiki (Fandom, free and open) ----------
 
     /// <summary>Finds the game's Fandom wiki, searches it, and returns the best pages as plain text (≤ ~8000 chars).</summary>
-    public static async Task<string?> LookUp(Settings s, string game, string exeName, string query, CancellationToken ct)
+    public static async Task<string?> LookUp(Settings s, string game, string exeName, string query, CancellationToken ct, AiRun? run = null)
     {
         string? host = await FindWiki(s, game, exeName, ct);
         if (host == null) return null;
@@ -665,6 +628,7 @@ public static class GameAssistant
             if (string.IsNullOrWhiteSpace(text)) continue;
             string plain = Plain(text);
             if (plain.Length > 4200) plain = plain[..4200] + " …";
+            run?.From("wiki", title!, $"https://{host}/wiki/{Uri.EscapeDataString(title!.Replace(' ', '_'))}");
             sb.Append("### ").AppendLine(title).AppendLine(plain).AppendLine();
         }
         return sb.Length > 0 ? sb.ToString() : null;

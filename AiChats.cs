@@ -15,6 +15,12 @@ public sealed class AiTurn
     public string? ImageFile { get; set; }
     public string? Model { get; set; }
     public List<AiMark>? Marks { get; set; }
+    /// <summary>The moment of the walkthrough this answer came from.</summary>
+    public AiClip? Clip { get; set; }
+    /// <summary>The pages it was put together from.</summary>
+    public List<AiSource>? Sources { get; set; }
+    /// <summary>Asked by the companion on its own, not typed by the player.</summary>
+    public bool Auto { get; set; }
 
     /// <summary>The screenshot while it isn't on disk yet.</summary>
     [JsonIgnore] public byte[]? Image;
@@ -33,12 +39,21 @@ public sealed class AiTurn
 /// <summary>A place the assistant pointed at in the screenshot; all values are 0–1 of the picture. Not sure = it was guessing.</summary>
 public sealed record AiMark(double Left, double Top, double Right, double Bottom, string Label, bool Sure = true);
 
+/// <summary>One thing the companion noticed.</summary>
+public sealed record AiNote(DateTime When, string Text);
+
 /// <summary>Everything said about one game.</summary>
 public sealed class AiChat
 {
     public string Game { get; set; } = "";
     public string Exe { get; set; } = "";
     public List<AiTurn> Turns { get; set; } = new();
+    /// <summary>The walkthrough the player gave for this game.</summary>
+    public AiGuide? Guide { get; set; }
+    /// <summary>What the companion saw while watching. Replaced as a whole, never changed, so it can be written at any time.</summary>
+    public List<AiNote>? Notes { get; set; }
+    /// <summary>Where the player was last, in the companion's words.</summary>
+    public string? Place { get; set; }
     [JsonIgnore] public string Dir = "";
 }
 
@@ -130,7 +145,7 @@ public static class AiChats
                     t.Image = null; // read back from disk when it's needed again
                 }
                 string file = Path.Combine(chat.Dir, "chat.json"), temp = file + ".new";
-                File.WriteAllText(temp, JsonSerializer.Serialize(new AiChat { Game = chat.Game, Exe = chat.Exe, Turns = turns }, Json));
+                File.WriteAllText(temp, JsonSerializer.Serialize(new AiChat { Game = chat.Game, Exe = chat.Exe, Turns = turns, Guide = chat.Guide, Notes = chat.Notes, Place = chat.Place }, Json));
                 File.Move(temp, file, true); // whole or not at all
                 return null;
             }
@@ -148,7 +163,10 @@ public static class AiChats
                 ?? new AiChat { Game = game, Exe = from.Exe ?? "", Dir = NewDir(game) };
             var have = chat.Turns.Select(t => (t.When, t.User, t.Text)).ToHashSet();
             var fresh = (from.Turns ?? new()).Where(t => t != null && have.Add((t.When, t.User, t.Text))).ToList();
-            if (fresh.Count == 0) return 0;
+            bool guide = chat.Guide == null && from.Guide is { Videos.Count: > 0 };
+            if (guide) chat.Guide = from.Guide;
+            if (chat.Notes == null) (chat.Notes, chat.Place) = (from.Notes, from.Place);
+            if (fresh.Count == 0 && !guide) return 0;
             foreach (var t in fresh)
             {
                 t.Image = t.ImageFile == null ? null : picture(t.ImageFile);

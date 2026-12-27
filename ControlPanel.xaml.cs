@@ -65,6 +65,7 @@ public interface IHudHost
     void ReopenPanel(string? page = null);
     /// <summary>Opens a saved assistant chat (its folder) beside the panel.</summary>
     void OpenAssistantChat(string dir);
+    void CompanionChanged();
     void DeleteAssistantChat(string dir);
     /// <summary>Puts a saved profile on the graphics card; returns what happened, line by line.</summary>
     string ApplyGpu(int profile);

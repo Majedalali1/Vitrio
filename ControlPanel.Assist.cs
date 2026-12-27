@@ -15,10 +15,40 @@ public partial class ControlPanel
         bool was = _loading;
         _loading = true;
 
+        // V itself
+        bool has = GameAssistant.HasKey(S);
+        var vRow = new DockPanel();
+        var fig = new Buddy(120) { Margin = new Thickness(0, 0, 18, 0), VerticalAlignment = VerticalAlignment.Top, Mood = S.AiBuddy && has ? BuddyMood.Watch : BuddyMood.Idle };
+        DockPanel.SetDock(fig, Dock.Left);
+        vRow.Children.Add(fig);
+        var vBox = new StackPanel();
+        vBox.Children.Add(H2(Tr("V، رفيقك باللعب")));
+        vBox.Children.Add(new TextBlock { Text = Tr("بيقعد بزاوية الشاشة وبيتفرج معك. بيتذكر وين وصلت، ولما تعلق أو تخسر كذا مرة بيدوّر لحاله بالويكي والنت ويوتيوب وبيعطيك الحل."), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, -4, 0, 10) });
+        var on = new CheckBox { Style = (Style)FindResource("Switch"), IsChecked = S.AiBuddy && has, IsEnabled = has };
+        on.Content = new TextBlock { Text = has ? Tr("خليه يتفرج معي") : Tr("خليه يتفرج معي (بدو مفتاح جيميناي، تحت)"), FontWeight = FontWeights.SemiBold };
+        vBox.Children.Add(on);
+        var how2 = new StackPanel { Margin = new Thickness(0, 12, 0, 0), IsEnabled = has };
+        how2.Children.Add(new TextBlock { Text = Tr("قديش يحكي لحاله:"), Margin = new Thickness(0, 0, 0, 6) });
+        var talk = new UniformGrid { Columns = 3, Width = 420, HorizontalAlignment = HorizontalAlignment.Left };
+        foreach (var (id, name) in new[] { ("quiet", Tr("ساكت")), ("help", Tr("بس لما يفيدني")), ("chat", Tr("بيسولف معي")) })
+        {
+            var level = id;
+            talk.Children.Add(new Border { Background = (Brush)FindResource("Card2"), CornerRadius = (CornerRadius)FindResource("RoundGroup"), Margin = new Thickness(2), Child = SegButton(name, "aitalk", S.AiTalk == id, () => { S.AiTalk = level; S.Save(); }) });
+        }
+        how2.Children.Add(talk);
+        vBox.Children.Add(how2);
+        vBox.Children.Add(new TextBlock
+        {
+            Text = Tr("شو بينبعت: صورة صغيرة للعبة لـ Google كل دقيقة تقريباً، بس واللعبة قدامك. لما ياخد صورة بيصير الضو فوق راسه أبيض. بالخطة المجانية Google بتستعمل الصور لتحسين خدماتها، فإذا في شي خاص عالشاشة وقّفه.\nاسحبه بالماوس لتغيّر مكانه، واكبس عليه لتسأله، وبالزر اليمين بيوقف أو بيختفي. بالماتشات ضد ناس حقيقيين ما بيعطي معلومات."),
+            Style = (Style)FindResource("DimText"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 12, 0, 0),
+        });
+        on.Click += (_, _) => { S.AiBuddy = on.IsChecked == true; S.Save(); _host.CompanionChanged(); fig.Mood = S.AiBuddy ? BuddyMood.Happy : BuddyMood.Idle; };
+        vRow.Children.Add(vBox);
+        AssistPage.Children.Add(Card(vRow));
+
         // The key
         var keyBox = new StackPanel();
         keyBox.Children.Add(H2(Tr("مفتاح جيميناي")));
-        bool has = GameAssistant.HasKey(S);
         var state = new TextBlock
         {
             Text = has ? Tr("✓ في مفتاح محفوظ (مشفّر على هالجهاز، ما بيطلع لأي مكان غير Google).") : Tr("ما في مفتاح لسا."),
@@ -114,6 +144,11 @@ public partial class ControlPanel
         auto.Click += (_, _) => { S.AiAutoAsk = auto.IsChecked == true; S.Save(); };
         beh.Children.Add(auto);
 
+        var guide = new StackPanel { Margin = new Thickness(0, 14, 0, 0) };
+        guide.Children.Add(new TextBlock { Text = Tr("🎬 جاوبني من ختمة على يوتيوب"), FontWeight = FontWeights.SemiBold });
+        guide.Children.Add(new TextBlock { Text = Tr("افتح المساعد جوا اللعبة، واكبس «🎬 الختمة» والصق رابط البلاي ليست. لكل لعبة ختمتها. بعدها لما تسأل بيلاقي الفيديو والمقطع اللي فيه نفس المكان وبيجاوبك منه."), Style = (Style)FindResource("DimText"), TextWrapping = TextWrapping.Wrap });
+        beh.Children.Add(guide);
+
         var model = AssistantWindow.ModelPicker(S);
         model.Margin = new Thickness(0, 14, 0, 0);
         beh.Children.Add(model);
@@ -125,10 +160,10 @@ public partial class ControlPanel
         rl.Children.Add(new TextBlock { Text = Tr("لما يدلّك على مكان، بتطلع الدائرة 7 ثواني فوق اللعبة كمان، مو بس بالشات. مضبوطة طالما ما حرّكت الكاميرا أو الخريطة."), Style = (Style)FindResource("DimText"), TextWrapping = TextWrapping.Wrap });
         rings.Content = rl;
         rings.Click += (_, _) => { S.AiMarkGame = rings.IsChecked == true; S.Save(); };
-        beh.Children.Insert(beh.Children.IndexOf(model), rings);
+        beh.Children.Insert(beh.Children.IndexOf(guide), rings);
 
         var chats = new StackPanel();
-        AssistPage.Children.Insert(has ? 0 : AssistPage.Children.Count, Card(chats)); // first, once it's set up
+        AssistPage.Children.Insert(has ? 1 : AssistPage.Children.Count, Card(chats)); // right after V, once it's set up
         _ = FillChats(chats);
 
         // Performance / how it works
@@ -136,7 +171,7 @@ public partial class ControlPanel
         perf.Children.Add(H2(Tr("على الأداء")));
         perf.Children.Add(new TextBlock
         {
-            Text = Tr("ما بيشتغل شي بالخلفية: لا موديل على كرتك ولا شي عم يراقب. لما تكبس الاختصار بياخد صورة وحدة (أجزاء من الثانية)، والتفكير كله على سيرفرات Google. لما تسكّر اللوحة بيفضى الرام، والمحادثة بتضل محفوظة عالهارد.\n\nبيدوّر بويكي اللعبة على Fandom بأسئلة البوس والألغاز والأغراض، أو إذا طلبت منه. باقي الأسئلة بيجاوبها دغري ليكون أسرع.\n\nإذا اللعبة على Fullscreen حصري الصورة بتطلع سودا: خليها Borderless."),
+            Text = Tr("ما في موديل عم يشتغل على كرتك: التفكير كله على سيرفرات Google. إذا V مطفي، ما في شي بالخلفية، وبتنأخد صورة وحدة بس لما تكبس الاختصار. إذا V شغال، بياخد صورة صغيرة كل دقيقة تقريباً بأقل أولوية، وإذا ما تغيّر شي عالشاشة ما بيبعتها.\n\nلما يحتاج معلومة بيدوّر لحاله: ويكي اللعبة، ومواقع النت، وفيديوهات يوتيوب، وبيعرضلك المصادر تحت الجواب.\n\nإذا اللعبة على Fullscreen حصري الصورة بتطلع سودا: خليها Borderless."),
             Style = (Style)FindResource("DimText"), TextWrapping = TextWrapping.Wrap,
         });
         if (S.AiWikis.Count > 0)
@@ -171,7 +206,7 @@ public partial class ControlPanel
             row.Children.Add(see);
             var text = new StackPanel();
             text.Children.Add(new TextBlock { Text = info.Game, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
-            text.Children.Add(new TextBlock { Text = Tf($"{info.Questions} سؤال  ·  آخر مرة {info.Last:yyyy/MM/dd}  ·  {SaveBackups.Size(info.Size)}"), Style = (Style)FindResource("DimText") });
+            text.Children.Add(new TextBlock { Text = info.Questions == 0 ? Tr("رابط ختمة بس، لسا ما في أسئلة") : Tf($"{info.Questions} سؤال  ·  آخر مرة {info.Last:yyyy/MM/dd}  ·  {SaveBackups.Size(info.Size)}"), Style = (Style)FindResource("DimText") });
             row.Children.Add(text);
             see.Click += (_, _) => _host.OpenAssistantChat(info.Dir);
             del.Click += async (_, _) =>
