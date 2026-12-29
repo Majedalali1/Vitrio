@@ -54,17 +54,21 @@
   ["شو، نمت؟ يلا امشي!", "Did you fall asleep? Let's go!", "هل نمت؟ هيا امشِ!"],
   ["المكان حلو، بس حفظناه. نكمّل؟", "Nice view, but we know it by heart now. Shall we?", "المكان جميل، لكننا حفظناه. هل نكمل؟"],
   ["عم عد الحجار من الملل. يلا!", "I'm counting stones here. Come on!", "أعدّ الأحجار من الملل. هيا!"],
-  ["ضايع؟ اسألني وين تروح.", "Lost? Ask me where to go.", "هل أنت تائه؟ اسألني أين تذهب."]
+  ["ضايع؟ اسألني وين تروح.", "Lost? Ask me where to go.", "هل أنت تائه؟ اسألني أين تذهب."],
+  ["إذا عم تاكل، خليلي لقمة.", "If you're eating, save me a bite.", "إن كنت تأكل فاترك لي لقمة.", "bored"]
  ],
  "back": [
   ["رجعت! يلا نكمّل.", "You're back! Let's go on.", "عدت! هيا نكمل."],
   ["أخيراً! اشتقتلك. لوين رايحين؟", "Finally! Where are we going?", "أخيراً! إلى أين نذهب؟"],
-  ["أهلا أهلا! يلا عالشغل.", "There you are! Back to work.", "أهلاً بعودتك! هيا إلى العمل."]
+  ["أهلا أهلا! يلا عالشغل.", "There you are! Back to work.", "أهلاً بعودتك! هيا إلى العمل."],
+  ["كنت رح انشر إعلان مفقود!", "I was about to put up a missing poster!", "كنت على وشك نشر إعلان مفقود!", "laugh"]
  ],
  "boss": [
   ["إجا الزعيم! يلا أنا معك!", "Here's the boss! I'm with you!", "جاء الزعيم! هيا، أنا معك!"],
   ["يا ويله منا! يلا!", "He'll be sorry! Let's go!", "سيندم! هيا!"],
-  ["ركّز! هاد مو لعبة!", "Focus! This one's serious!", "ركّز! الأمر جدي!"]
+  ["ركّز! هاد مو لعبة!", "Focus! This one's serious!", "ركّز! الأمر جدي!"],
+  ["هاد هو؟! توقعته أطول!", "That's him?! I expected someone taller!", "أهذا هو؟! توقعته أطول!", "laugh"],
+  ["يا ماما! …يعني: يلا، أنا مو خايف!", "Mommy! ...I mean: let's go, I'm not scared!", "يا أمي! ...أقصد: هيا، لست خائفاً!", "scared"]
  ],
  "hit": [
   ["إي! اضربه!", "Yes! Hit him!", "نعم! اضربه!"],
@@ -74,7 +78,10 @@
   ["يا عيني عليك!", "Look at you go!", "ما أروعك!"],
   ["بالنص! ضل عليه!", "Right on! Stay on him!", "في الصميم! واصل!"],
   ["شايفه عم يترنح؟ كمّل!", "See him stagger? Go on!", "أرأيت كيف ترنح؟ تابع!"],
-  ["إيدك حامية اليوم!", "You're on fire today!", "يدك قوية اليوم!"]
+  ["إيدك حامية اليوم!", "You're on fire today!", "يدك قوية اليوم!"],
+  ["هههه شفت وجهه؟!", "Haha, did you see his face?!", "هههه أرأيت وجهه؟!", "laugh"],
+  ["هاي وصّلها لأهله!", "He'll tell his family about that one!", "هذه سيحكيها لأهله!", "laugh"],
+  ["عطيه كمان، لسا جوعان!", "Give him more, he's still hungry!", "أعطه المزيد، ما زال جائعاً!", "laugh"]
  ],
  "go": [
   ["يلا اضربه!", "Come on, hit him!", "هيا اضربه!"],
@@ -111,24 +118,105 @@
  ],
  "half": [
   ["راح نصه! كمّل!", "Half gone! Keep going!", "ذهب نصفه! تابع!"],
-  ["النص! انتبه، ممكن يغيّر حركاته!", "Halfway! Careful, he may change his moves!", "النصف! انتبه، قد يغيّر حركاته!"]
+  ["النص! انتبه، ممكن يغيّر حركاته!", "Halfway! Careful, he may change his moves!", "النصف! انتبه، قد يغيّر حركاته!"],
+  ["نصه راح، والنص التاني خايف!", "Half of him is gone and the other half is scared!", "ذهب نصفه، والنصف الآخر خائف!", "laugh"]
  ],
  "almost": [
   ["ضل شوي! لا تستعجل!", "Almost! Don't rush!", "بقي القليل! لا تستعجل!"],
   ["قرّب يموت! ركّز!", "Nearly dead! Focus!", "يوشك أن يسقط! ركّز!"],
-  ["ضربتين تلاتة وبيوقع!", "A few more hits and he's down!", "ضربات قليلة ويسقط!"]
+  ["ضربتين تلاتة وبيوقع!", "A few more hits and he's down!", "ضربات قليلة ويسقط!"],
+  ["عم يودّع! لوّحله!", "He's saying goodbye! Wave!", "إنه يودّعنا! لوّح له!", "laugh"]
  ],
  "won": [
   ["غلبناااه! أسطورة!", "WE DID IT! Legend!", "هزمناه! أسطورة!"],
   ["إيييي! شفت؟ قلتلك!", "YES! See? I told you!", "نعم! أرأيت؟ قلت لك!"],
   ["يا بطل! وقع!", "Champion! He's down!", "يا بطل! لقد سقط!"],
-  ["قلتلك بتقدر! شو هالقوة!", "I told you that you could! What power!", "قلت لك إنك تستطيع! يا للقوة!"]
+  ["قلتلك بتقدر! شو هالقوة!", "I told you that you could! What power!", "قلت لك إنك تستطيع! يا للقوة!"],
+  ["هههههه وين صوتك هلق يا بطل الأبطال؟!", "Hahaha! Where's your roar now, big guy?!", "ههههه أين صوتك الآن أيها الجبار؟!", "laugh"],
+  ["عم ابكي من الفرح! لا تطلع فيني!", "I'm crying with joy! Don't look at me!", "أبكي من الفرح! لا تنظر إلي!", "cry"],
+  ["غلبناه! أنا عملت كل الشغل طبعاً!", "We won! I did all the work, of course!", "هزمناه! وأنا قمت بكل العمل طبعاً!", "laugh"]
  ],
  "died": [
   ["لاااا! كنا قراب!", "Nooo! So close!", "لا! كنا قريبين!"],
   ["آخ عليها! يلا كمان مرة، عرفناه.", "Ouch! Once more, we know him now.", "يا للأسف! مرة أخرى، لقد عرفناه."],
   ["ولا يهمك! ما راح يفلت منا.", "Never mind! He won't get away.", "لا بأس! لن يفلت منا."],
   ["قلبي انكسر… بس شفت؟ تعلمنا حركة جديدة.", "My heart... but see? We learned a new move.", "انكسر قلبي... لكننا تعلمنا حركة جديدة."],
-  ["كان لازم نغلبه! يلا، هالمرة إلنا.", "We had him! Come on, this one's ours.", "كان يجب أن نهزمه! هيا، هذه المرة لنا."]
+  ["كان لازم نغلبه! يلا، هالمرة إلنا.", "We had him! Come on, this one's ours.", "كان يجب أن نهزمه! هيا، هذه المرة لنا."],
+  ["لاااا! ليش هالدنيا هيك؟! ليش؟!", "Nooo! Why is the world like this?! WHY?!", "لا! لماذا الدنيا هكذا؟! لماذا؟!", "cry"],
+  ["اعطيني دقيقة… فات شي بعيني.", "Give me a minute... something in my eye.", "أعطني دقيقة... دخل شيء في عيني.", "cry"],
+  ["كنت مجهّز خطاب النصر… يلا، بخبيه.", "I had the victory speech ready... I'll keep it for later.", "كنت قد جهزت خطاب النصر... سأخبئه للمرة القادمة.", "cry"],
+  ["هههه عفواً! مو عم اضحك! …إي عم اضحك شوي.", "Haha, sorry! I'm not laughing! ...okay, a little.", "هههه عفواً! لا أضحك! ...حسناً، أضحك قليلاً.", "laugh"]
+ ],
+ "mad": [
+  ["مرة تانية؟! بنفس الطريقة؟! عم تحفظها ولا شو؟!", "AGAIN?! The exact same way?! Are you rehearsing it?!", "مرة ثانية؟! بالطريقة نفسها؟! هل تتدرب عليها؟!", "angry"],
+  ["زر التدحرج زعلان منك! ما عم تكبس عليه أبداً!", "The roll button is hurt! You never press it!", "زر التدحرج حزين! أنت لا تضغطه أبداً!", "angry"],
+  ["لا لا لا! أنا روبوت وارتفع ضغطي!", "No no no! I'm a robot and YOU gave me blood pressure!", "لا لا لا! أنا روبوت وارتفع ضغطي بسببك!", "angry"],
+  ["ليش وقفت قدامه؟! كنت بدك تسلّم عليه؟!", "Why did you stand there?! To shake his hand?!", "لماذا وقفت أمامه؟! أكنت تريد مصافحته؟!", "angry"],
+  ["هات اليد! هات! أنا بلعب وانت تفرّج!", "Give me the controller! I play, you watch!", "أعطني ذراع التحكم! ألعب أنا وتشاهد أنت!", "angry"],
+  ["عم يحكوا عنا بين الوحوش! صرنا نكتة!", "The monsters are talking about us! We're a joke!", "الوحوش تتحدث عنا! صرنا نكتة!", "angry"],
+  ["قلت بصوت عالي: د-ح-ر-ج! شو اللي مو واضح؟!", "I said it out loud: R-O-L-L! What part wasn't clear?!", "قلتها بصوت عالٍ: تـدحـرج! ما الذي لم يتضح؟!", "angry"],
+  ["شاشة الموت حفظت اسمك! يلا، خليها تنساه!", "The death screen knows you by name! Make it forget!", "شاشة الموت حفظت اسمك! هيا، اجعلها تنساه!", "angry"],
+  ["هو ضربك وانت عم تتفرج! السينما بالشارع التاني!", "He hit you while you were watching! The cinema is next door!", "ضربك وأنت تتفرج! السينما في الشارع الآخر!", "angry"],
+  ["خلص، هالمرة شخصي! ما بنام لحتى يوقع!", "That's it, now it's personal! No sleep till he falls!", "انتهى، صار الأمر شخصياً! لن أنام حتى يسقط!", "angry"],
+  ["عم حاول ضل هادي… لا، ما عم يزبط! ركّز!", "I'm trying to stay calm... no, not working! FOCUS!", "أحاول أن أبقى هادئاً... لا، لم أنجح! ركّز!", "angry"],
+  ["كنت عم مدحك قدام الكل من دقيقة! فضحتني!", "I was bragging about you a minute ago! You embarrassed me!", "كنت أمدحك أمام الجميع قبل دقيقة! أحرجتني!", "angry"]
+ ],
+ "sudden": [
+  ["دمك كان مليان! وين راح؟! دوّر عليه!", "You were at full health! Where did it go?!", "كانت صحتك ممتلئة! أين ذهبت؟!", "cry"],
+  ["بلحظة؟! ما لحقت حتى أصرخ!", "In one second?! I didn't even get to scream!", "في لحظة؟! لم ألحق حتى أن أصرخ!", "cry"],
+  ["طيب… هاي رح نعملها حالها ما صارت.", "Okay... we'll pretend that never happened.", "حسناً... سنتظاهر أن هذا لم يحدث.", "laugh"],
+  ["كنت هون، وفجأة ما عاد فيك! سحر!", "You were here, and then you weren't! Magic!", "كنت هنا ثم اختفيت! سحر!", "laugh"],
+  ["بدون ولا قارورة؟! القوارير عم تبكي معي!", "Not a single flask used?! The flasks are crying with me!", "ولا قارورة واحدة؟! القوارير تبكي معي!", "cry"]
+ ],
+ "again": [
+  ["وكمان وحدة! شو، عجبتك؟!", "And another one! Did you like it?!", "وواحدة أخرى! هل أعجبتك؟!", "angry"],
+  ["ابعد عنه! مو حضن هاد!", "Get away from him! That's not a hug!", "ابتعد عنه! ليس هذا عناقاً!", "angry"],
+  ["وجهك مو درع!", "Your face is not a shield!", "وجهك ليس درعاً!", "angry"],
+  ["عم تعدّهن ولا عم تاكلهن؟! تحرك!", "Are you collecting them?! Move!", "هل تجمع الضربات؟! تحرك!", "angry"],
+  ["مرتين ورا بعض! أنا اللي دخت!", "Twice in a row! I'm the one who's dizzy!", "مرتين متتاليتين! أنا من أصابه الدوار!", "angry"],
+  ["ضربته ولا ضربة لهلق! لمين جايين؟!", "You haven't hit him once! Whose side are we on?!", "لم تضربه ولا مرة! إلى جانب من نحن؟!", "angry"]
+ ],
+ "zoned": [
+  ["ألو؟! في حدا؟! الشاشة تصورت ولا شو؟", "Hello?! Anybody?! Is this a photo or what?", "مرحباً؟! هل من أحد؟! أهذه صورة أم ماذا؟", "angry"],
+  ["صار للأعداء ساعة مستنيينك! عيب!", "The enemies have been waiting for ages! How rude!", "الأعداء ينتظرونك منذ زمن! هذا لا يليق!", "angry"],
+  ["طلعلي عشب عراسي من الوقفة!", "There's grass growing on my head!", "نبت العشب على رأسي من الوقوف!", "angry"],
+  ["إذا هاي خطة، فهمني ياها. وإذا مو خطة، تحرّك!", "If that's a plan, explain it. If it isn't, MOVE!", "إن كانت خطة فاشرحها لي، وإن لم تكن فتحرك!", "angry"],
+  ["التمثال اللي جنبك تحرك أكتر منك!", "That statue has moved more than you have!", "التمثال الذي بجانبك تحرك أكثر منك!", "angry"],
+  ["رح عد للتلاتة! واحد… اتنين… اتنين ونص…", "I'm counting to three! One... two... two and a half...", "سأعد إلى ثلاثة! واحد... اثنان... اثنان ونصف...", "angry"],
+  ["عم احكي مع حالي هون! حتى أنا مليت مني!", "I'm talking to myself! Even I'm bored of me!", "أتحدث إلى نفسي هنا! حتى أنا مللت مني!", "angry"]
+ ],
+ "joke": [
+  ["أنا بلا رجلين، ومع هيك واصل قبلك.", "I have no legs and I still got here before you.", "ليس لي ساقان، ومع ذلك وصلت قبلك.", "laugh"],
+  ["إذا سألوك مين البطل، قول V. اتفقنا؟", "If they ask who the hero is, say V. Deal?", "إن سألوك من البطل فقل V. اتفقنا؟", "laugh"],
+  ["مين صمم هالمكان؟ واحد ما بحب الناس أكيد.", "Who designed this place? Somebody who hates people.", "من صمم هذا المكان؟ شخص لا يحب الناس حتماً.", "laugh"],
+  ["شامم ريحة صندوق… لا، هاي ريحة أسلاكي.", "I smell treasure... no, that's my wiring.", "أشم رائحة كنز... لا، هذه رائحة أسلاكي.", "silly"],
+  ["كل عدو بشوفه بقله «هداك اللي معي قوي». لا تكذّبني.", "I tell every enemy you're strong. Don't make me a liar.", "أقول لكل عدو إنك قوي. لا تجعلني كاذباً.", "laugh"],
+  ["لو كنت أنا عم العب… كنا متنا أكتر، بس بأناقة.", "If I were playing... we'd die more, but in style.", "لو كنت أنا من يلعب لخسرنا أكثر، لكن بأناقة.", "laugh"],
+  ["عندي إحساس حلو. وإحساسي دايماً غلط.", "I have a good feeling. My feelings are always wrong.", "لدي إحساس جيد. وإحساسي خاطئ دائماً.", "silly"],
+  ["بتعرف شو ناقص هالمكان؟ مكيّف. وشوية أمان.", "Know what this place lacks? Air conditioning. And safety.", "أتعرف ما ينقص هذا المكان؟ مكيف. وقليل من الأمان.", "laugh"],
+  ["امشي أول، أنا بحمي ضهرك. من بعيد. من بعيد كتير.", "You go first, I'll cover you. From afar. Very far.", "تقدم أنت وأنا أحمي ظهرك. من بعيد. من بعيد جداً.", "laugh"],
+  ["لبسك حلو. الوحوش رح تموت من الغيرة قبل السيف.", "Nice outfit. They'll die of envy before the sword.", "ملابسك جميلة. ستموت الوحوش غيرةً قبل السيف.", "laugh"],
+  ["عم فكر اطلب راتب عهالشغل.", "I'm thinking of asking for a salary.", "أفكر في طلب راتب على هذا العمل.", "silly"],
+  ["إذا طلعلنا شي كبير، أنا ما بعرفك.", "If something big shows up, I don't know you.", "إن ظهر لنا شيء كبير، فأنا لا أعرفك.", "laugh"],
+  ["ششش… سامع؟ هاي معدتي. بس أنا ما عندي معدة!", "Shh... hear that? My stomach. But I don't have one!", "هس... أتسمع؟ إنها معدتي. لكن ليس لي معدة!", "scared"],
+  ["عديت الأعداء: كتير. هاي آخر معلومة عندي.", "I counted the enemies: many. That's all I have.", "عددت الأعداء: كثير. هذا كل ما لدي.", "laugh"]
+ ],
+ "mock": [
+  ["شوفه كيف بيمشي! كأنه ناسي الغاز شغّال!", "Look at him walk! Like he left the stove on!", "انظر كيف يمشي! كأنه نسي الموقد مشتعلاً!", "laugh"],
+  ["كل هالحجم وما بيعرف يضرب!", "All that size and he can't even aim!", "كل هذا الحجم ولا يعرف كيف يضرب!", "laugh"],
+  ["سيفه أكبر من مخه!", "His sword is bigger than his brain!", "سيفه أكبر من عقله!", "laugh"],
+  ["عم يصرخ لأنه خايف! أنا بعرف هالنوع!", "He's yelling because he's scared! I know the type!", "يصرخ لأنه خائف! أعرف هذا النوع!", "laugh"],
+  ["قله إنو موعده عندنا خلص، يروح عالبيت!", "Tell him visiting hours are over!", "قل له إن موعده انتهى وليعد إلى بيته!", "laugh"],
+  ["هاد زعيم؟! ستي بتخوّف أكتر!", "That's a boss?! My grandma is scarier!", "أهذا زعيم؟! جدتي مخيفة أكثر منه!", "laugh"],
+  ["بيلف وبيدور متل اللي مضيّع مفاتيحه!", "He's circling like he lost his keys!", "يدور كمن أضاع مفاتيحه!", "laugh"],
+  ["ضربته أبطأ من نت بيتنا!", "His swing is slower than our internet!", "ضربته أبطأ من إنترنت منزلنا!", "laugh"]
+ ],
+ "moved": [
+  ["من هون الشوف أحلى.", "The view is better from here.", "المنظر أجمل من هنا.", "happy"],
+  ["غيّرت المطرح، هداك فيه تيار هوا.", "I moved. It was draughty over there.", "غيّرت مكاني، ففي ذاك تيار هواء.", "silly"],
+  ["مفاجأة! لا تدوّر عليي، أنا هون!", "Surprise! I'm over here now!", "مفاجأة! لا تبحث عني، أنا هنا!", "laugh"],
+  ["عم اعمل دورية. كله تمام… تقريباً.", "On patrol. All clear... mostly.", "أقوم بدورية. كل شيء بخير... تقريباً.", "silly"],
+  ["إذا سألوا عني، ما شفتني.", "If anyone asks, you never saw me.", "إن سألوا عني فأنت لم ترني.", "silly"],
+  ["نقلت مكتبي. الإيجار هون أرخص.", "I moved my office. Cheaper rent.", "نقلت مكتبي. الإيجار هنا أرخص.", "laugh"]
  ]
 }

@@ -116,6 +116,8 @@ public sealed class Settings
     public bool AiBuddyRoam { get; set; } = true;
     /// <summary>In a fight it shouts along: heal, out of stamina, nearly there. Only in games whose bars it knows.</summary>
     public bool AiFight { get; set; } = true;
+    /// <summary>It jokes: laughs at the enemy, weeps, and tells the player off for fun.</summary>
+    public bool AiTease { get; set; } = true;
     /// <summary>It has offered to watch along; it only does that until it gets an answer.</summary>
     public bool AiBuddyAsked { get; set; }
     /// <summary>The key that opens the assistant (a Windows key code) and what's held with it. F8 alone: Ctrl, Shift and A do things in most games.</summary>

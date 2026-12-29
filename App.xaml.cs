@@ -3007,7 +3007,11 @@ public partial class App : Application, IHudHost
                 bars = false; Look(30);
                 Check("bars hidden: nothing to say", heard.Count == 0);
                 bars = true; hp = 1; Look(10); heard.Clear(); hp = 0; Look(5);
-                Check("health all gone: died, once", heard.Count(x => x == "died") == 1);
+                Check("all the health gone at once: astonished, once", heard.Count(x => x == "sudden") == 1 && !heard.Contains("died"));
+                heard.Clear(); hp = 1; Look(30); hp = 0.7; Look(2); Look(15); hp = 0.4; Look(2);
+                Check("two hard hits and none back: loses its patience", Heard("again"));
+                Look(30); hp = 0.2; Look(5); hp = 0; Look(5);
+                Check("lost little by little: died", Heard("died"));
                 heard.Clear(); hp = 1; foe = 1; Look(10); foe = 0.7; Look(5); heard.Clear(); foe = -1; Look(10);
                 Check("a boss left behind isn't beaten", !heard.Contains("won"));
                 var turns = System.Diagnostics.Stopwatch.StartNew();
@@ -3047,6 +3051,27 @@ public partial class App : Application, IHudHost
                 Check("a fight calls it back at once", !roam.Away && roam.Corner() == home);
                 await cut;
                 Check("and it stays there", !roam.Away && roam.Corner() == home);
+                bool sat = true;
+                foreach (var seat in new[] { (BuddyWindow.Edge.Right, 0.45), (BuddyWindow.Edge.Bottom, 0.8), (BuddyWindow.Edge.Left, 0.42) })
+                {
+                    await roam.Sit(seat);
+                    var there = roam.Corner();
+                    sat &= !roam.Away && there != home;
+                    var peek = roam.Visit(BuddyWindow.Edge.Top, 0.5, 0.2);
+                    await peek;
+                    sat &= roam.Corner() == there; // a visit ends where it sits now
+                }
+                await roam.Sit(null);
+                Check("moves to other places and stays, and finds its own again", sat && roam.Corner() == home);
+                var temper = new Companion(this, new Settings());
+                var fates = Enumerable.Range(0, 40).Select(_ => temper.Fate("died")).ToArray();
+                Check("sad the first time, furious the second, both later on", fates[0] == "died" && fates[1] == "mad" && fates.Skip(2).Contains("died") && fates.Skip(2).Contains("mad"));
+                temper.Fate("won");
+                Check("a win calms it down", temper.Fate("died") == "died");
+                var calm = new Companion(this, new Settings { AiTease = false });
+                Check("no teasing when it's switched off", Enumerable.Range(0, 20).All(_ => calm.Fate("died") == "died") && !Enumerable.Range(0, 60).Select(_ => calm.Line("zoned").Text).Intersect(Enumerable.Range(0, 60).Select(_ => temper.Line("zoned").Text)).Any());
+                Check("every line has its face", new[] { "mad", "sudden", "again", "zoned", "joke", "mock", "moved", "died", "won" }.All(m => Enumerable.Range(0, 40).All(_ => temper.Line(m) is { Text.Length: > 3 } l && l.Face != BuddyMood.Idle)));
+                Check("reads the face the model chose", Glance.Read("STATE: dead\nSAY: oh no\nFACE: **Cry**") is { Say: "oh no", Face: BuddyMood.Cry } && Glance.Read("SAY: hi").Face == null);
                 roam.Close();
             }
 
@@ -3080,6 +3105,29 @@ public partial class App : Application, IHudHost
                 Check("out of the way when the panel opens", v.Figure is { IsVisible: false });
                 v.Tick(fg, false);
                 Check("back afterwards", v.Figure is { IsVisible: true });
+                v.Stop();
+                var words = new List<string>();
+                Companion.Trace = x => { L(x); words.Add(x); };
+                var lively = new Companion(this, new Settings { AiKey = "test", AiBuddy = true, AiTalk = "chat" });
+                for (var run = System.Diagnostics.Stopwatch.StartNew(); run.Elapsed.TotalSeconds < 14; await Task.Delay(100))
+                {
+                    lively.Tick(fg, false);
+                    if (run.Elapsed.TotalSeconds < 6 && (int)run.Elapsed.TotalSeconds != n) { n = (int)run.Elapsed.TotalSeconds; game.Invalidate(); } // then nobody moves any more
+                }
+                Check("complains when nobody moves", words.Any(x => x.StartsWith("bored: ")));
+                lively.Stop();
+                // Just walking about, no fight: that's when it changes its place
+                words.Clear();
+                Companion.Hurry = 120; // so fast that it would never stop talking: here it only talks when it helps
+                var spots = new HashSet<(int, int)>();
+                var walker = new Companion(this, new Settings { AiKey = "", AiBuddy = true, AiTalk = "help", AiOffline = true });
+                for (var run = System.Diagnostics.Stopwatch.StartNew(); run.Elapsed.TotalSeconds < 26 && spots.Count < 2; await Task.Delay(100)) { walker.Tick(fg, false); if (walker.Figure is { Away: false } f) spots.Add(f.Corner()); }
+                Check($"moves about while the game goes on ({spots.Count} places)", words.Any(x => x.StartsWith("moves to")) && spots.Count >= 2);
+                walker.Stop();
+                Companion.Hurry = 25;
+                Companion.Trace = L;
+                v.Tick(fg, false);
+                for (int i = 0; i < 60 && v.Figure == null; i++) { v.Tick(fg, false); await Task.Delay(100); }
                 s.AiBuddy = false;
                 v.Changed();
                 Check("gone when switched off", v.Figure == null);
@@ -3128,6 +3176,9 @@ public partial class App : Application, IHudHost
                 ("bored", BuddyMood.Bored, "يلا تحرك! مليت وأنا واقف.", false),
                 ("silly", BuddyMood.Silly, "", false),
                 ("peek", BuddyMood.Silly, "", false),
+                ("laugh", BuddyMood.Laugh, "شوفه كيف بيمشي! كأنه ناسي الغاز شغّال!", false),
+                ("cry", BuddyMood.Cry, "لاااا! ليش هالدنيا هيك؟! ليش؟!", false),
+                ("angry", BuddyMood.Angry, "مرة تانية؟! بنفس الطريقة؟! عم تحفظها ولا شو؟!", false),
                 ("strip", BuddyMood.Idle, "", false),
                 ("listen", BuddyMood.Listen, "", false),
                 ("answer", BuddyMood.Idle, "", false) })
@@ -3172,7 +3223,7 @@ public partial class App : Application, IHudHost
                     L($"{name}: figure {size:0}x{SH - top:0} = {size * (SH - top) / (SW * SH) * 100:0.00} % of the screen");
                     if (text != "")
                     {
-                        var look = Bubble.Look(text, more ? new (string, Action)[] { (Tr("التفاصيل"), () => { }) } : Array.Empty<(string, Action)>(), more, name is "boss" or "stamina");
+                        var look = Bubble.Look(text, more ? new (string, Action)[] { (Tr("التفاصيل"), () => { }) } : Array.Empty<(string, Action)>(), more, name is "boss" or "stamina" or "laugh" or "cry" or "angry");
                         look.FlowDirection = Dir;
                         look.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
                         System.Windows.Controls.Canvas.SetLeft(look, x < SW / 2 ? x + size : x - look.DesiredSize.Width); System.Windows.Controls.Canvas.SetTop(look, Math.Min(SH - look.DesiredSize.Height - 8, top + figure.Height / 3 - look.DesiredSize.Height / 2));

@@ -17,6 +17,8 @@ public sealed class FightEye
     double _hpFull, _stFull, _bossFull;
     double _hp = -1, _st = -1, _boss = -1;
     int _gone, _dead, _bossGone;
+    double _before; // how healthy it was a moment before the end
+    DateTime _hard;
     DateTime _lastHurt, _lastWord, _bossHit, _unseen = DateTime.MinValue;
     readonly Dictionary<string, DateTime> _said = new();
     bool _half, _almost, _died;
@@ -155,8 +157,9 @@ public sealed class FightEye
         Full(upper, w, h);
 
         // Dead: the red is gone and stays gone while the rest is still there.
-        if (hp == 0) { if (++_dead == 3 && !_died) { _died = true; (_bossSeen, _boss) = (0, -1); return Say("died", now, 0, 0); } return null; }
+        if (hp == 0) { if (++_dead == 3 && !_died) { _died = true; bool sudden = _before > 0.6 && _bossSeen < 2; (_bossSeen, _boss) = (0, -1); return Say(sudden ? "sudden" : "died", now, 0, 0); } return null; }
         _dead = 0;
+        _before = Health;
         if (Health > 0.5) _died = false;
 
         string? boss = Foe(lower, now);
@@ -166,7 +169,13 @@ public sealed class FightEye
         double lost = (hpWas - hp) / _hpFull;
         if (lost > 0.03) _lastHurt = now;
         if (Health < 0.35 && lost > 0.02) return Say("heal", now, 5, 0.8);
-        if (lost > 0.22) return Say("hurt", now, 4, 0.2);
+        if (lost > 0.22)
+        {
+            // Walked right into the next one, without having hit anything in between
+            bool again = now - _hard < TimeSpan.FromSeconds(9) && now - _hard > TimeSpan.FromSeconds(1.2) && _bossHit < _hard;
+            _hard = now;
+            return (again ? Say("again", now, 25, 0.2) : null) ?? Say("hurt", now, 4, 0.2);
+        }
         if (Health < 0.35 && Fighting(now)) return Say("heal", now, 9, 2);
         if (lost < -0.15 && Fighting(now)) return Say("healed", now, 12, 2.5);
         if (Fighting(now) && Stamina < 0.08 && stWas >= st) return Say("stamina", now, 11, 2.5);
@@ -243,7 +252,7 @@ public sealed class FightEye
 
     public static BuddyMood Feeling(string word) => word switch
     {
-        "died" => BuddyMood.Sad, "won" or "healed" => BuddyMood.Happy, "heal" or "hurt" or "stamina" => BuddyMood.Fear, _ => BuddyMood.Fire,
+        "died" or "sudden" => BuddyMood.Cry, "mad" or "again" or "zoned" => BuddyMood.Angry, "mock" or "joke" => BuddyMood.Laugh, "won" or "healed" => BuddyMood.Happy, "heal" or "hurt" or "stamina" => BuddyMood.Fear, _ => BuddyMood.Fire,
     };
 
     /// <summary>The boss's name, over his bar.</summary>

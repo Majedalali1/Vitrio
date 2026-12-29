@@ -3,7 +3,7 @@ using System.Windows.Media;
 
 namespace Vitrio;
 
-public enum BuddyMood { Idle, Watch, Look, Think, Search, Video, Talk, Happy, Sad, Sleep, Wave, Listen, Bored, Silly, Fear, Fire }
+public enum BuddyMood { Idle, Watch, Look, Think, Search, Video, Talk, Happy, Sad, Sleep, Wave, Listen, Bored, Silly, Fear, Fire, Laugh, Cry, Angry }
 
 /// <summary>
 /// The companion itself: the program's V, alive. Its two tubes are the raised arms, a glass head sits between them,
@@ -51,7 +51,7 @@ public sealed class Buddy : FrameworkElement
         dc.PushTransform(new ScaleTransform(ActualWidth / W, ActualWidth / W));
         // Moods with a beginning (a wave, a jump) start at theirs; the others keep the same clock, so nothing jerks.
         double now = Clock.Elapsed.TotalSeconds;
-        Draw(dc, _mood, _mood is BuddyMood.Wave or BuddyMood.Happy ? now - _since : now, (Application.Current?.TryFindResource("Accent") as SolidColorBrush)?.Color ?? Color.FromRgb(0x4F, 0xDD, 0xBB));
+        Draw(dc, _mood, _mood is BuddyMood.Wave or BuddyMood.Happy or BuddyMood.Angry ? now - _since : now, (Application.Current?.TryFindResource("Accent") as SolidColorBrush)?.Color ?? Color.FromRgb(0x4F, 0xDD, 0xBB));
         dc.Pop();
     }
 
@@ -85,11 +85,17 @@ public sealed class Buddy : FrameworkElement
         return (a.Item1 + (b.Item1 - a.Item1) * k, a.Item2 + (b.Item2 - a.Item2) * k);
     }
 
+    static readonly Color Tear = Color.FromRgb(120, 200, 255);
+
     public static void Draw(DrawingContext dc, BuddyMood mood, double t, Color accent)
     {
+        if (mood == BuddyMood.Angry) accent = Mix(accent, Color.FromRgb(255, 74, 58), Ease(t / 0.5) * 0.9); // the anger rises into its head
         Color deep = Mix(accent, Color.FromRgb(4, 20, 24), 0.55), light = Mix(accent, Colors.White, 0.55), night = Color.FromRgb(8, 20, 24);
         bool asleep = mood == BuddyMood.Sleep;
         double bob = asleep ? Math.Sin(t * 1.3) * 1.5 : Math.Sin(t * (mood == BuddyMood.Happy ? 7 : 2)) * (mood == BuddyMood.Happy ? 5 : 2.5);
+
+        if (mood == BuddyMood.Laugh) bob = Math.Abs(Math.Sin(t * 9)) * -7;
+        if (mood == BuddyMood.Cry) bob = Math.Sin(t * 7) * 2 + 3;
 
         // The light it throws on the ground
         var ground = new RadialGradientBrush(A(accent, asleep ? 0.18 : 0.4), A(accent, 0)); ground.Freeze();
@@ -108,6 +114,9 @@ public sealed class Buddy : FrameworkElement
             case BuddyMood.Bored: l = new(40, 124); r = new(168, 122 - Math.Pow(Math.Abs(Math.Sin(t * 5)), 3) * 14); break; // drums on the table
             case BuddyMood.Fear: { double s = Math.Sin(t * 34) * 3; l = new(62 + s, 74); r = new(158 + s, 74); break; } // hands to its cheeks, shaking
             case BuddyMood.Fire: { double s = Math.Sin(t * 13); l = new(42, 90 + s * 13); r = new(178, 90 - s * 13); break; } // punching along
+            case BuddyMood.Laugh: { double s = Math.Abs(Math.Sin(t * 9)); l = new(60, 112); r = new(166 - s * 6, 100 + s * 20); break; } // holds its belly and slaps its knee
+            case BuddyMood.Cry: { double s = Math.Sin(t * 7) * 3; l = new(38, 122 + s); r = new(182, 122 - s); break; }
+            case BuddyMood.Angry: { double s = Math.Sin(t * 26) * 3.5; l = new(34, 92 + s); r = new(186, 92 - s); break; }
             case BuddyMood.Silly: { double s = Math.Sin(t * 8) * 9; l = new(42 + s, 86); r = new(178 + s, 86); break; }
             case BuddyMood.Sleep: l = new(42, 118); r = new(178, 118); break;
             case BuddyMood.Talk: { double s = Math.Sin(t * 5); r = new(178, 96 + s * 7); l = new(42, 100 - s * 3); break; }
@@ -169,6 +178,30 @@ public sealed class Buddy : FrameworkElement
                     dc.DrawLine(P(A(light, 1 - u), 2.4), new Point(c.X, c.Y - s), new Point(c.X, c.Y + s));
                 }
                 break;
+            case BuddyMood.Cry:
+                // Two fountains and the puddle under them
+                dc.DrawEllipse(B(A(Tear, 0.4)), null, new Point(110, 222), 58 + Math.Sin(t * 3) * 5, 8);
+                for (int i = 0; i < 10; i++)
+                {
+                    double u = (t * 1.3 + i * 0.1) % 1; int side = i % 2 == 0 ? -1 : 1;
+                    dc.DrawEllipse(B(A(Tear, 0.95 * (1 - u * u))), null, new Point(110 + side * (34 + u * 46), 74 - Math.Sin(u * 2.6) * 26 + u * u * 96), 4.6 - u * 1.4, 6 - u * 1.6);
+                }
+                break;
+            case BuddyMood.Laugh:
+                for (int i = 0; i < 4; i++)
+                {
+                    double u = (t * 1.6 + i * 0.25) % 1; int side = i % 2 == 0 ? -1 : 1;
+                    dc.DrawEllipse(B(A(Tear, 1 - u)), null, new Point(110 + side * (40 + u * 26), 64 - Math.Sin(u * 3) * 12 + u * 14), 3.6, 4.4); // laughs till it cries
+                }
+                break;
+            case BuddyMood.Angry:
+                // Steam out of both ears
+                for (int i = 0; i < 8; i++)
+                {
+                    double u = (t * 1.5 + i / 8.0 * 2) % 1; int side = i % 2 == 0 ? -1 : 1;
+                    dc.DrawEllipse(B(Color.FromArgb((byte)(190 * (1 - u)), 235, 240, 242)), null, new Point(110 + side * (54 + u * 42), 62 - u * 30 + Math.Sin(u * 9 + i) * 3), 5 + u * 9, 5 + u * 8);
+                }
+                break;
             case BuddyMood.Sleep:
                 for (int i = 0; i < 3; i++)
                 {
@@ -191,8 +224,8 @@ public sealed class Buddy : FrameworkElement
         dc.DrawGeometry(glass, null, body);
 
         // What's inside
-        double level = mood switch { BuddyMood.Sleep => 176, BuddyMood.Sad => 172, BuddyMood.Happy => 128, BuddyMood.Think or BuddyMood.Search or BuddyMood.Video => 140 + Math.Sin(t * 2.2) * 7, _ => 146 };
-        double wave = mood switch { BuddyMood.Sleep => 0.8, BuddyMood.Think or BuddyMood.Search or BuddyMood.Happy or BuddyMood.Video => 4, _ => 1.8 };
+        double level = mood switch { BuddyMood.Sleep => 176, BuddyMood.Sad => 172, BuddyMood.Cry => 164, BuddyMood.Angry => 118, BuddyMood.Happy or BuddyMood.Laugh => 128, BuddyMood.Think or BuddyMood.Search or BuddyMood.Video => 140 + Math.Sin(t * 2.2) * 7, _ => 146 };
+        double wave = mood switch { BuddyMood.Sleep => 0.8, BuddyMood.Angry => 6, BuddyMood.Think or BuddyMood.Search or BuddyMood.Happy or BuddyMood.Video or BuddyMood.Laugh => 4, _ => 1.8 };
         var top = new StreamGeometry();
         using (var c = top.Open())
         {
@@ -205,7 +238,7 @@ public sealed class Buddy : FrameworkElement
         liquid.GradientStops.Insert(1, new GradientStop(accent, 0.3)); liquid.Freeze();
         dc.PushClip(body);
         dc.DrawGeometry(liquid, null, top);
-        if (mood is BuddyMood.Think or BuddyMood.Search or BuddyMood.Happy or BuddyMood.Video or BuddyMood.Talk)
+        if (mood is BuddyMood.Think or BuddyMood.Search or BuddyMood.Happy or BuddyMood.Video or BuddyMood.Talk or BuddyMood.Laugh or BuddyMood.Angry)
             for (int i = 0; i < 7; i++)
             {
                 double u = (t * (0.45 + i * 0.05) + i * 0.37) % 1, y = 212 - u * (212 - level), side = i % 2 == 0 ? -1 : 1;
@@ -229,7 +262,7 @@ public sealed class Buddy : FrameworkElement
     static void Head(DrawingContext dc, Point c, BuddyMood mood, double t, Color accent, Color light, Color night)
     {
         bool asleep = mood == BuddyMood.Sleep;
-        double tilt = mood switch { BuddyMood.Bored => 9, BuddyMood.Fear => Math.Sin(t * 34) * 2.5, BuddyMood.Fire => Math.Sin(t * 6.5) * 6, BuddyMood.Silly => Math.Sin(t * 4) * 9, BuddyMood.Think => -7 + Math.Sin(t * 1.5) * 2, BuddyMood.Search => 3, BuddyMood.Listen => 9 + Math.Sin(t * 1.6) * 2, BuddyMood.Wave => 6, BuddyMood.Sad => -5, BuddyMood.Sleep => 8, BuddyMood.Happy => Math.Sin(t * 7) * 4, _ => Math.Sin(t * 0.8) * 2 };
+        double tilt = mood switch { BuddyMood.Laugh => Math.Sin(t * 9) * 7, BuddyMood.Cry => Math.Sin(t * 3.5) * 6, BuddyMood.Angry => Math.Sin(t * 26) * 2.2, BuddyMood.Bored => 9, BuddyMood.Fear => Math.Sin(t * 34) * 2.5, BuddyMood.Fire => Math.Sin(t * 6.5) * 6, BuddyMood.Silly => Math.Sin(t * 4) * 9, BuddyMood.Think => -7 + Math.Sin(t * 1.5) * 2, BuddyMood.Search => 3, BuddyMood.Listen => 9 + Math.Sin(t * 1.6) * 2, BuddyMood.Wave => 6, BuddyMood.Sad => -5, BuddyMood.Sleep => 8, BuddyMood.Happy => Math.Sin(t * 7) * 4, _ => Math.Sin(t * 0.8) * 2 };
         dc.PushTransform(new RotateTransform(tilt, c.X, c.Y + 30));
 
         // The drop on top: lights up the moment it takes a picture, so there's never a doubt about it
@@ -296,7 +329,25 @@ public sealed class Buddy : FrameworkElement
                 dc.DrawGeometry(null, P(light, 5.5), arc);
                 continue;
             }
-            double w = seeing || mood is BuddyMood.Listen or BuddyMood.Fear ? 9.5 : 7.5, h = Math.Max(1.8, (seeing || mood == BuddyMood.Fear ? 14 : sad ? 9 : 12.5) * (1 - shut));
+            if (mood == BuddyMood.Laugh)
+            {
+                // Squeezed shut: > <
+                var tight = Line(new Point(e.X + side * 9, e.Y - 9), new Point(e.X - side * 7, e.Y), new Point(e.X + side * 9, e.Y + 8));
+                dc.DrawGeometry(null, P(A(accent, 0.3), 10), tight);
+                dc.DrawGeometry(null, P(light, 5), tight);
+                continue;
+            }
+            if (mood == BuddyMood.Cry)
+            {
+                var lid = new StreamGeometry();
+                using (var g = lid.Open()) { g.BeginFigure(new Point(e.X - 10, e.Y - 3), false, false); g.QuadraticBezierTo(new Point(e.X, e.Y + 9), new Point(e.X + 10, e.Y - 3), true, true); }
+                lid.Freeze();
+                dc.DrawRoundedRectangle(B(A(Tear, 0.75)), null, new Rect(e.X - 4, e.Y + 3, 8, 24 + Math.Sin(t * 12 + side) * 3), 4, 4);
+                dc.DrawGeometry(null, P(light, 5), lid);
+                dc.DrawLine(P(light, 4), new Point(e.X - 9, e.Y - 14 - side * 4), new Point(e.X + 9, e.Y - 14 + side * 4));
+                continue;
+            }
+            double w = seeing || mood is BuddyMood.Listen or BuddyMood.Fear ? 9.5 : 7.5, h = Math.Max(1.8, (seeing || mood == BuddyMood.Fear ? 14 : mood == BuddyMood.Angry ? 8 : sad ? 9 : 12.5) * (1 - shut));
             var bloom = new RadialGradientBrush(A(accent, 0.45), A(accent, 0)); bloom.Freeze();
             dc.DrawEllipse(bloom, null, e, w * 2.6, h + 13);
             var iris = new LinearGradientBrush(light, accent, 90); iris.Freeze();
@@ -309,6 +360,31 @@ public sealed class Buddy : FrameworkElement
         {
             foreach (int side in new[] { -1, 1 }) dc.DrawLine(P(light, 4.5), new Point(c.X + side * 30, c.Y - 21), new Point(c.X + side * 8, c.Y - 13)); // brows
             dc.DrawRoundedRectangle(B(light), null, new Rect(c.X - 9, c.Y + 14, 18, 4 + Math.Abs(Math.Sin(t * 11)) * 7), 4, 4);
+        }
+        if (mood == BuddyMood.Angry)
+        {
+            foreach (int side in new[] { -1, 1 }) dc.DrawLine(P(light, 6), new Point(c.X + side * 32, c.Y - 23), new Point(c.X + side * 7, c.Y - 9));
+            // Gritted teeth
+            var teeth = new Rect(c.X - 14, c.Y + 13, 28, 11);
+            dc.DrawRoundedRectangle(B(light), null, teeth, 4, 4);
+            for (int i = 1; i < 4; i++) dc.DrawLine(P(Color.FromRgb(60, 14, 14), 1.8), new Point(teeth.X + i * 7, teeth.Y + 1.5), new Point(teeth.X + i * 7, teeth.Bottom - 1.5));
+            dc.DrawLine(P(Color.FromRgb(60, 14, 14), 1.8), new Point(teeth.X + 2, c.Y + 18.5), new Point(teeth.Right - 2, c.Y + 18.5));
+        }
+        if (mood is BuddyMood.Laugh or BuddyMood.Cry)
+        {
+            // Wide open; the corners say which of the two it is
+            bool up = mood == BuddyMood.Laugh;
+            double open = up ? 14 + Math.Abs(Math.Sin(t * 9)) * 5 : 9 + Math.Abs(Math.Sin(t * 7)) * 4;
+            var mouth = new StreamGeometry();
+            using (var g = mouth.Open())
+            {
+                double edge = up ? c.Y + 9 : c.Y + 9 + open;
+                g.BeginFigure(new Point(c.X - 14, edge), true, true);
+                g.QuadraticBezierTo(new Point(c.X, edge + (up ? open * 2 : -open * 2)), new Point(c.X + 14, edge), true, true);
+            }
+            mouth.Freeze();
+            dc.DrawGeometry(B(Color.FromRgb(40, 12, 20)), P(light, 3.2), mouth);
+            if (up) dc.DrawEllipse(B(Color.FromRgb(255, 128, 148)), null, new Point(c.X, c.Y + 9 + open * 0.68), 6, 3.4);
         }
         if (mood == BuddyMood.Silly)
         {

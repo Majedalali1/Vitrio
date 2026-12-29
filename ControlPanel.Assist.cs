@@ -45,13 +45,17 @@ public partial class ControlPanel
         }
         how2.Children.Add(sizes);
         var roam = new CheckBox { Style = (Style)FindResource("Switch"), IsChecked = S.AiBuddyRoam, Margin = new Thickness(0, 14, 0, 0) };
-        roam.Content = new TextBlock { Text = Tr("يتحرك ويلعب: بيطل من أطراف الشاشة وبيعمل حركات من وقت لوقت (مو بالمعارك)"), TextWrapping = TextWrapping.Wrap };
+        roam.Content = new TextBlock { Text = Tr("يتحرك ويلعب: بيغيّر مكانه عالشاشة، بيطل من الأطراف وبيعمل حركات من وقت لوقت (مو بالمعارك)"), TextWrapping = TextWrapping.Wrap };
         roam.Click += (_, _) => { S.AiBuddyRoam = roam.IsChecked == true; S.Save(); };
         how2.Children.Add(roam);
         var fight = new CheckBox { Style = (Style)FindResource("Switch"), IsChecked = S.AiFight, Margin = new Thickness(0, 10, 0, 0) };
         fight.Content = new TextBlock { Text = Tr("يعيش المعركة معي: «عبّي دمك!»، «الستامينا خلصت!» (هلق بـ ELDEN RING بس، ومن شاشتك بلا نت)"), TextWrapping = TextWrapping.Wrap };
         fight.Click += (_, _) => { S.AiFight = fight.IsChecked == true; S.Save(); };
         how2.Children.Add(fight);
+        var tease = new CheckBox { Style = (Style)FindResource("Switch"), IsChecked = S.AiTease, Margin = new Thickness(0, 10, 0, 0) };
+        tease.Content = new TextBlock { Text = Tr("يمزح ويبهدلني: بيتمسخر عالعدو، بيضحك وبيبكي، وبيعصّب بالمزح إذا متت مرتين أو صفنت"), TextWrapping = TextWrapping.Wrap };
+        tease.Click += (_, _) => { S.AiTease = tease.IsChecked == true; S.Save(); };
+        how2.Children.Add(tease);
         vBox.Children.Add(how2);
         vBox.Children.Add(new TextBlock
         {

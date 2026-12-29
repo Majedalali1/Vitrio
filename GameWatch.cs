@@ -5,7 +5,7 @@ using System.Text.RegularExpressions;
 namespace Vitrio;
 
 /// <summary>What the companion made of one look at the game.</summary>
-public sealed record Glance(string State, string Place, string Note, bool Retry, bool Stuck, string Say)
+public sealed record Glance(string State, string Place, string Note, bool Retry, bool Stuck, string Say, BuddyMood? Face = null)
 {
     public static Glance Read(string answer)
     {
@@ -16,8 +16,15 @@ public sealed record Glance(string State, string Place, string Note, bool Retry,
         if (Regex.IsMatch(say, @"^(none|no|-|\.)?$", RegexOptions.IgnoreCase)) say = "";
         if (Regex.IsMatch(place, @"^(unknown|none|n/a|-)?$", RegexOptions.IgnoreCase)) place = "";
         string state = Regex.Match(Line("STATE").ToLowerInvariant(), "playing|fight|dead|win|menu|cutscene|loading|pvp").Value;
-        return new Glance(state == "" ? "other" : state, Cut(place, 60), Cut(Line("NOTE"), 200), Yes("RETRY"), Yes("STUCK"), Cut(say, 220));
+        return new Glance(state == "" ? "other" : state, Cut(place, 60), Cut(Line("NOTE"), 200), Yes("RETRY"), Yes("STUCK"), Cut(say, 220), Mood(Line("FACE")));
     }
+
+    /// <summary>The face that goes with a line: laugh, cry, angry…</summary>
+    public static BuddyMood? Mood(string name) => name.Trim().TrimEnd('.').ToLowerInvariant() switch
+    {
+        "laugh" => BuddyMood.Laugh, "cry" => BuddyMood.Cry, "angry" => BuddyMood.Angry, "scared" => BuddyMood.Fear, "fire" => BuddyMood.Fire,
+        "happy" => BuddyMood.Happy, "silly" => BuddyMood.Silly, "bored" => BuddyMood.Bored, "talk" => BuddyMood.Talk, _ => null,
+    };
 }
 
 /// <summary>
@@ -104,6 +111,7 @@ public static partial class GameAssistant
             "chat" => "one short sentence, as a close friend with strong feelings would shout or say it from the sofa: thrilled when a hit lands, scared when their health is low, sad when they die, proud when they win, impatient when they dawdle. React to exactly what is in this picture (their health and stamina, this enemy, this place) and, whenever you can, say what to do about it. Your own words, natural and different every time, never a stock phrase. The player wants to hear from you every time, so NONE only when you see nothing at all of the game.",
             _ => "one short, concrete piece of advice when there is something worth knowing: they have just come to a new place (what to pick up or do there first, what to look out for), a fight is about to start or going badly (what works against this enemy and why), a danger they don't seem to see, something useful they walked past, a mistake they repeat; or a word when they beat something hard. Say what to do, not what they see. NONE if your last advice still covers it.",
         };
+        string fun = s.AiTalk == "chat" && s.AiTease ? "Be really funny, a comedian with huge feelings: make fun of the enemy, burst out laughing, weep over a loss like in a bad play. When they die again at the same place, stand around or do something careless, blow up at them in mock anger, the way close friends tease each other, about what they just did in this picture. Always good-natured: no swear words, no oaths, no insults, nothing about religion, looks, family, sex or where somebody is from; and when it matters the useful advice is still inside the joke." : "";
         string system = $"""
             You are "V", a small companion who sits in the corner of the screen and watches the player play "{game}". The little robot in the picture is you; ignore it.
             You get one screenshot about every minute. Your notes so far, oldest first:
@@ -117,7 +125,8 @@ public static partial class GameAssistant
             NOTE: at most 18 words in English: what they are doing, how far along (health bars, objective), what changed since the last note
             RETRY: yes if they died and are trying the same thing again since the last note (for example the boss has full health again), else no
             STUCK: yes if several notes in a row show no progress and they seem not to know what to do, else no
-            SAY: {talk} Always NONE in menus, on the map screen, while loading and in cutscenes. {(s.AiSpoiler == "hint" ? "Only a small hint, never the solution." : "")} Never reveal story or anything ahead. Never guess: only what you're sure of. Language of SAY: {Speak}
+            SAY: {talk} {fun} Always NONE in menus, on the map screen, while loading and in cutscenes. {(s.AiSpoiler == "hint" ? "Only a small hint, never the solution." : "")} Never reveal story or anything ahead. Never guess: only what you're sure of. Language of SAY: {Speak}
+            FACE: how you say it, one word: laugh, cry, angry, scared, fire, happy, silly, bored or talk
             """;
         try { return Glance.Read(await Quick(key, Body(system, new List<AiTurn> { new() { User = true, Text = "Now:", Image = picture } }, true), TimeSpan.FromSeconds(25), false, ct, "look")); }
         catch (GeminiError e) { throw new WatchPause(e.Status == 429 ? TimeSpan.FromMinutes(20) : TimeSpan.FromMinutes(3), e.Status == 429, Friendly(e)); }

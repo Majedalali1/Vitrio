@@ -45,6 +45,12 @@
 - **الشكل:** طولي أو عرضي، ألوان قابلة للتعديل وثيمات جاهزة (نيون، أحمر غيمنغ، ماتريكس، ذهبي…).
 - بيكتشف اللعبة لحاله وبيطلع وقت تلعب بس (أو دايماً، أو مطفي).
 
+#### الجديد بنسخة 3.7
+- **V صار عنده حس فكاهة**: بيتمسخر عالعدو وبيضحك، وبيبكي لما تموت، وإذا متت مرتين أو صفنت بيعصّب عليك بالمزح. إذا ما بدك مزح، طفي «يمزح ويبهدلني» من صفحة المساعد.
+- **وجوه جديدة**: ضحك، وبكي، وعصبية بيحمرّ فيها وبيطلع بخار من راسه.
+- **بيغيّر مكانه**: كل كم دقيقة بيقعد بمكان تاني عالشاشة، بس مو بنص المعركة. وإذا سحبته بإيدك بيضل شوي مكان ما حطيته.
+- **بيلاحظ أكتر بإلدن رينج**: إذا أكلت ضربتين قويات ورا بعض، أو متت ودمك كان مليان.
+
 #### الجديد بنسخة 3.6
 - **V صار متل صاحبك جنبك**: بيحكي معك طول الوقت، بيشجعك، بيزعل لما تموت وبيفرح لما تغلب، وإذا وقفت كتير بيقلك تحرك. وبيطل من أطراف الشاشة وبيعمل حركات من وقت لوقت. كله إلو أزرار إطفاء.
 - **بيعيش المعركة معك بإلدن رينج**: بيشوف دمك والستامينا ودم الزعيم من الشاشة، وبيصرخلك بوقتها: عبّي دمك، ابعد، اضربه. ولما يطلع زعيم بيقرا اسمه وبيعطيك نصيحة عنه. كله على جهازك وبلا نت.
@@ -216,6 +222,12 @@
 - **Looks:** vertical or horizontal layout, custom colors and presets.
 - Auto-detects games and shows only while you play (or always, or off).
 
+#### New in 3.7
+- **V has a sense of humour**: it makes fun of the enemy and laughs, cries when you die, and gets mad at you for fun when you die twice or space out. If you don't want the jokes, switch off "Jokes and teases" on the assistant's page.
+- **New faces**: laughing, crying, and an angry one that turns red with steam coming out of its head.
+- **It changes places**: every few minutes it sits somewhere else on the screen, but not during a fight. If you drag it somewhere, it stays there for a while.
+- **It notices more in ELDEN RING**: two hard hits in a row, or dying from full health.
+
 #### New in 3.6
 - **V is like a friend beside you**: it talks all the time, cheers you on, is sad when you die and happy when you win, and tells you to move when you stand still for long. Now and then it looks in from another edge of the screen or fools around. All of it can be switched off.
 - **It lives the fight with you in ELDEN RING**: it sees your health, your stamina and the boss's health on the screen and shouts at the right moment: heal, back off, hit him. When a boss appears it reads the name; in Arabic it also gives a tip about it. All on your PC, without internet.
@@ -377,7 +389,7 @@ The exe lands in `publish/Vitrio.exe`. The setup is made from it with [Inno Setu
 
 ```bash
 python tools/setup-art.py publish/art
-ISCC /DVersion=3.6.0 tools\setup.iss
+ISCC /DVersion=3.7.0 tools\setup.iss
 ```
 
 For UI work without UAC (no CPU temps / FPS), build with `-p:NoAdmin=true`; `Vitrio.exe --shots <dir>` saves screenshots of the HUD and panels.

@@ -75,8 +75,9 @@ public sealed class Companion
     static readonly TimeSpan Standing = TimeSpan.FromSeconds(30);
 
     /// <summary>One of the friendly words for a moment; the same one only comes back when all of them were said.</summary>
-    string Line(string mood)
+    internal (string Text, BuddyMood Face) Line(string mood)
     {
+        if (!_s.AiTease) mood = mood switch { "mad" or "sudden" => "died", "again" => "hurt", "zoned" => "idle", "joke" => "play", "mock" => "fight", _ => mood };
         using var file = _talk == null ? typeof(Companion).Assembly.GetManifestResourceStream("guide/talk.json") : null;
         if (file != null) _talk = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, string[][]>>(file);
         var all = _talk![mood].Select(x => x[Lang.Code switch { "en" => 1, "fus" => 2, _ => 0 }]).ToArray();
@@ -84,7 +85,8 @@ public sealed class Companion
         if (fresh.Length == 0) { string last = _lines[^1]; _lines.RemoveAll(x => all.Contains(x) && x != last); fresh = all.Where(x => !_lines.Contains(x)).ToArray(); }
         string say = fresh[Random.Shared.Next(fresh.Length)];
         _lines.Add(say);
-        return say;
+        var line = _talk[mood].First(x => x.Contains(say));
+        return (say, (line.Length > 3 ? Glance.Mood(line[3]) : null) ?? FightEye.Feeling(mood));
     }
 
     /// <summary>
@@ -110,7 +112,7 @@ public sealed class Companion
                         {
                             if (_win != win || !win.IsVisible || ct.IsCancellationRequested) return;
                             // It counts the tries by what it sees here, too.
-                            if (word is "died" or "won") _watcher.Take(new Glance(word == "won" ? "win" : "dead", "", word, false, false, ""), now, _s.AiTalk);
+                            if (word is "died" or "sudden" or "won") _watcher.Take(new Glance(word == "won" ? "win" : "dead", "", word, false, false, ""), now, _s.AiTalk);
                             else if (word == "boss") _watcher.Take(new Glance("playing", "", "", false, false, ""), now, _s.AiTalk);
                             Shout(win, word);
                         });
@@ -153,12 +155,51 @@ public sealed class Companion
     void Shout(BuddyWindow win, string word)
     {
         win.Back();
-        win.Feel(FightEye.Feeling(word));
-        double secs = word is "died" or "won" or "boss" ? 3.5 : 1.9;
-        Tell(Line(word), null, -secs);
+        word = Fate(word);
+        var (text, face) = Line(word);
+        win.Feel(face);
+        double secs = word is "mad" or "sudden" ? 4.5 : word is "died" or "won" or "boss" ? 3.5 : word == "again" ? 2.6 : 1.9;
+        Tell(text, null, -secs);
         var said = _bubble;
         _ = Calm();
         async Task Calm() { await Task.Delay(TimeSpan.FromSeconds(secs)); if (!_busy && _win == win && (_bubble == said || !win.Speaking)) Settle(); }
+    }
+
+    readonly List<DateTime> _deaths = new();
+
+    /// <summary>The first loss it mourns; from the second one on within a while it blows up, though not every single time.</summary>
+    internal string Fate(string word)
+    {
+        if (word == "won") _deaths.Clear();
+        if (word is not ("died" or "sudden")) return word;
+        _deaths.RemoveAll(x => DateTime.UtcNow - x > TimeSpan.FromMinutes(20));
+        _deaths.Add(DateTime.UtcNow);
+        return _s.AiTease && (_deaths.Count == 2 || _deaths.Count > 2 && Random.Shared.Next(5) < 3) ? "mad" : word;
+    }
+
+    /// <summary>The places it moves between. Not the corners where games keep their numbers, and not where the bars of a fight are.</summary>
+    static readonly (BuddyWindow.Edge Edge, double Along)?[] Seats = { null, (BuddyWindow.Edge.Right, 0.45), (BuddyWindow.Edge.Bottom, 0.8), (BuddyWindow.Edge.Left, 0.42), (BuddyWindow.Edge.Bottom, 0.22), (BuddyWindow.Edge.Right, 0.62) };
+    int _seat;
+    DateTime _seatAt = DateTime.UtcNow.AddMinutes(3);
+
+    async Task Move(BuddyWindow win)
+    {
+        var r = Random.Shared;
+        _seatAt = DateTime.UtcNow + TimeSpan.FromSeconds(_s.AiTalk == "chat" ? r.Next(180, 360) : r.Next(600, 900)) / Hurry;
+        _seat = (_seat + r.Next(1, Seats.Length)) % Seats.Length;
+        Trace?.Invoke("moves to " + (Seats[_seat] is { } s ? $"{s.Edge} {s.Along}" : "its own place"));
+        try
+        {
+            await win.Sit(Seats[_seat]);
+            if (!_s.AiTease || _s.AiTalk != "chat" || r.Next(2) == 0 || _busy || _win != win || !win.IsVisible || win.Speaking || _state == "fight") return;
+            await Task.Delay(500);
+            var (text, face) = Line("moved");
+            win.Feel(face);
+            Tell(text, null);
+            await Task.Delay(3000);
+            if (!_busy && _win == win) Settle();
+        }
+        catch (Exception e) { App.Note(e); }
     }
 
     DateTime _play = DateTime.UtcNow.AddMinutes(1);
@@ -173,11 +214,12 @@ public sealed class Companion
         var r = Random.Shared;
         _play = DateTime.UtcNow + TimeSpan.FromSeconds(_s.AiTalk == "chat" ? r.Next(75, 170) : r.Next(260, 420)) / Hurry;
         if (_state is "fight" or "dead" or "menu" or "cutscene" or "loading" || _still > 2 || win.Speaking || win.IsMouseOver || win.Away) return;
+        if (DateTime.UtcNow >= _seatAt) { _ = Move(win); return; }
         string[] all = { "left", "right", "top", "bottom", "left", "right", "hop", "sway", "spin" };
         string what = all.Where(x => x != _played).ElementAt(r.Next(all.Count(x => x != _played)));
         _played = what;
         Trace?.Invoke("plays: " + what);
-        var mood = r.Next(3) switch { 0 => BuddyMood.Silly, 1 => BuddyMood.Wave, _ => BuddyMood.Watch };
+        var mood = r.Next(4) switch { 0 => BuddyMood.Silly, 1 => BuddyMood.Wave, 2 => BuddyMood.Laugh, _ => BuddyMood.Watch };
         double secs = 4 + r.NextDouble() * 3;
         _ = Go();
         async Task Go()
@@ -188,7 +230,7 @@ public sealed class Companion
                 {
                     "left" => win.Visit(BuddyWindow.Edge.Left, 0.32 + r.NextDouble() * 0.3, secs, mood),
                     "right" => win.Visit(BuddyWindow.Edge.Right, 0.32 + r.NextDouble() * 0.3, secs, mood),
-                    "top" => win.Visit(BuddyWindow.Edge.Top, 0.35 + r.NextDouble() * 0.3, secs, mood),
+                    "top" => win.Visit(BuddyWindow.Edge.Top, 0.44 + r.NextDouble() * 0.2, secs, mood),
                     "bottom" => win.Visit(BuddyWindow.Edge.Bottom, 0.78 + r.NextDouble() * 0.06, secs, mood),
                     _ => win.Fool(what),
                 });
@@ -205,19 +247,23 @@ public sealed class Companion
     {
         if (_state is "cutscene" or "loading" or "menu" || _still > 4 || _bubble != null && win.Speaking) return;
         string say = "", at = _watcher.Place;
+        var face = _state == "win" ? BuddyMood.Happy : BuddyMood.Talk;
         if (!_tipLast && at != "" && _state != "pvp" && _s.AiSpoiler != "hint" && _book != null) say = GameSteps.In(_book.Dir)?.Hint(at, _book.Dir, _tips) ?? "";
         _tipLast = say != "";
         if (say != "") _tips.Add(say);
         else
         {
-            say = Line(_state is "fight" or "dead" or "win" ? _state : _watcher.Tries >= 2 ? "stuck" : "play");
+            // Half of it is nonsense, the other half helps.
+            bool joke = _s.AiTease && Random.Shared.Next(2) == 0;
+            (say, var how) = Line(_state is "dead" or "win" ? _state : _state == "fight" ? joke ? "mock" : "fight" : joke ? "joke" : _watcher.Tries >= 2 ? "stuck" : "play");
+            if (joke && _state is not ("dead" or "win")) face = how;
         }
-        win.Feel(_state == "win" ? BuddyMood.Happy : BuddyMood.Talk);
+        win.Feel(face);
         Tell(say, null);
         // A loss or a win is talked about once; after that it's just playing again.
         if (_state is "dead" or "win") _state = "playing";
         _ = Calm(win);
-        async Task Calm(BuddyWindow w) { await Task.Delay(2500); if (!_busy && _win == w) Settle(); }
+        async Task Calm(BuddyWindow w) { await Task.Delay(3500); if (!_busy && _win == w) Settle(); }
     }
 
     static DateTime Later(TimeSpan t) => DateTime.UtcNow + t / Hurry;
@@ -243,11 +289,14 @@ public sealed class Companion
             var chat = await Task.Run(() => AiChats.Load(name, exe));
             (_pid, _hwnd, _game, _exe, _chat, _watcher, _cts) = (fg.Pid, hwnd, name, exe, chat, new Watcher(), new CancellationTokenSource());
             (_last, _still, _toldBlack) = (null, 0, false);
+            (_seat, _seatAt) = (0, DateTime.UtcNow + TimeSpan.FromMinutes(3) / Hurry);
+            _deaths.Clear();
+            _play = DateTime.UtcNow + TimeSpan.FromMinutes(1) / Hurry;
             _book = await Task.Run(() => GameBook.Of(name, exe) is { HasText: true } b ? b : null);
             _win = new BuddyWindow(_s);
             _win.Clicked += () => _host.ToggleAssistant(ask: false);
             _win.Asked += Menu;
-            _win.Moved += () => { _s.Save(); _bubble?.Beside(_win!); };
+            _win.Moved += () => { (_seat, _seatAt) = (0, DateTime.UtcNow.AddMinutes(10)); _s.Save(); _bubble?.Beside(_win!); };
             _win.Place(fg.Monitor);
             _win.Show();
             if (_book != null && GameSteps.HasBars(_book.Dir)) Follow(_win, _hwnd, _cts.Token);
@@ -315,16 +364,25 @@ public sealed class Companion
                 // Comparing two pictures costs nothing, so it notices quickly when the player is back.
                 _next = Later(Standing);
                 if (_state is "cutscene" or "loading") return;
-                if (++_still is 3 or 7 && _s.AiTalk == "chat") { win.Feel(BuddyMood.Bored); Tell(Line("idle"), null); await Task.Delay(3500, ct); }
+                if (++_still is 2 or 5 or 9 && _s.AiTalk == "chat")
+                {
+                    // Bored first, then it loses its patience
+                    var (text, face) = Line(_still == 2 ? "idle" : "zoned");
+                    win.Feel(_still == 2 ? BuddyMood.Bored : face);
+                    Trace?.Invoke($"bored: {_still} {face}");
+                    Tell(text, null);
+                    await Task.Delay(4000, ct);
+                }
                 else if (_still > 10) win.Feel(BuddyMood.Sleep);
                 return;
             }
-            bool back = _still >= 7;
+            bool back = _still >= 5;
             (_last, _still) = (sketch, 0);
-            if (back && _s.AiTalk == "chat") { win.Feel(BuddyMood.Happy); Tell(Line("back"), null); await Task.Delay(1500, ct); }
+            if (back && _s.AiTalk == "chat") { win.Feel(BuddyMood.Happy); Tell(Line("back").Text, null); await Task.Delay(1500, ct); }
 
             var seen = here ? await Gently(() => _book!.Look(picture)) : await Task.Run(() => GameAssistant.Look(_s, _game, picture, chat, watcher, ct), ct);
             ct.ThrowIfCancellationRequested();
+            bool lost = seen.State == "dead" && _state != "dead" && (_deaths.Count == 0 || DateTime.UtcNow - _deaths[^1] > TimeSpan.FromSeconds(25) / Hurry);
             _state = seen.State;
             var move = watcher.Take(seen, DateTime.Now, _s.AiTalk);
             Trace?.Invoke($"look: {picture.Length / 1024} KB, {seen.State} «{seen.Place}» tries={watcher.Tries} help={move.Help} say={move.Say}");
@@ -343,9 +401,11 @@ public sealed class Companion
             if (!here && !move.Help && watcher.Tries == 2 && _s.AiTalk != "quiet" && seen.State is "fight" or "dead" && watcher.Place != "" && _ready?.Place != watcher.Place)
                 _ready = (watcher.Place, Find(chat, picture, true, _ => { }, ct));
             if (move.Help) await Help(win, chat, picture, ct);
+            else if (lost && move.Say == "" && _s.AiTalk == "chat") { Shout(win, "died"); await Task.Delay(3500, ct); }
             else if (move.Say != "")
             {
-                win.Feel(move.Cheer ? BuddyMood.Happy : BuddyMood.Talk);
+                if (lost) Fate("died"); // counted, and talked about in its own words
+                win.Feel(_s.AiTalk == "chat" && move.Say == seen.Say && seen.Face is { } face ? face : move.Cheer ? BuddyMood.Happy : BuddyMood.Talk);
                 Tell(move.Say, null);
                 await Task.Delay(move.Cheer ? 4000 : 2500, ct);
             }
@@ -480,7 +540,7 @@ public sealed class BuddyWindow : Window
             if (!_down) return;
             var now = System.Windows.Forms.Cursor.Position;
             if (!_dragged && Math.Abs(now.X - _from.X) + Math.Abs(now.Y - _from.Y) < 6) return;
-            if (!_dragged) { _trip++; (_out, _moving, _turn.Angle) = (null, false, 0); Slide(0, 0); } // taken along from wherever it was
+            if (!_dragged) { _trip++; (_out, _seat, _moving, _turn.Angle) = (null, null, false, 0); Slide(0, 0); } // taken along from wherever it was
             _dragged = true;
             _s.AiBuddyX = Math.Clamp(_start.X + (now.X - _from.X) / (double)Math.Max(1, _mon.Width), 0, 1);
             _s.AiBuddyY = Math.Clamp(_start.Y + (now.Y - _from.Y) / (double)Math.Max(1, _mon.Height), 0, 1);
@@ -520,10 +580,28 @@ public sealed class BuddyWindow : Window
 
     /// <summary>Out for a moment: another edge of the screen it looks in from. Null = where the player put it.</summary>
     (Edge Edge, double X, double Y)? _out;
+    /// <summary>Another place it has moved to for a while. Null = where the player put it.</summary>
+    (Edge Edge, double X, double Y)? _seat;
     bool _moving;
     int _trip;
-    (double X, double Y) Spot => _out is { } o ? (o.X, o.Y) : (_s.AiBuddyX, _s.AiBuddyY);
-    Edge At => _out?.Edge ?? (_s.AiBuddyY > 0.97 ? Edge.Bottom : Edge.Free);
+    (double X, double Y) Spot => (_out ?? _seat) is { } o ? (o.X, o.Y) : (_s.AiBuddyX, _s.AiBuddyY);
+    Edge At => (_out ?? _seat)?.Edge ?? (_s.AiBuddyY > 0.97 ? Edge.Bottom : Edge.Free);
+    static (Edge, double, double) On(Edge edge, double along) => edge switch { Edge.Left => (edge, 0, along), Edge.Right => (edge, 1, along), Edge.Top => (edge, along, 0), _ => (Edge.Bottom, along, 1) };
+    /// <summary>Its head always points into the screen.</summary>
+    static double Turned(Edge edge) => edge switch { Edge.Left => 90, Edge.Right => -90, Edge.Top => 180, _ => 0 };
+
+    /// <summary>Goes under, comes up somewhere else and stays there; null = back to where the player put it.</summary>
+    public async Task Sit((Edge Edge, double Along)? place)
+    {
+        if (Away || _down) return;
+        int trip = ++_trip;
+        _moving = true;
+        Slide(1.1, 260);
+        await Task.Delay(300);
+        if (trip != _trip) return;
+        _seat = place is { } p ? On(p.Edge, p.Along) : null;
+        Home();
+    }
     public bool Away => _out != null || _moving;
 
     /// <summary>How far it's out of the picture, as a share of itself, towards the edge it hangs on.</summary>
@@ -565,9 +643,8 @@ public sealed class BuddyWindow : Window
             Slide(1.1, 260);
             await Task.Delay(300);
             if (Over()) return;
-            _out = edge switch { Edge.Left => (edge, 0, along), Edge.Right => (edge, 1, along), Edge.Top => (edge, along, 0), _ => (Edge.Bottom, along, 1) };
-            // Its head always points into the screen.
-            _turn.Angle = edge switch { Edge.Left => 90, Edge.Right => -90, Edge.Top => 180, _ => 0 };
+            _out = On(edge, along);
+            _turn.Angle = Turned(edge);
             Slide(1.1, 0);
             Place(_mon);
             Figure.Mood = mood;
@@ -595,13 +672,13 @@ public sealed class BuddyWindow : Window
     /// <summary>Something is happening: no more fooling around.</summary>
     public void Back() { if (Away) Home(); }
 
-    /// <summary>Back to where the player put it.</summary>
+    /// <summary>Back to its place.</summary>
     void Home()
     {
         _trip++;
         (_out, _moving) = (null, false);
-        _turn.Angle = 0;
-        if (Figure.Mood is BuddyMood.Silly or BuddyMood.Wave) Figure.Mood = BuddyMood.Watch;
+        _turn.Angle = Turned(At);
+        if (Figure.Mood is BuddyMood.Silly or BuddyMood.Wave or BuddyMood.Laugh) Figure.Mood = BuddyMood.Watch;
         Slide(1.1, 0);
         Place(_mon);
         _tucked = !_tucked; // whatever it was, it comes up now
