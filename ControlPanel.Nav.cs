@@ -6,7 +6,7 @@ using System.Windows.Media;
 
 namespace Vitrio;
 
-/// <summary>Six sections in the sidebar, each with its pages as tabs on top, plus search (Ctrl+K) and light/dark.</summary>
+/// <summary>Six sections in the bar on top, each with its pages as tabs under the name, plus search (Ctrl+K) and light/dark.</summary>
 public partial class ControlPanel
 {
     sealed record Sub(string Page, string Label, RadioButton Nav);
@@ -34,6 +34,7 @@ public partial class ControlPanel
         ("tools", Tr("برامج الإقلاع startup تشغيل مع ويندوز زبالة مهام مجدولة")),
         ("clean", Tr("التنظيف تنظيف ملفات مؤقتة كاش شيدرات سلة مساحة القرص temp")),
         ("net", Tr("النت بنق ping سرعة النت تحميل vpn شبكة")),
+        ("theme", Tr("شكل البرنامج ثيم ثيمات الوان ألوان لون داكن فاتح ليلي نهاري الوضع الليلي النهاري زجاج غلاس ليكويد glass theme dark light صورة الخلفية كود مشاركة")),
         ("look", Tr("الشكل والألوان hud الأوفرلي ثيمات")),
         ("wall", Tr("الخلفيات خلفية متحركة لايف live wallpaper engine فيديو سطح المكتب gif 4k 8k")),
         ("widgets", Tr("الويدجت سطح المكتب ساعة widget")),
@@ -51,15 +52,14 @@ public partial class ControlPanel
             new NavSection("games", SecGames, new[] { new Sub("library", Tr("المكتبة"), NavLibrary), new Sub("sessions", Tr("الجلسات والتقرير"), NavSessions), new Sub("assist", Tr("المساعد"), NavAssist), new Sub("saves", Tr("نسخ الحفظ"), NavSaves), new Sub("boost", Tr("وضع اللعب"), NavBoost), new Sub("lab", Tr("مختبر الإعدادات"), NavLab) }),
             new NavSection("perf", SecPerf, new[] { new Sub("gpu", Tr("الكرت"), NavGpu), new Sub("board", Tr("مراوح الكيس والمضخة"), NavBoard), new Sub("health", Tr("صحة الجهاز"), NavHealth), new Sub("check", Tr("فحص الجهاز"), NavCheck) }),
             new NavSection("system", SecSystem, new[] { new Sub("apps", Tr("البرامج والذاكرة"), NavApps), new Sub("tools", Tr("برامج الإقلاع"), NavTools), new Sub("clean", Tr("التنظيف"), NavClean), new Sub("net", Tr("النت"), NavNet) }),
-            new NavSection("look", SecLook, new[] { new Sub("look", Tr("الـ HUD"), NavLook), new Sub("wall", Tr("الخلفيات"), NavWall), new Sub("widgets", Tr("الويدجت"), NavWidgets), new Sub("alerts", Tr("التنبيهات والصلاة"), NavAlerts), new Sub("light", Tr("الإضاءة"), NavLight) }),
+            new NavSection("look", SecLook, new[] { new Sub("theme", Tr("شكل البرنامج"), NavTheme), new Sub("look", Tr("الـ HUD"), NavLook), new Sub("wall", Tr("الخلفيات"), NavWall), new Sub("widgets", Tr("الويدجت"), NavWidgets), new Sub("alerts", Tr("التنبيهات والصلاة"), NavAlerts), new Sub("light", Tr("الإضاءة"), NavLight) }),
             new NavSection("settings", SecSettings, new[] { new Sub("general", Tr("عام"), NavGeneral), new Sub("phone", Tr("شاشة الموبايل"), NavPhone) }),
         };
         PreviewKeyDown += (_, e) =>
         {
-            if (e.Key == Key.K && Keyboard.Modifiers == ModifierKeys.Control) { SearchBox.Focus(); SearchBox.SelectAll(); e.Handled = true; }
+            if (e.Key == Key.K && Keyboard.Modifiers == ModifierKeys.Control) { OpenSearch(); e.Handled = true; }
         };
-        SearchBox.GotFocus += (_, _) => SearchHint.Visibility = Visibility.Collapsed;
-        SearchBox.LostFocus += (_, _) => SearchHint.Visibility = SearchBox.Text == "" ? Visibility.Visible : Visibility.Collapsed;
+        SearchPopup.Closed += (_, _) => SearchBox.Text = "";
         UpdateThemeButton();
         BuildLanguages();
         BuildReport();
@@ -96,15 +96,12 @@ public partial class ControlPanel
             foreach (var sub in cur.Subs)
             {
                 var target = sub;
-                var rb = new RadioButton
-                {
-                    Style = (Style)FindResource("Seg"), GroupName = "subtab", Content = sub.Label, IsChecked = sub == curSub,
-                    FlowDirection = Dir, Padding = new Thickness(14, 6, 14, 6),
-                };
+                var rb = new RadioButton { Style = (Style)FindResource("Tab"), GroupName = "subtab", Content = sub.Label, IsChecked = sub == curSub, FlowDirection = Dir };
                 rb.Checked += (_, _) => { if (!_syncing) target.Nav.IsChecked = true; };
-                SubTabs.Children.Add(new Border { Background = (Brush)FindResource("Card2"), CornerRadius = (CornerRadius)FindResource("RoundGroup"), Margin = new Thickness(0, 0, 6, 0), Child = rb, MinWidth = 96 });
+                SubTabs.Children.Add(rb);
             }
             PageScroll.ScrollToTop();
+            ShowHead();
         }
         finally { _syncing = false; }
     }
@@ -114,8 +111,9 @@ public partial class ControlPanel
     void Search_TextChanged(object sender, TextChangedEventArgs e)
     {
         string q = SearchBox.Text.Trim();
+        SearchHint.Visibility = SearchBox.Text == "" ? Visibility.Visible : Visibility.Collapsed;
         SearchResults.Children.Clear();
-        if (q == "") { SearchPopup.IsOpen = false; return; }
+        if (q == "") return;
         var words = Lang.Plain(q).Split(' ', StringSplitOptions.RemoveEmptyEntries);
         var hits = SearchWords
             .Select(w => (w.Page, All: Lang.Plain(w.Words + " " + LabelOf(w.Page)))).Select(w => (w.Page, Score: words.Count(w.All.Contains)))
@@ -126,26 +124,21 @@ public partial class ControlPanel
         {
             var p = page;
             var sec = _sections.First(s => s.Subs.Any(x => x.Page == p));
-            var row = new Button { Style = (Style)FindResource("Btn"), HorizontalContentAlignment = HorizontalAlignment.Stretch, Margin = new Thickness(0, 1, 0, 1), BorderThickness = new Thickness(0), Background = Brushes.Transparent };
+            var row = new Button { Style = (Style)FindResource("Btn"), HorizontalContentAlignment = HorizontalAlignment.Stretch, Margin = new Thickness(0, 4, 0, 0), BorderThickness = new Thickness(0), Background = Brushes.Transparent };
             var sp = new DockPanel();
             var where = new TextBlock { Text = sec.Button.Content?.ToString(), Style = (Style)FindResource("DimText"), Margin = new Thickness(10, 0, 0, 0) };
             DockPanel.SetDock(where, Dock.Right);
             sp.Children.Add(where);
-            sp.Children.Add(new TextBlock { Text = LabelOf(p), FontWeight = FontWeights.SemiBold });
+            sp.Children.Add(new TextBlock { Text = LabelOf(p), FontWeight = FontWeights.Medium });
             row.Content = sp;
-            row.Background = Brushes.Transparent; // as in the menus: lit only under the mouse
-            row.Resources["BtnRim"] = Brushes.Transparent;
-            row.MouseEnter += (_, _) => row.SetResourceReference(BackgroundProperty, "Hover");
-            row.MouseLeave += (_, _) => row.Background = Brushes.Transparent;
             row.Click += (_, _) => GoSearch(p);
             SearchResults.Children.Add(row);
         }
-        SearchPopup.IsOpen = true;
     }
 
     void Search_KeyDown(object sender, KeyEventArgs e)
     {
-        if (e.Key == Key.Escape) { SearchBox.Text = ""; SearchPopup.IsOpen = false; Keyboard.ClearFocus(); e.Handled = true; }
+        if (e.Key == Key.Escape) { SearchPopup.IsOpen = false; e.Handled = true; }
         else if (e.Key == Key.Enter && SearchResults.Children.OfType<Button>().FirstOrDefault() is { } first)
         {
             first.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
@@ -156,8 +149,6 @@ public partial class ControlPanel
     void GoSearch(string page)
     {
         SearchPopup.IsOpen = false;
-        SearchBox.Text = "";
-        SearchHint.Visibility = Visibility.Visible;
         ShowPage(page);
     }
 
@@ -168,7 +159,7 @@ public partial class ControlPanel
     /// <summary>Written so that someone who can't read the program's language finds it.</summary>
     void BuildLanguages()
     {
-        LangLabel.Text = LangTitle.Text = Rtl ? "اللغة · Language" : "Language · اللغة";
+        LangTitle.Text = Rtl ? "اللغة · Language" : "Language · اللغة";
         LangSegs.Children.Clear();
         foreach (var (id, name) in Lang.All)
         {
@@ -179,31 +170,23 @@ public partial class ControlPanel
         }
     }
 
-    void Lang_Click(object sender, RoutedEventArgs e) => LangMenu().IsOpen = true;
-
-    internal ContextMenu LangMenu()
-    {
-        var menu = NewMenu();
-        // Right above its button and as wide; the menu has a margin of 20 around it for its shadow.
-        (menu.PlacementTarget, menu.Placement, menu.MinWidth, menu.HorizontalOffset, menu.VerticalOffset) = (LangButton, PlacementMode.Top, LangButton.ActualWidth + 40, -20, 14);
-        foreach (var (id, name) in Lang.All)
-        {
-            var l = id;
-            var mi = new MenuItem { Header = new TextBlock { Text = name, FlowDirection = UiExt.DirectionOf(name), HorizontalAlignment = HorizontalAlignment.Left }, IsChecked = Code == l };
-            mi.Click += (_, _) => _host.SetLanguage(l);
-            menu.Items.Add(mi);
-        }
-        return menu;
-    }
-
     // ---------- light / dark ----------
 
     void Theme_Click(object sender, RoutedEventArgs e) => _host.SetTheme(App.IsDark ? "light" : "dark");
 
     void UpdateThemeButton()
     {
-        ThemeIcon.Text = App.IsDark ? "\uE706" : "\uE708"; // sun / moon
-        ThemeLabel.Text = App.IsDark ? Tr("الوضع النهاري") : Tr("الوضع الليلي");
+        ThemeButton.Content = App.IsDark ? "\uE706" : "\uE708"; // sun / moon
+        ThemeButton.ToolTip = App.IsDark ? Tr("الوضع النهاري") : Tr("الوضع الليلي");
+    }
+
+    /// <summary>Dark became light or the other way round. The colours are painted already; this is the rest.</summary>
+    public void ThemeChanged()
+    {
+        UpdateThemeButton();
+        BuildThemeSegs();
+        BuildThemeColors();
+        _ = LoadGlass();
     }
 
     void BuildThemeSegs()
@@ -213,7 +196,7 @@ public partial class ControlPanel
         {
             var t = id;
             var rb = SegButton(name, "theme", S.Theme == t, () => _host.SetTheme(t));
-            ThemeSegs.Children.Add(new Border { Background = (Brush)FindResource("Card2"), CornerRadius = (CornerRadius)FindResource("RoundGroup"), Margin = new Thickness(2), Child = rb });
+            ThemeSegs.Children.Add(rb);
         }
     }
 

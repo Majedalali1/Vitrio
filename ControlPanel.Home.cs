@@ -5,17 +5,21 @@ using System.Windows.Media;
 
 namespace Vitrio;
 
-/// <summary>The home page: the PC at a glance, the last game, the card's profile, and anything that needs you.</summary>
+/// <summary>The home page: the game you'd go on with, over its own picture, and the PC in one line under it. What needs you comes below.</summary>
 public partial class ControlPanel
 {
-    /// <summary>One number of the page: what it is, its line, and from where on it's warm or hot.</summary>
-    sealed record HomeTile(TextBlock Now, TextBlock Top, FrameworkElement TopRow, Spark Line, Func<double?> Value, Func<double, string> Text, double Warm, double Hot);
+    /// <summary>One number of the page: its line over the last ten minutes (in the tooltip), and from where on it's warm or hot.</summary>
+    sealed record HomeTile(TextBlock Now, TextBlock Unit, TextBlock Top, Spark Line, Func<double?> Value, string UnitText, double Warm, double Hot);
 
     readonly List<HomeTile> _homeTiles = new();
-    TextBlock? _homeGpuLine, _homeGpuResult, _homeOk;
-    StackPanel? _homeAlerts;
+    TextBlock? _homeGpuLine, _homeGpuResult, _heroName;
+    Button? _homeNotice, _heroPlay;
+    StackPanel? _homeAlerts, _hero, _heroWords;
     Border? _homeAlertCard, _homeGame;
+    Grid? _homeFirst;
     int _homeJunk = Sample == null ? -1 : 0, _homeTrend = -1;
+
+    const string Digits = "\u200E"; // numbers keep their order in Arabic
 
     void BuildHome()
     {
@@ -26,65 +30,57 @@ public partial class ControlPanel
         _loading = true;
         var dim = (Style)FindResource("DimText");
 
-        // The greeting, and one quiet word when nothing needs you
-        int h = DateTime.Now.Hour;
-        double today = _host.Play.On(DateTime.Now.Date);
-        var head = new DockPanel { Margin = new Thickness(0, 0, 0, 14) };
-        _homeOk = new TextBlock { FontSize = 13, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(16, 0, 0, 0) };
-        _homeOk.MouseLeftButtonUp += (_, _) => { if (_homeAlertCard?.Visibility == Visibility.Visible) _homeAlertCard.BringIntoView(); };
-        DockPanel.SetDock(_homeOk, Dock.Right);
-        head.Children.Add(_homeOk);
-        var hello = new StackPanel();
-        hello.Children.Add(new TextBlock { Text = h < 12 ? Tr("صباح الخير") : h < 18 ? Tr("أهلين") : Tr("مسا الخير"), Style = (Style)FindResource("H1") });
-        hello.Children.Add(new TextBlock { Text = today >= 1 ? Tf($"لعبت اليوم {Insights.Hours(today)}") + "." : Tr("ما لعبت شي اليوم لسا") + ".", Style = dim });
-        head.Children.Add(hello);
-        HomePage.Children.Add(head);
-
-        // The game you'd go on with, with its own picture
-        _homeGame = new Border { Style = (Style)FindResource("CardBox"), Padding = new Thickness(0), Height = 236 };
-        HomePage.Children.Add(_homeGame);
+        // The first thing to see fills the window: the game, and the PC under it
+        _homeFirst = new Grid();
+        _homeFirst.RowDefinitions.Add(new RowDefinition());
+        _homeFirst.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        _homeGame = new Border { HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 16, 0, 24) };
+        if (_glass) (_homeGame.Style, _homeGame.Padding, _homeGame.Margin) = ((Style)FindResource("CardBox"), new Thickness(32, 26, 32, 28), new Thickness(0, 16, 0, 24));
+        _homeFirst.Children.Add(_homeGame);
         FillHomeGame();
         if (Sample == null && (_games == null || (DateTime.UtcNow - _scannedAt).TotalSeconds > 60)) ScanGames(); // one may have been installed since
 
-        // Numbers next to their names, and where they're heading
-        var tiles = new UniformGrid { Columns = 4, Margin = new Thickness(0, 0, -10, 0) }; // the last one's gap isn't one
-        void Tile(string label, Func<double?> value, Func<double, string> text, double least, double warm, double hot)
+        var strip = new Border { BorderThickness = new Thickness(0, 1, 0, 0), BorderBrush = Ink("Stroke"), Padding = new Thickness(0, 16, 0, 20) };
+        if (_glass) (strip.Style, strip.BorderThickness, strip.Padding, strip.Margin) = ((Style)FindResource("CardBox"), new Thickness(0), new Thickness(24, 16, 24, 16), new Thickness(0, 0, 0, 24));
+        var cols = new Grid();
+        foreach (double part in new[] { 1, 1, 1, 1.05, 1.75 }) cols.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(part, GridUnitType.Star) });
+        cols.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); // the card's modes stay on one line
+        void Put(FrameworkElement e, int at, double room = 24) { e.Margin = new Thickness(0, 0, room, 0); Grid.SetColumn(e, at); cols.Children.Add(e); }
+        void Tile(string label, string what, Func<double?> value, string unit, double least, double warm, double hot)
         {
-            var now = new TextBlock { FontSize = 24, FontWeight = FontWeights.SemiBold, FlowDirection = FlowDirection.LeftToRight, HorizontalAlignment = HorizontalAlignment.Left, Text = "—" };
-            var top = new TextBlock { Style = dim, FontSize = 11, FlowDirection = FlowDirection.LeftToRight };
-            var topRow = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(6, 0, 0, 4), ToolTip = Tr("أعلى رقم بآخر 10 دقايق"), Visibility = Visibility.Hidden };
-            topRow.Children.Add(new TextBlock { Text = Tr("أعلى"), Style = dim, FontSize = 11, Margin = new Thickness(0, 0, 4, 0) });
-            topRow.Children.Add(top);
-            var row = new DockPanel { Margin = new Thickness(0, 1, 0, 6) };
-            DockPanel.SetDock(topRow, Dock.Right);
-            row.Children.Add(topRow);
-            row.Children.Add(now);
-            var line = new Spark { Least = least };
+            var now = new TextBlock { FontSize = 30, LineHeight = 40, TextWrapping = TextWrapping.NoWrap };
+            var of = new TextBlock { Text = unit, FontSize = 15, FontWeight = FontWeights.Light, Foreground = Ink("Dim"), VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(unit == "°" ? 1 : 4, 0, 0, unit == "°" ? 14 : 7) };
+            var row = new StackPanel { Orientation = Orientation.Horizontal, FlowDirection = FlowDirection.LeftToRight, HorizontalAlignment = HorizontalAlignment.Left, Children = { now, of } };
+            var line = new Spark { Least = least, Width = 220, Height = 48 };
             line.SetResourceReference(Spark.LineProperty, "Text");
-            var box = new StackPanel();
-            box.Children.Add(new TextBlock { Text = label, Style = dim, TextWrapping = TextWrapping.NoWrap, TextTrimming = TextTrimming.CharacterEllipsis });
+            line.SetResourceReference(Spark.DotProperty, "Accent");
+            var top = new TextBlock();
+            var tip = new StackPanel { Children = { new TextBlock { Text = what }, top, line } };
+            line.Margin = new Thickness(0, 8, 0, 2);
+            var box = new StackPanel { Background = Brushes.Transparent, ToolTip = tip };
+            box.Children.Add(new TextBlock { Text = label, FontSize = 14, Foreground = Ink("Dim") });
             box.Children.Add(row);
-            box.Children.Add(line);
-            tiles.Children.Add(new Border { Style = (Style)FindResource("CardBox"), Padding = new Thickness(16, 11, 16, 11), Margin = new Thickness(0, 0, 10, 12), Child = box });
-            _homeTiles.Add(new(now, top, topRow, line, value, text, warm, hot));
+            Put(box, _homeTiles.Count, 16);
+            _homeTiles.Add(new(now, of, top, line, value, unit, warm, hot));
         }
-        Tile(Tr("حرارة الكرت"), () => _host.Hw.GpuTemp, x => $"{x:0}°", 14, 75, 84);
-        Tile(Tr("حرارة المعالج"), () => _host.Hw.CpuTemp, x => $"{x:0}°", 14, 80, 90);
-        Tile(Tr("الرام"), () => _host.Hw.RamTotalGB > 0 ? _host.Hw.RamLoad : null, x => $"{x:0}%", 20, 85, 93);
-        Tile(Tr("البنق"), () => _host.Net.PingMs, x => $"{x:0} ms", 24, 80, 150);
-        HomePage.Children.Add(tiles);
+        Tile(Tr("الكرت"), Tr("حرارة الكرت"), () => _host.Hw.GpuTemp, "°", 14, 75, 84);
+        Tile(Tr("المعالج"), Tr("حرارة المعالج"), () => _host.Hw.CpuTemp, "°", 14, 80, 90);
+        Tile(Tr("الرام"), Tr("المستعمل من الرام"), () => _host.Hw.RamTotalGB > 0 ? _host.Hw.RamLoad : null, "%", 20, 85, 93);
+        Tile(Tr("البنق"), Tr("البنق للسيرفر"), () => _host.Net.PingMs, "ms", 24, 80, 150);
+        Put(HomeWeek(), 4, 32);
+        Put(HomeGpu(), 5, 0);
+        strip.Child = cols;
+        Grid.SetRow(strip, 1);
+        _homeFirst.Children.Add(strip);
+        HomePage.Children.Add(_homeFirst);
 
-        var cols = new UniformGrid { Columns = 2, Margin = new Thickness(0, 0, -10, 0) };
-        cols.Children.Add(HomeWeek());
-        cols.Children.Add(HomeGpu());
-        HomePage.Children.Add(cols);
         _homeDays = Card(new StackPanel());
         HomePage.Children.Add(_homeDays);
         FillHomeDays();
 
         // Things that need you: only there when something does
         var alerts = new StackPanel();
-        alerts.Children.Add(H2(Tr("شو في جديد")));
+        alerts.Children.Add(H2(Tr("بدها انتباهك")));
         _homeAlerts = new StackPanel();
         alerts.Children.Add(_homeAlerts);
         _homeAlertCard = Card(alerts);
@@ -96,85 +92,87 @@ public partial class ControlPanel
                 _homeJunk = t.IsCompletedSuccessfully ? t.Result : 0;
                 FillHomeAlerts();
             }));
-
-        void Room()
-        {
-            if (HomePage.ActualWidth < 1) return;
-            bool narrow = HomePage.ActualWidth < 640;
-            tiles.Columns = narrow ? 2 : 4;
-            cols.Columns = narrow ? 1 : 2;
-        }
-        tiles.SizeChanged += (_, _) => Room();
-        Room();
+        FitHome();
         _loading = was;
         UpdateHome();
     }
 
-    /// <summary>The big card: the running game, or the one played or installed last. A new game brings its own picture along.</summary>
+    /// <summary>The first part is as tall as what can be seen, and its large name as large as there's room for.</summary>
+    void FitHome()
+    {
+        if (_homeFirst == null || PageScroll.ViewportHeight < 1) return;
+        _homeFirst.Height = Math.Max(460, PageScroll.ViewportHeight - 8); // 8: the room every page has at its end
+        if (_heroName is not { } name) return;
+        bool low = PageScroll.ViewportHeight < 600;
+        int long_ = name.Text.Length;
+        name.FontSize = (long_ <= 20 ? 60 : long_ <= 34 ? 44 : 32) * (low || _glass ? .8 : 1);
+        name.LineHeight = Math.Round(name.FontSize * 1.3);
+        name.MaxHeight = name.LineHeight * 2 + 1;
+    }
+
+    /// <summary>The running game, or the one played or installed last. A new game brings its own picture along.</summary>
     void FillHomeGame()
     {
-        if (_homeGame == null) return;
-        var dim = (Style)FindResource("DimText");
-        var all = new Grid();
-        var info = new StackPanel { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(24, 0, 20, 0) };
-        var btns = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 16, 0, 0) };
-        var lib = new Button { Style = (Style)FindResource("Btn"), Content = Tr("المكتبة"), Padding = new Thickness(16, 8, 16, 8) };
-        lib.Click += (_, _) => ShowPage("library");
-        _homeGame.ContextMenu = null;
-
         var g = _games == null ? null : GameLibrary.Current(_games, _runningGames);
+        string? file = g == null ? null : new[] { g.Hero, g.Cover }.FirstOrDefault(f => f != null && System.IO.File.Exists(f));
+        if (_games != null) UseArt(file);
+        if (_homeGame == null) return;
+        _hero = new StackPanel { MaxWidth = _glass ? 400 : 480, HorizontalAlignment = HorizontalAlignment.Left };
+        _heroWords = new StackPanel { HorizontalAlignment = HorizontalAlignment.Left };
+        (_heroName, _heroPlay) = (null, null);
+        _homeGame.ContextMenu = null;
+        _homeGame.Child = _hero;
+        _hero.Children.Add(_heroWords);
+        TextBlock Line(string text) { var t = new TextBlock { Text = text, FontSize = 16, LineHeight = 28, Opacity = .9, TextWrapping = TextWrapping.Wrap }; _heroWords.Children.Add(t); return t; }
+        Button Link(string text, Action go) { var b = new Button { Style = (Style)FindResource("Link"), Content = text, FontSize = 15 }; b.Click += (_, _) => go(); return b; }
+        var under = new WrapPanel { Margin = new Thickness(0, 14, 0, 0) };
+        _homeNotice = Link("", () => _homeAlertCard?.BringIntoView());
+        _homeNotice.SetResourceReference(ForegroundProperty, "Warn");
+
         if (g == null)
         {
-            info.Children.Add(new TextBlock { Text = _games == null ? Tr("عم دوّر على الألعاب…") : Tr("ما في ألعاب لسا."), Style = dim });
-            if (_games != null) { btns.Children.Add(lib); info.Children.Add(btns); }
-            all.Children.Add(info);
-            _homeGame.Child = all;
-            return;
+            Line(_games == null ? Tr("عم دوّر على الألعاب…") : Tr("ما في ألعاب لسا. ضيف وحدة من المكتبة وبتطلع هون بصورتها."));
+            if (_games != null) under.Children.Add(Link(Tr("المكتبة"), () => ShowPage("library")).WithMargin(0, 0, 24, 0));
         }
-
-        var picture = LoadArt(g.Hero, 1280) ?? LoadArt(g.Cover, 640);
-        if (picture != null)
+        else
         {
-            // Mirrored neither in Arabic nor in English: only the side it's on changes, and it runs out towards the name.
-            var art = new Border
+            if (file == null && GameLibrary.Picture(g, null) is { } icon)
+                _hero.Children.Insert(0, new Image { Source = icon, Width = 72, Height = 72, FlowDirection = FlowDirection.LeftToRight, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 12) });
+            bool running = _runningGames.Contains(g.Key);
+            _heroName = new TextBlock { Text = g.Name, FontWeight = FontWeights.Medium, FlowDirection = UiExt.DirectionOf(g.Name), HorizontalAlignment = HorizontalAlignment.Left, TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = g.Name, LineStackingStrategy = LineStackingStrategy.BlockLineHeight };
+            TextOptions.SetTextFormattingMode(_heroName, TextFormattingMode.Ideal);
+            if (_heroName.FlowDirection != Dir) _heroName.TextAlignment = TextAlignment.Right; // on the side the rest of it is
+            _heroWords.Children.Add(_heroName);
+            double today = _host.Play.Day(DateTime.Now.Date).Where(d => Lang.Plain(d.Game) == Lang.Plain(g.Name)).Sum(d => d.Minutes);
+            string all = g.Minutes >= 1 ? Insights.Hours(g.Minutes) : "";
+            Line(running ? Tr("عم تلعبها هلق") + (today >= 1 ? Tr("، ") + Tf($"وصرت لاعب {Insights.Hours(today)} اليوم") : "") : g.New ? Tr("لعبة جديدة، لسا ما لعبتها")
+                : all == "" ? Tr("كمّل من وين ما وقفت") : today >= 1 ? Tf($"لعبتها {all}، منهن {Insights.Hours(today)} اليوم") : Tf($"لعبتها {all}"));
+            var last = _host.Sessions.History.Where(x => x.AvgFps > 0 && Lang.Plain(x.Game) == Lang.Plain(g.Name)).OrderByDescending(x => x.Start).FirstOrDefault();
+            if (last != null) Line(Tf($"آخر مرة كانت {last.AvgFps:0} فريم بالمتوسط"));
+            if (!running)
             {
-                FlowDirection = FlowDirection.LeftToRight, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(1), CornerRadius = (CornerRadius)FindResource("RoundCard"),
-                Background = new ImageBrush(picture) { Stretch = Stretch.UniformToFill, AlignmentX = Lang.Rtl ? AlignmentX.Right : AlignmentX.Center, AlignmentY = AlignmentY.Center },
-                OpacityMask = new LinearGradientBrush(new GradientStopCollection { new(Colors.Black, .60), new(Color.FromArgb(130, 0, 0, 0), .80), new(Colors.Transparent, 1) }, new Point(Lang.Rtl ? 0 : 1, 0), new Point(Lang.Rtl ? 1 : 0, 0)),
-            };
-            void Fit() => art.Width = Math.Max(0, all.ActualWidth * .76);
-            all.SizeChanged += (_, _) => Fit();
-            all.Children.Add(art);
+                _heroPlay = new Button { Style = (Style)FindResource("Play"), Content = Tr("العب"), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 20, 0, 0) };
+                var play = _heroPlay;
+                play.Click += async (_, _) =>
+                {
+                    try { GameLibrary.Launch(g); } catch (Exception ex) { App.Note(ex); return; }
+                    play.Content = Tr("عم تفتح…");
+                    await Task.Delay(20000);
+                    play.Content = Tr("العب"); // it didn't open after all: once it runs, there's no button
+                };
+                _hero.Children.Add(_heroPlay);
+            }
+            under.Children.Add(Link(Tr("كل الألعاب"), () => ShowPage("library")).WithMargin(0, 0, 24, 0));
+            if (file == null) under.Children.Add(Link(Tr("حط صورة"), () => PickPicture(g)).WithMargin(0, 0, 24, 0));
+            var menu = NewMenu();
+            PictureItems(menu, g);
+            _homeGame.ContextMenu = menu;
         }
-        else if (GameLibrary.Picture(g, null) is { } icon)
-            all.Children.Add(new Image { Source = icon, Width = 128, Height = 128, FlowDirection = FlowDirection.LeftToRight, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 0, 64, 0) });
-
-        bool running = _runningGames.Contains(g.Key);
-        info.Children.Add(new TextBlock { Text = running ? Tr("عم تلعبها هلق") : g.New ? Tr("لعبة جديدة") : Tr("كمّل لعب"), Style = dim });
-        var name = new TextBlock { Text = g.Name, FontSize = g.Name.Length > 20 ? 20 : 27, FontWeight = FontWeights.SemiBold, FlowDirection = UiExt.DirectionOf(g.Name), HorizontalAlignment = HorizontalAlignment.Left, TextWrapping = TextWrapping.Wrap, MaxHeight = 58, TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = g.Name, Margin = new Thickness(0, 2, 0, 2) };
-        info.Children.Add(name);
-        string played = g.Minutes >= 60 ? Tf($"{g.Minutes / 60:0.#} ساعة") : g.Minutes >= 1 ? Tf($"{g.Minutes:0} د") : "", store = g.Source == "يدوي" ? "" : g.Source;
-        if (played + store != "") info.Children.Add(new TextBlock { Text = played == "" ? store : store == "" ? played : Tf($"{played} على {store}"), Style = dim });
-        if (!running)
-        {
-            var play = new Button { Style = (Style)FindResource("Primary"), Content = Tr("▶  العب"), FontSize = 14, Padding = new Thickness(26, 8, 26, 8), Margin = new Thickness(0, 0, 8, 0) };
-            play.Click += (_, _) => { try { GameLibrary.Launch(g); play.Content = Tr("عم تفتح…"); } catch (Exception ex) { App.Note(ex); } };
-            btns.Children.Add(play);
-        }
-        btns.Children.Add(lib);
-        if (picture == null)
-        {
-            var pick = new Button { Style = (Style)FindResource("Btn"), Content = Tr("حط صورة"), Margin = new Thickness(8, 0, 0, 0), Padding = new Thickness(16, 8, 16, 8) };
-            pick.Click += (_, _) => PickPicture(g);
-            btns.Children.Add(pick);
-        }
-        info.Children.Add(btns);
-        all.Children.Add(info);
-        all.SizeChanged += (_, _) => name.MaxWidth = Math.Max(180, all.ActualWidth * (picture == null ? .6 : .38)); // stays off the picture
-        var menu = NewMenu();
-        PictureItems(menu, g);
-        _homeGame.ContextMenu = menu;
-        _homeGame.Child = all;
+        under.Children.Add(_homeNotice);
+        _hero.Children.Add(under);
+        FitHome();
+        FillHomeAlerts();
+        Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, KeepReadable);
     }
 
     DateTime? _homeDay;   // the day whose bar was pressed
@@ -192,62 +190,53 @@ public partial class ControlPanel
     /// <summary>Short enough to stand over a bar.</summary>
     static string Short(double minutes) => minutes < 1 ? "" : minutes < 60 ? Tf($"{Math.Floor(minutes):0} د") : Tf($"{minutes / 60:0.#} س");
 
-    /// <summary>The last seven days, a bar for each with its hours over it. Pressed, it tells what was played that day.</summary>
+    /// <summary>The last seven days, a bar for each. Pressed, it tells what was played that day.</summary>
     FrameworkElement HomeWeek()
     {
         var today = DateTime.Now.Date;
         var mins = Enumerable.Range(0, 7).Select(i => _host.Play.On(today.AddDays(i - 6))).ToArray();
         bool any = mins.Any(m => m >= 1);
         var box = new StackPanel();
-        var head = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
+        var head = new DockPanel { Margin = new Thickness(0, 0, 0, 12) };
         _homeDaysArrow = null;
         _homeBars.Clear();
         if (any)
         {
-            _homeDaysArrow = new TextBlock { FontFamily = (FontFamily)FindResource("IconFont"), FontSize = 10, Margin = new Thickness(8, 1, 0, 0), VerticalAlignment = VerticalAlignment.Center };
-            var text = new StackPanel { Orientation = Orientation.Horizontal };
-            text.Children.Add(new TextBlock { Text = Tr("يوم بيوم"), FontSize = 12 });
-            text.Children.Add(_homeDaysArrow);
-            var more = new Button { Style = (Style)FindResource("Btn"), Content = text, Padding = new Thickness(12, 4, 12, 4), VerticalAlignment = VerticalAlignment.Top };
-            more.Click += (_, _) => { _homeDaysOpen = !_homeDaysOpen; _homeDay = null; FillHomeDays(true); };
-            DockPanel.SetDock(more, Dock.Right);
-            head.Children.Add(more);
+            double sum = mins.Sum();
+            var total = new TextBlock { Text = Insights.Hours(sum), FontSize = 14, Margin = new Thickness(12, 0, 0, 0) };
+            head.SizeChanged += (_, e) => { if (e.WidthChanged) total.Text = e.NewSize.Width < 220 ? Short(sum) : Insights.Hours(sum); };
+            DockPanel.SetDock(total, Dock.Right);
+            head.Children.Add(total);
         }
-        head.Children.Add(H2(Tr("لعبك بآخر 7 أيام")).WithMargin(0, 3, 10, 0));
-        head.Children.Add(new TextBlock { Text = any ? Insights.Hours(mins.Sum()) : "", Style = (Style)FindResource("DimText"), Margin = new Thickness(0, 4, 0, 0) });
+        head.Children.Add(new TextBlock { Text = Tr("آخر 7 أيام"), FontSize = 14, Foreground = Ink("Dim") });
         box.Children.Add(head);
-        var bars = new UniformGrid { Columns = 7, FlowDirection = FlowDirection.LeftToRight, Margin = new Thickness(-6, 0, -6, 0) };
+        if (!any) { box.Children.Add(Dim(Tr("بس تلعب بيطلع هون كم ساعة لعبت كل يوم."))); return box; }
+        var bars = new UniformGrid { Columns = 7, FlowDirection = FlowDirection.LeftToRight, Margin = new Thickness(-3, 0, -3, 0), Height = 44 };
         double max = Math.Max(60, mins.Max());
         for (int i = 0; i < 7; i++)
         {
             var day = today.AddDays(i - 6);
-            var one = new StackPanel { VerticalAlignment = VerticalAlignment.Bottom };
-            one.Children.Add(new TextBlock { Text = Short(mins[i]), FontSize = 11, FontWeight = i == 6 ? FontWeights.SemiBold : FontWeights.Normal, FlowDirection = Dir, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 4), TextWrapping = TextWrapping.NoWrap });
-            var bar = new Border { Height = Math.Max(3, 66 * mins[i] / max), Width = 26, CornerRadius = new CornerRadius(5) };
-            bar.SetResourceReference(Border.BackgroundProperty, i == 6 ? "MainFill" : "Bar");
-            one.Children.Add(bar);
-            one.Children.Add(new TextBlock { Text = i == 6 || Lang.Rtl ? DayName(day) : DayName(day)[..3], Style = (Style)FindResource("DimText"), FontSize = 11, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 6, 0, 0), TextWrapping = TextWrapping.NoWrap });
-            var spot = new Border { Child = one, Padding = new Thickness(0, 6, 0, 6), CornerRadius = new CornerRadius(12), Background = Brushes.Transparent, Tag = day };
-            if (any)
+            var bar = new Border { Height = Math.Max(3, 44 * mins[i] / max), CornerRadius = new CornerRadius(2), VerticalAlignment = VerticalAlignment.Bottom };
+            var spot = new Border { Child = bar, Padding = new Thickness(3, 0, 3, 0), Background = Brushes.Transparent, Tag = day, Cursor = System.Windows.Input.Cursors.Hand };
+            spot.ToolTip = DayName(day) + Tr("، ") + (mins[i] < 1 ? Tr("ما لعبت") : Insights.Hours(mins[i]));
+            spot.MouseEnter += (_, _) => bar.SetResourceReference(Border.BackgroundProperty, "Text");
+            spot.MouseLeave += (_, _) => MarkHomeDay(spot);
+            spot.MouseLeftButtonUp += (_, _) =>
             {
-                spot.Cursor = System.Windows.Input.Cursors.Hand;
-                spot.MouseEnter += (_, _) => spot.SetResourceReference(Border.BackgroundProperty, "Hover");
-                spot.MouseLeave += (_, _) => MarkHomeDay(spot);
-                spot.MouseLeftButtonUp += (_, _) =>
-                {
-                    bool again = _homeDaysOpen && _homeDay == day;
-                    (_homeDaysOpen, _homeDay) = (!again, again ? null : day);
-                    FillHomeDays(true);
-                };
-            }
+                bool again = _homeDaysOpen && _homeDay == day;
+                (_homeDaysOpen, _homeDay) = (!again, again ? null : day);
+                FillHomeDays(true);
+            };
             _homeBars.Add(spot);
+            MarkHomeDay(spot);
             bars.Children.Add(spot);
         }
         box.Children.Add(bars);
-        if (!any) box.Children.Add(Dim(Tr("بس تلعب بيطلع هون كم ساعة لعبت كل يوم.")).WithMargin(0, 8, 0, 0));
-        var card = Card(box);
-        card.Margin = new Thickness(0, 0, 10, 12);
-        return card;
+        _homeDaysArrow = new TextBlock { FontFamily = (FontFamily)FindResource("IconFont"), LineHeight = double.NaN, FontSize = 10, Margin = new Thickness(6, 3, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+        var more = new Button { Style = (Style)FindResource("Link"), FontSize = 13, Margin = new Thickness(0, 4, 0, -4), Content = new StackPanel { Orientation = Orientation.Horizontal, Children = { new TextBlock { Text = Tr("يوم بيوم") }, _homeDaysArrow } } };
+        more.Click += (_, _) => { _homeDaysOpen = !_homeDaysOpen; _homeDay = null; FillHomeDays(true); };
+        box.Children.Add(more);
+        return box;
     }
 
     /// <summary>For tests: as if the bar of a day was pressed.</summary>
@@ -255,8 +244,8 @@ public partial class ControlPanel
 
     void MarkHomeDay(Border spot)
     {
-        if (_homeDaysOpen && _homeDay is { } d && (DateTime)spot.Tag == d) spot.SetResourceReference(Border.BackgroundProperty, "PickFill");
-        else spot.Background = Brushes.Transparent;
+        var day = (DateTime)spot.Tag;
+        ((Border)spot.Child).SetResourceReference(Border.BackgroundProperty, _homeDaysOpen && _homeDay == day ? "Text" : day == DateTime.Now.Date ? "Accent" : "Bar");
     }
 
     /// <summary>Every one of the seven days by itself: its hours, its games, and from when to when.</summary>
@@ -280,8 +269,8 @@ public partial class ControlPanel
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(118) });
             row.ColumnDefinitions.Add(new ColumnDefinition());
             var name = new StackPanel();
-            name.Children.Add(new TextBlock { Text = DayName(day), FontWeight = FontWeights.SemiBold });
-            name.Children.Add(new TextBlock { Text = $"{day:d/M}", Style = dim, FontSize = 11, FlowDirection = FlowDirection.LeftToRight, HorizontalAlignment = HorizontalAlignment.Left });
+            name.Children.Add(new TextBlock { Text = DayName(day), FontWeight = FontWeights.Medium });
+            name.Children.Add(new TextBlock { Text = $"{day:d/M}", Style = dim, FontSize = 13, FlowDirection = FlowDirection.LeftToRight, HorizontalAlignment = HorizontalAlignment.Left });
             row.Children.Add(name);
             var what = new StackPanel();
             Grid.SetColumn(what, 1);
@@ -291,7 +280,7 @@ public partial class ControlPanel
             foreach (var g in games)
             {
                 var one = new DockPanel { Margin = new Thickness(0, 0, 0, 6) };
-                var long_ = new TextBlock { Text = Insights.Hours(g.Minutes), FontWeight = FontWeights.SemiBold, Margin = new Thickness(16, 0, 0, 0) };
+                var long_ = new TextBlock { Text = Insights.Hours(g.Minutes), FontWeight = FontWeights.Medium, Margin = new Thickness(16, 0, 0, 0) };
                 DockPanel.SetDock(long_, Dock.Right);
                 one.Children.Add(long_);
                 string title = g.Game == "" ? Tr("لعبة") : g.Game;
@@ -299,7 +288,7 @@ public partial class ControlPanel
                 left.Children.Add(new TextBlock { Text = title, FlowDirection = UiExt.DirectionOf(title), HorizontalAlignment = HorizontalAlignment.Left, TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = title });
                 var times = new WrapPanel();
                 foreach (var (from, to) in g.Times.Where(t => (t.To - t.From).TotalMinutes >= 1))
-                    times.Children.Add(new TextBlock { Text = $"{Clock(from)} – {Clock(to)}", Style = dim, FontSize = 11, FlowDirection = FlowDirection.LeftToRight, Margin = new Thickness(0, 1, 14, 0) });
+                    times.Children.Add(new TextBlock { Text = $"{Clock(from)} – {Clock(to)}", Style = dim, FontSize = 13, FlowDirection = FlowDirection.LeftToRight, Margin = new Thickness(0, 1, 14, 0) });
                 left.Children.Add(times);
                 one.Children.Add(left);
                 what.Children.Add(one);
@@ -316,38 +305,41 @@ public partial class ControlPanel
 
     FrameworkElement HomeGpu()
     {
-        var box = new StackPanel();
-        box.Children.Add(H2(Tr("الكرت")));
+        var box = new StackPanel { MaxWidth = 320 };
+        box.Children.Add(new TextBlock { Text = Tr("وضع الكرت"), FontSize = 14, Foreground = Ink("Dim"), Margin = new Thickness(0, 0, 0, 6) });
+        (_homeGpuLine, _homeGpuResult) = (null, null);
         if (!_host.Gpu.CanAny)
         {
-            box.Children.Add(CannotCard());
-            var no = Card(box);
-            no.Margin = new Thickness(0, 0, 10, 12);
-            return no;
+            var why = new Button { Style = (Style)FindResource("Link"), Content = Tr("مو متاح لهالكرت. ليش؟"), FontSize = 13 };
+            why.Click += (_, _) => ShowPage("gpu");
+            box.Children.Add(why);
+            return box;
         }
-        _homeGpuLine = new TextBlock { Style = (Style)FindResource("DimText"), Margin = new Thickness(0, 0, 0, 10) };
-        box.Children.Add(_homeGpuLine);
-        var segs = new UniformGrid { Columns = S.GpuProfiles.Count };
+        var segs = new WrapPanel();
         for (int i = 0; i < S.GpuProfiles.Count; i++)
         {
             int idx = i;
-            var rb = SegButton(Tr(S.GpuProfiles[i].Name), "homegpu", S.GpuActive == i, () =>
+            segs.Children.Add(SegButton(Tr(S.GpuProfiles[i].Name), "homegpu", S.GpuActive == i, () =>
             {
                 string r = _host.ApplyGpu(idx);
-                if (_homeGpuResult != null) _homeGpuResult.Text = r.Split('\n').Any(l => l.StartsWith("✗")) ? r : Tf($"✓ «{Tr(S.GpuProfiles[idx].Name)}» على الكرت");
+                if (_homeGpuResult != null)
+                {
+                    bool bad = r.Split('\n').Any(l => l.StartsWith("✗"));
+                    _homeGpuResult.Text = bad ? r.Replace("✗ ", "").Replace("✓ ", "") : "";
+                    _homeGpuResult.Visibility = bad ? Visibility.Visible : Visibility.Collapsed;
+                }
                 UpdateHome();
-            });
-            segs.Children.Add(new Border { Background = (Brush)FindResource("Card2"), CornerRadius = (CornerRadius)FindResource("RoundGroup"), Margin = new Thickness(2), Child = rb });
+            }));
         }
         box.Children.Add(segs);
-        _homeGpuResult = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0), FontSize = 12 };
+        _homeGpuLine = Dim("").WithMargin(0, 4, 0, 0);
+        box.Children.Add(_homeGpuLine);
+        _homeGpuResult = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 13, Foreground = Ink("Warn"), Visibility = Visibility.Collapsed };
         box.Children.Add(_homeGpuResult);
-        var more = new Button { Style = (Style)FindResource("Btn"), Content = Tr("كل إعدادات الكرت"), Margin = new Thickness(0, 8, 0, 0), HorizontalAlignment = HorizontalAlignment.Left };
+        var more = new Button { Style = (Style)FindResource("Link"), Content = Tr("كل إعدادات الكرت"), FontSize = 13, Margin = new Thickness(0, 0, 0, -4) };
         more.Click += (_, _) => ShowPage("gpu");
         box.Children.Add(more);
-        var card = Card(box);
-        card.Margin = new Thickness(0, 0, 10, 12);
-        return card;
+        return box;
     }
 
     void FillHomeAlerts()
@@ -368,19 +360,18 @@ public partial class ControlPanel
             _homeAlerts.Children.Add(d);
         }
         int n = 0;
-        if (_host.AvailableUpdate is { } upd && upd.Tag != S.SkipVersion) { Row(Tf($"⬆ في نسخة جديدة من Vitrio ({upd.Tag})"), Tr("شو الجديد"), "general"); n++; }
-        foreach (var need in Drivers.Missing.Take(5)) { Row("⚠ " + need.Text, Tr("إصلاح"), null, act: () => OpenSite(need.Site)); n++; }
-        if (Drivers.Missing.Count > 5) { Row(Tf($"⚠ و{Drivers.Missing.Count - 5} تعريفات غيرهن"), Tr("شوفهن كلهن"), "check"); n++; }
-        if (!_host.PawnIoInstalled) { Row(Drivers.Laptop ? Tr("⚠ تعريف PawnIO مو مثبّت: حرارة المعالج ما بتنقرا. مجاني واختياري.") : Tr("⚠ تعريف PawnIO مو مثبّت: حرارة المعالج ومراوح البورد ما بينقروا. مجاني واختياري."), Tr("إصلاح"), null, act: GetDriver); n++; }
-        if (GpuTuner.AfterburnerRunning()) { Row(Tr("⚠ MSI Afterburner شغّال وعم يتحكم بالكرت"), Tr("شوف"), "gpu"); n++; }
-        if (_homeJunk > 0) { Row(Tf($"🗑 {_homeJunk} زبالة بتشتغل مع ويندوز وبرنامجها انمسح"), Tr("نظّف"), "tools"); n++; }
-        if (!S.SaveAuto) { Row(Tr("💾 النسخ التلقائي لملفات الحفظ مطفي"), Tr("شغّله"), "saves"); n++; }
-        if (_host.Stress.Running) { Row(Tr("🔥 اختبار الثبات شغّال"), Tr("شوف"), "gpu", false); n++; }
+        if (_host.AvailableUpdate is { } upd && upd.Tag != S.SkipVersion) { Row(Tf($"في نسخة جديدة من Vitrio ({upd.Tag})"), Tr("شو الجديد"), "general"); n++; }
+        foreach (var need in Drivers.Missing.Take(5)) { Row(need.Text, Tr("إصلاح"), null, act: () => OpenSite(need.Site)); n++; }
+        if (Drivers.Missing.Count > 5) { Row(Tf($"و{Drivers.Missing.Count - 5} تعريفات غيرهن"), Tr("شوفهن كلهن"), "check"); n++; }
+        if (!_host.PawnIoInstalled) { Row(Drivers.Laptop ? Tr("تعريف PawnIO مو مثبّت: حرارة المعالج ما بتنقرا. مجاني واختياري.") : Tr("تعريف PawnIO مو مثبّت: حرارة المعالج ومراوح البورد ما بينقروا. مجاني واختياري."), Tr("إصلاح"), null, act: GetDriver); n++; }
+        if (GpuTuner.AfterburnerRunning()) { Row(Tr("MSI Afterburner شغّال وعم يتحكم بالكرت"), Tr("شوف"), "gpu"); n++; }
+        if (_homeJunk > 0) { Row(Tf($"{_homeJunk} زبالة بتشتغل مع ويندوز وبرنامجها انمسح"), Tr("نظّف"), "tools"); n++; }
+        if (!S.SaveAuto) { Row(Tr("النسخ التلقائي لملفات الحفظ مطفي"), Tr("شغّله"), "saves"); n++; }
+        if (_host.Stress.Running) { Row(Tr("اختبار الثبات شغّال"), Tr("شوف"), "gpu", false); n++; }
         if (_homeAlertCard != null) _homeAlertCard.Visibility = n > 0 ? Visibility.Visible : Visibility.Collapsed;
-        if (_homeOk == null) return;
-        _homeOk.Text = n > 0 ? Tf($"في {n} بدها انتباهك") : _homeJunk < 0 ? Tr("عم شيّك…") : Tr("✓ كل شي تمام");
-        _homeOk.SetResourceReference(TextBlock.ForegroundProperty, n > 0 ? "Warn" : "Text");
-        _homeOk.Cursor = n > 0 ? System.Windows.Input.Cursors.Hand : null;
+        if (_homeNotice == null) return;
+        _homeNotice.Content = n == 1 ? Tr("في شغلة بدها انتباهك") : Tf($"في {n} شغلات بدها انتباهك");
+        _homeNotice.Visibility = n > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     void UpdateHome()
@@ -393,22 +384,19 @@ public partial class ControlPanel
         {
             var t = _homeTiles[i];
             var v = t.Value();
-            string text = v is { } x ? t.Text(x) : "—", colour = v >= t.Hot ? "Danger" : v >= t.Warm ? "Warn" : "Text";
+            string text = v is { } x ? $"{x:0}" : "—", colour = v >= t.Hot ? "Danger" : v >= t.Warm ? "Warn" : "Text";
             if (t.Now.Text != text)
             {
                 t.Now.Text = text;
                 t.Now.SetResourceReference(TextBlock.ForegroundProperty, colour);
-                t.Line.SetResourceReference(Spark.DotProperty, colour == "Text" ? "Accent" : colour);
+                t.Unit.Visibility = v == null ? Visibility.Collapsed : Visibility.Visible;
             }
             var line = _host.Trend[i];
-            t.TopRow.Visibility = line.Count > 1 ? Visibility.Visible : Visibility.Hidden;
-            if (line.Count > 1) t.Top.Text = t.Text(Math.Max(line.Max(), v ?? 0)); // never below what's shown next to it
+            t.Line.Visibility = t.Top.Visibility = line.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
+            if (line.Count > 1) t.Top.Text = Tr("أعلى رقم بآخر 10 دقايق") + ": " + Digits + $"{Math.Max(line.Max(), v ?? 0):0}{(t.UnitText == "ms" ? " ms" : t.UnitText)}" + Digits;
             if (more) t.Line.Show(line);
         }
         if (_homeGpuLine != null)
-        {
-            string prof = S.GpuActive >= 0 ? Tf($"المطبّق: «{Tr(S.GpuProfiles[S.GpuActive].Name)}»") : Tr("على إعداداته الأصلية");
-            _homeGpuLine.Text = prof + (hw.GpuFanPct is { } f ? Tf($" · المراوح {f:0}%") : "") + (hw.GpuPower is { } w ? $" · {w:0} W" : "");
-        }
+            _homeGpuLine.Text = (S.GpuActive >= 0 ? "" : Tr("على إعداداته الأصلية") + Tr("، ")) + (hw.GpuFanPct is { } f ? Tf($"المراوح {f:0}%") + Tr("، ") : "") + (hw.GpuPower is { } w ? Digits + $"{w:0} W" + Digits : "");
     }
 }

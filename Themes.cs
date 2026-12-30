@@ -34,27 +34,37 @@ public static class Themes
     public static readonly UserTheme[] Ready =
     {
         new() { Name = "Vitrio" },
-        Fill(new() { Name = Tr("بنفسجي") }),
-        Family(Tr("زمرد"), "#22C55E", "#15803D"),
-        Family(Tr("محيط"), "#0EA5E9", "#0369A1"),
-        Family(Tr("جمر"), "#F97316", "#C2410C"),
-        Family(Tr("ياقوت"), "#E11D48", "#BE123C"),
-        Family(Tr("ذهب"), "#EAB308", "#A16207"),
-        Family(Tr("ورد"), "#EC4899", "#BE185D"),
-        Family(Tr("فحم"), "#E5E7EB", "#27272A"),
+        Family(Tr("ياقوت"), "#EE4A63", "#BE123C"),
+        Family(Tr("محيط"), "#3CB4F0", "#0369A1"),
+        Family(Tr("ذهب"), "#E6B93C", "#8A5A00"),
+        Family(Tr("زمرد"), "#3CCB78", "#15703A"),
+        Family(Tr("بنفسجي"), "#A78BFA", "#6D3FD6"),
+        Family(Tr("جمر"), "#FB8A3C", "#B8420C"),
+        Family(Tr("ورد"), "#F472B6", "#B01A5E"),
+        Fill(new() { Name = Tr("نعناع") }, App.Mint),
         new()
         {
             // For OLED screens: black is off.
             Name = Tr("أسود كامل"),
-            Dark = new() { ["Bg"] = "#000000", ["Side"] = "#000000", ["Card"] = "#0B0C0E", ["Card2"] = "#16181C", ["Hover"] = "#202329", ["Stroke"] = "#1D2026" },
+            Dark = new() { ["Bg"] = "#000000", ["Side"] = "#0E0F12", ["Card"] = "#0B0C0E", ["Card2"] = "#16181C", ["Hover"] = "#202329", ["Stroke"] = "#22252B" },
         },
     };
 
-    /// <summary>A theme from before the colours of 3.0, complete: what it left to the app were the colours of that time.</summary>
-    public static UserTheme Fill(UserTheme t)
+    /// <summary>A theme from an earlier version, complete: what it left to the app were the colours of that time.</summary>
+    public static UserTheme Fill(UserTheme t, Dictionary<string, (string Dark, string Light)>? then = null)
     {
-        foreach (var (key, was) in App.Classic) { t.Dark.TryAdd(key, was.Dark); t.Light.TryAdd(key, was.Light); }
+        foreach (var (key, was) in then ?? App.Classic) { t.Dark.TryAdd(key, was.Dark); t.Light.TryAdd(key, was.Light); }
         return t;
+    }
+
+    /// <summary>A ready theme of 3.0 to 3.7 becomes the one of today with that name; anything else stays as it was.</summary>
+    public static UserTheme FromBefore(UserTheme t)
+    {
+        var had = Fill(t.Copy(), App.Mint);
+        foreach (var (dark, light, now) in new[] { ("#22C55E", "#15803D", "زمرد"), ("#0EA5E9", "#0369A1", "محيط"), ("#F97316", "#C2410C", "جمر"), ("#E11D48", "#BE123C", "ياقوت"), ("#EAB308", "#A16207", "ذهب"), ("#EC4899", "#BE185D", "ورد") })
+            if (had.SameColors(Fill(new() { Dark = App.TintBefore(dark, true), Light = App.TintBefore(light, false) }, App.Mint)))
+                return Ready.First(r => r.Name == Tr(now)).Copy(t.Name);
+        return had;
     }
 
     static UserTheme Family(string name, string dark, string light) => new() { Name = name, Dark = App.Tint(dark, true), Light = App.Tint(light, false) };
@@ -75,7 +85,7 @@ public static class Themes
         return free;
     }
 
-    const string Prefix = "VT1-", Before = "GH1-"; // GH1: up to 2.3
+    const string Prefix = "VT2-", Before = "GH1-", Before2 = "VT1-"; // GH1: up to 2.3, VT1: up to 3.7
 
     /// <summary>The whole theme as one short word, to send in a chat.</summary>
     public static string ToCode(UserTheme theme)
@@ -101,7 +111,7 @@ public static class Themes
     /// <summary>A theme from pasted text (the code may have words around it), or null when it isn't one or was cut.</summary>
     public static UserTheme? FromCode(string text)
     {
-        var m = Regex.Match(text ?? "", $"({Prefix}|{Before})([A-Za-z0-9_-]{{8,400}})");
+        var m = Regex.Match(text ?? "", $"({Prefix}|{Before}|{Before2})([A-Za-z0-9_-]{{8,400}})");
         if (!m.Success) return null;
         try
         {
@@ -119,7 +129,7 @@ public static class Themes
                     at += 3;
                 }
             t.Name = System.Text.Encoding.UTF8.GetString(b.Skip(at).ToArray());
-            return m.Groups[1].Value == Before ? Fill(t.Clean()) : t.Clean();
+            return m.Groups[1].Value switch { Before => Fill(t.Clean()), Before2 => FromBefore(t.Clean()), _ => t.Clean() };
         }
         catch { return null; }
     }

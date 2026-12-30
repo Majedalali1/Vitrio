@@ -40,13 +40,13 @@ public partial class ControlPanel
         _reportWords = new TextBox { FlowDirection = Dir, MaxLength = 1500, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 78, VerticalContentAlignment = VerticalAlignment.Top };
         AutomationProperties.SetName(_reportWords, Tr("شو صار معك؟"));
         _reportWords.TextChanged += (_, _) => ShowReport();
-        _reportForm.Children.Add(new TextBlock { Text = Tr("شو صار معك؟"), FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 6) });
+        _reportForm.Children.Add(new TextBlock { Text = Tr("شو صار معك؟"), FontWeight = FontWeights.Medium, Margin = new Thickness(0, 0, 0, 6) });
         _reportForm.Children.Add(_reportWords);
         _reportError = new CheckBox { Style = (Style)FindResource("Switch"), IsChecked = true, Margin = new Thickness(0, 12, 0, 0), Content = new TextBlock { Text = Tr("ضيف آخر خطأ سجّله البرنامج") } };
         _reportError.Click += (_, _) => ShowReport();
         _reportForm.Children.Add(_reportError);
-        _reportForm.Children.Add(new TextBlock { Text = Tr("هاد كل اللي بالبلاغ:"), FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 14, 0, 6) });
-        TextBlock Part() => new() { TextWrapping = TextWrapping.Wrap, FontSize = 12, Foreground = (Brush)FindResource("Dim") };
+        _reportForm.Children.Add(new TextBlock { Text = Tr("هاد كل اللي بالبلاغ:"), FontWeight = FontWeights.Medium, Margin = new Thickness(0, 14, 0, 6) });
+        TextBlock Part() => new() { TextWrapping = TextWrapping.Wrap, FontSize = 13, Foreground = (Brush)FindResource("Dim") };
         var all = new StackPanel { Margin = new Thickness(0, 0, 10, 0) };
         all.Children.Add(_reportSaid = Part());
         all.Children.Add(_reportRest = Part());
@@ -98,7 +98,7 @@ public partial class ControlPanel
 
     void CopyReport()
     {
-        try { Clipboard.SetDataObject(_reportAll, true); _reportCopy!.Content = Tr("✓ انتسخ"); }
+        try { Clipboard.SetDataObject(_reportAll, true); _reportCopy!.Content = Tr("انتسخ"); }
         catch (System.Runtime.InteropServices.ExternalException) { _reportCopy!.Content = Tr("ما انتسخ، جرّب كمان مرة"); }
     }
 

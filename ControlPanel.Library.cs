@@ -14,7 +14,8 @@ public partial class ControlPanel
     HashSet<string> _runningGames = new();
     bool _scanning;
     TextBox? _libSearch;
-    WrapPanel? _libGrid;
+    GameWall? _libGrid;
+    Button? _libBack;
     TextBlock? _libStatus;
     readonly Dictionary<string, ImageSource?> _libArt = new();
 
@@ -24,32 +25,36 @@ public partial class ControlPanel
         _libArt.Clear();
 
         var bar = new DockPanel { Margin = new Thickness(0, 0, 0, 14) };
-        var add = new Button { Style = (Style)FindResource("Btn"), Content = Tr("＋ ضيف لعبة"), Padding = new Thickness(12, 6, 12, 6), Margin = new Thickness(8, 0, 0, 0) };
+        var add = new Button { Style = (Style)FindResource("Btn"), Content = Tr("ضيف لعبة"), Margin = new Thickness(8, 0, 0, 0) };
         add.Click += (_, _) => AddGameByHand();
-        var refresh = new Button { Style = (Style)FindResource("Btn"), Content = Tr("حدّث"), Padding = new Thickness(12, 6, 12, 6), Margin = new Thickness(8, 0, 0, 0) };
+        var refresh = new Button { Style = (Style)FindResource("Btn"), Content = Tr("حدّث"), Margin = new Thickness(8, 0, 0, 0) };
         refresh.Click += (_, _) => BuildLibrary(true);
         DockPanel.SetDock(refresh, Dock.Right); DockPanel.SetDock(add, Dock.Right);
         bar.Children.Add(refresh); bar.Children.Add(add);
 
-        var sorts = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(10, 0, 0, 0) };
+        var sorts = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(24, 0, 0, 0) };
         foreach (var (id, name) in new[] { ("recent", Tr("آخر وحدة لعبتها")), ("hours", Tr("الأكتر لعب")), ("name", Tr("الاسم")) })
         {
             var sid = id;
             var rb = SegButton(name, "libsort", S.LibrarySort == sid, () => { S.LibrarySort = sid; S.Save(); FillLibrary(); });
-            sorts.Children.Add(new Border { Background = (Brush)FindResource("Card2"), CornerRadius = (CornerRadius)FindResource("RoundGroup"), Margin = new Thickness(2, 0, 2, 0), Child = rb, MinWidth = 110 });
+            sorts.Children.Add(rb);
         }
         DockPanel.SetDock(sorts, Dock.Right);
         bar.Children.Add(sorts);
-        _libSearch = new TextBox { ToolTip = Tr("دوّر على لعبة") };
-        var hint = new TextBlock { Text = "🔍", Style = (Style)FindResource("DimText"), IsHitTestVisible = false, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(11, 0, 11, 0) };
+        _libSearch = new TextBox();
+        System.Windows.Automation.AutomationProperties.SetName(_libSearch, Tr("دوّر على لعبة"));
+        var hint = new TextBlock { Text = Tr("دوّر على لعبة"), Foreground = Ink("Dim"), IsHitTestVisible = false, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(13, 0, 13, 0) };
         _libSearch.TextChanged += (_, _) => { hint.Visibility = _libSearch.Text == "" ? Visibility.Visible : Visibility.Collapsed; FillLibrary(); };
         bar.Children.Add(new Grid { Children = { _libSearch, hint } });
         LibraryPage.Children.Add(bar);
 
         _libStatus = new TextBlock { Style = (Style)FindResource("DimText"), Margin = new Thickness(0, 0, 0, 10), TextWrapping = TextWrapping.Wrap };
         LibraryPage.Children.Add(_libStatus);
-        _libGrid = new WrapPanel();
+        _libGrid = new GameWall { Margin = new Thickness(0, 0, 0, 32) };
         LibraryPage.Children.Add(_libGrid);
+        _libBack = new Button { Style = (Style)FindResource("Btn"), Margin = new Thickness(0, 0, 0, 32), HorizontalAlignment = HorizontalAlignment.Left, Visibility = Visibility.Collapsed };
+        _libBack.Click += (_, _) => { S.LibraryHidden.Clear(); S.Save(); BuildLibrary(true); };
+        LibraryPage.Children.Add(_libBack);
 
         if (_games != null && !rescan) { FillLibrary(); return; }
         _libStatus.Text = Tr("عم دوّر على الألعاب…");
@@ -60,8 +65,12 @@ public partial class ControlPanel
     bool _scanAgain;
 
     /// <summary>Looks for the games again, and shows them on whichever page is open.</summary>
+    /// <summary>For the tests: the made-up games instead of the real ones.</summary>
+    internal void ShowSample() { _games = Sample!.Value.Games; _runningGames = new(); FillHomeGame(); }
+
     void ScanGames()
     {
+        if (Sample != null) return;
         if (_scanning) { _scanAgain = true; return; }
         _scanning = true;
         _scanAgain = false;
@@ -96,71 +105,67 @@ public partial class ControlPanel
             _ => list.OrderByDescending(g => g.LastPlayed ?? DateTime.MinValue).ThenBy(g => g.Name),
         };
         var shown = list.ToList();
-        var stores = _games.GroupBy(g => g.Source).Select(gr => $"{Tr(gr.Key)} {gr.Count()}");
-        string hidden = S.LibraryHidden.Count > 0 ? Tf($" · {S.LibraryHidden.Count} مخفية") : "";
+        var stores = _games.GroupBy(g => g.Source).OrderByDescending(gr => gr.Count()).Select(gr => Tf($"{gr.Count()} من {Tr(gr.Key)}"));
         _libStatus.Text = _games.Count == 0
             ? Tr("ما لقيت ألعاب. ضيف وحدة بإيدك من «ضيف لعبة».")
-            : Tf($"{_games.Count} لعبة ({string.Join(Tr("، "), stores)}){hidden}. كبسة وحدة بتشغّلها، وكليك يمين لخيارات تانية. اللانشر بيفتح لحاله وقت اللعبة بتحتاجه، فما في داعي يشتغل مع ويندوز.");
-        foreach (var g in shown) _libGrid.Children.Add(GameCard(g));
-        if (S.LibraryHidden.Count > 0)
-        {
-            var unhide = new Button { Style = (Style)FindResource("Btn"), Content = Tf($"رجّع المخفيات ({S.LibraryHidden.Count})"), Margin = new Thickness(0, 10, 0, 0), HorizontalAlignment = HorizontalAlignment.Left };
-            unhide.Click += (_, _) => { S.LibraryHidden.Clear(); S.Save(); BuildLibrary(true); };
-            _libGrid.Children.Add(new Border { Width = 2000, Child = unhide });
-        }
+            : shown.Count == 0 ? Tr("ما في لعبة بهالاسم.")
+            : string.Join(Tr("، "), stores) + Tr(". كبسة بتشغّل اللعبة، وكليك يمين لباقي الخيارات.");
+        _libStatus.ToolTip = _games.Count == 0 ? null : Tr("اللانشر بيفتح لحاله وقت اللعبة بتحتاجه، فما في داعي يشتغل مع ويندوز.");
+        for (int i = 0; i < shown.Count; i++) _libGrid.Children.Add(GameTile(shown[i], i == 0));
+        _libBack!.Content = Tf($"رجّع المخفيات ({S.LibraryHidden.Count})");
+        _libBack.Visibility = S.LibraryHidden.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    FrameworkElement GameCard(LibraryGame g)
+    /// <summary>A game as its picture, with its name on it. White on black in both looks: it's written on the picture.</summary>
+    FrameworkElement GameTile(LibraryGame g, bool big)
     {
-        const double W = 150, H = 225;
-        var art = new Grid { Width = W, Height = H, ClipToBounds = true };
-        art.Clip = new RectangleGeometry(new Rect(0, 0, W, H), 12, 12);
-        var cover = LoadArt(g.Cover, 300);
-        if (cover != null)
-            art.Children.Add(new Image { Source = cover, Stretch = Stretch.UniformToFill });
+        var art = new Grid();
+        string? file = new[] { g.Hero, g.Cover }.FirstOrDefault(f => f != null && File.Exists(f));
+        if (file != null)
+        {
+            var img = new Image { Stretch = Stretch.UniformToFill, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = file == g.Cover ? VerticalAlignment.Top : VerticalAlignment.Center, FlowDirection = FlowDirection.LeftToRight };
+            RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.HighQuality);
+            ShowArt(img, file, file == g.Cover ? 0 : big ? 620 : 320);
+            art.Background = Ink("Card");
+            art.Children.Add(img);
+        }
         else
         {
-            // No store art: the game's icon on a colour made from its name.
-            int h = Math.Abs(g.Name.GetHashCode());
-            var c1 = Color.FromRgb((byte)(40 + h % 60), (byte)(30 + h / 7 % 50), (byte)(60 + h / 13 % 80));
-            art.Children.Add(new Border { Background = new LinearGradientBrush(c1, Color.FromRgb(16, 17, 21), 90) });
-            var stack = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10) };
-            var icon = LoadIcon(g.Icon ?? g.Exe);
-            if (icon != null) stack.Children.Add(new Image { Source = icon, Width = 56, Height = 56, Margin = new Thickness(0, 0, 0, 12) });
-            stack.Children.Add(new TextBlock { Text = g.Name, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, FontSize = 15, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White });
-            art.Children.Add(stack);
+            art.Background = new SolidColorBrush(Color.FromRgb(0x24, 0x28, 0x31));
+            if (LoadIcon(g.Icon ?? g.Exe) is { } icon) art.Children.Add(new Image { Source = icon, Width = 56, Height = 56, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 0, 40), FlowDirection = FlowDirection.LeftToRight });
         }
+        var shade = new LinearGradientBrush { StartPoint = new Point(0, 1), EndPoint = new Point(0, 0) };
+        foreach (var (at, a) in new[] { (0.0, 0xE6), (.28, 0xA6), (.62, 0x00) }) shade.GradientStops.Add(new(Color.FromArgb((byte)a, 0x0C, 0x0E, 0x13), at));
+        shade.Freeze();
+        var lit = new Border { Background = shade };
+        art.Children.Add(lit);
+        var glow = new Border { Background = Brushes.White, Opacity = 0 };
+        art.Children.Add(glow);
+
+        // In its own direction, so that a long name loses its end and not its beginning.
+        var way = UiExt.DirectionOf(g.Name);
+        var words = new StackPanel { VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(16, 16, 16, 14) };
+        words.Children.Add(new TextBlock { Text = g.Name, Foreground = Brushes.White, FontSize = big ? 24 : 17, FontWeight = FontWeights.Medium, FlowDirection = way, HorizontalAlignment = HorizontalAlignment.Left, TextTrimming = TextTrimming.CharacterEllipsis });
+        string meta = Tr(g.Source);
+        if (g.Minutes >= 1) meta += Tr("، ") + (g.Minutes >= 60 ? Tf($"{g.Minutes / 60:0.#} ساعة") : Tf($"{g.Minutes:0} دقيقة"));
+        else if (g.LastPlayed != null) meta += Tr("، ") + Ago(g.LastPlayed.Value);
+        words.Children.Add(new TextBlock { Text = meta, Foreground = Brushes.White, Opacity = .85, FontSize = 13, TextTrimming = TextTrimming.CharacterEllipsis, HorizontalAlignment = HorizontalAlignment.Left });
+        art.Children.Add(words);
         bool running = _runningGames.Contains(g.Key);
         if (running || g.Missing)
             art.Children.Add(new Border
             {
-                Background = OverlayWindow.B(running ? "#E022C55E" : "#E0374151"), CornerRadius = new CornerRadius(6), Padding = new Thickness(7, 2, 7, 3),
-                HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(8),
-                Child = new TextBlock { Text = running ? Tr("شغّالة") : Tr("القرص مو موصول"), FontSize = 11, Foreground = Brushes.White },
+                Background = OverlayWindow.B(running ? "#1B7A4B" : "#CC0C0E13"), CornerRadius = new CornerRadius(4), Padding = new Thickness(8, 2, 8, 2),
+                HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(12),
+                Child = new TextBlock { Text = running ? Tr("شغّالة") : Tr("القرص مو موصول"), FontSize = 13, Foreground = Brushes.White },
             });
-        var hover = new Border { Background = new SolidColorBrush(Color.FromArgb(0x99, 0, 0, 0)), Opacity = 0 };
-        hover.Child = new Border
-        {
-            Width = 54, Height = 54, CornerRadius = new CornerRadius(27), Background = (Brush)FindResource("Accent"),
-            Child = new TextBlock { Text = "\uE768", FontFamily = (FontFamily)FindResource("IconFont"), FontSize = 22, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(3, 0, 0, 0) },
-        };
-        art.Children.Add(hover);
+        art.SizeChanged += (_, e) => { var r = new RectangleGeometry(new Rect(e.NewSize), 8, 8); r.Freeze(); art.Clip = r; };
 
-        var info = new StackPanel { Margin = new Thickness(2, 8, 2, 0), Width = W };
-        // In its own direction, so that a long name loses its end and not its beginning.
-        var way = UiExt.DirectionOf(g.Name);
-        info.Children.Add(new TextBlock { Text = g.Name, FontWeight = FontWeights.SemiBold, FlowDirection = way, TextAlignment = way == Dir ? TextAlignment.Left : TextAlignment.Right, TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = g.Name });
-        string meta = Tr(g.Source) + (Lang.Rtl ? "\u200F" : "");
-        if (g.Minutes >= 1) meta += " · " + (g.Minutes >= 60 ? Tf($"{g.Minutes / 60:0.#} ساعة") : Tf($"{g.Minutes:0} د"));
-        else if (g.LastPlayed != null) meta += " · " + Ago(g.LastPlayed.Value);
-        info.Children.Add(new TextBlock { Text = meta, Style = (Style)FindResource("DimText"), FontSize = 11.5, TextTrimming = TextTrimming.CharacterEllipsis });
-
-        var card = new StackPanel { Margin = new Thickness(0, 0, 14, 18), Cursor = Cursors.Hand, Opacity = g.Missing ? 0.55 : 1, ToolTip = g.Dir };
-        card.Children.Add(art);
-        card.Children.Add(info);
-        card.MouseEnter += (_, _) => hover.Opacity = 1;
-        card.MouseLeave += (_, _) => hover.Opacity = 0;
-        card.MouseLeftButtonUp += (_, _) => PlayGame(g);
+        var tile = new Button { Style = (Style)FindResource("Bare"), Content = art, Opacity = g.Missing ? 0.6 : 1, ToolTip = g.Dir };
+        System.Windows.Automation.AutomationProperties.SetName(tile, g.Name);
+        tile.MouseEnter += (_, _) => glow.Opacity = .1;
+        tile.MouseLeave += (_, _) => glow.Opacity = 0;
+        tile.Click += (_, _) => PlayGame(g);
 
         var menu = NewMenu();
         void Item(string text, Action a) { var mi = new MenuItem { Header = text }; mi.Click += (_, _) => a(); menu.Items.Add(mi); }
@@ -169,8 +174,41 @@ public partial class ControlPanel
         PictureItems(menu, g);
         if (g.Source == "يدوي") Item(Tr("شيلها من المكتبة"), () => { S.LibraryExtra.Remove(g.Id); S.Save(); BuildLibrary(true); });
         else Item(Tr("خبّيها من المكتبة"), () => { S.LibraryHidden.Add(g.Key); S.Save(); BuildLibrary(true); });
-        card.ContextMenu = menu;
-        return card;
+        tile.ContextMenu = menu;
+        return tile;
+    }
+
+    readonly System.Threading.SemaphoreSlim _artTurn = new(2);
+
+    /// <summary>Puts a picture there as soon as it's read, so a large library opens at once. <paramref name="high"/>: how many points of it are needed, 0 = by its width.</summary>
+    async void ShowArt(Image to, string file, int high)
+    {
+        string key = high + "|" + file;
+        if (_libArt.TryGetValue(key, out var have)) { to.Source = have; return; }
+        await _artTurn.WaitAsync();
+        ImageSource? img = null;
+        try { img = await Task.Run(() => ReadArt(file, high == 0 ? 600 : 0, high)); }
+        finally { _artTurn.Release(); }
+        if (img == null) return; // Steam may still be fetching it: another try next time
+        _libArt[key] = img;
+        to.Source = img;
+    }
+
+    static ImageSource? ReadArt(string file, int width, int high)
+    {
+        try
+        {
+            var b = new BitmapImage();
+            b.BeginInit();
+            b.UriSource = new Uri(file);
+            if (width > 0) b.DecodePixelWidth = width;
+            if (high > 0) b.DecodePixelHeight = high;
+            b.CacheOption = BitmapCacheOption.OnLoad; // don't keep Steam's file open
+            b.EndInit();
+            b.Freeze();
+            return b;
+        }
+        catch { return null; }
     }
 
     /// <summary>Another picture for a game, and back to the store's.</summary>
@@ -200,7 +238,7 @@ public partial class ControlPanel
         try
         {
             GameLibrary.Launch(g);
-            if (_libStatus != null) _libStatus.Text = Tf($"▶ عم تفتح «{g.Name}»…") + (g.Source is "Steam" or "Epic" or "Ubisoft" ? Tf($" (إذا {g.Source} مسكّر رح يفتح أول)") : "");
+            if (_libStatus != null) _libStatus.Text = Tf($"عم تفتح «{g.Name}»…") + (g.Source is "Steam" or "Epic" or "Ubisoft" ? Tf($" (إذا {g.Source} مسكّر رح يفتح أول)") : "");
         }
         catch (Exception ex) { if (_libStatus != null) _libStatus.Text = Tr("ما زبط التشغيل: ") + ex.Message; }
     }
@@ -221,28 +259,6 @@ public partial class ControlPanel
              : d.TotalDays >= 1 ? Tf($"من {(int)d.TotalDays} يوم") : d.TotalHours >= 1 ? Tf($"من {(int)d.TotalHours} ساعة") : Tr("هلق");
     }
 
-    ImageSource? LoadArt(string? file, int width)
-    {
-        if (file == null) return null;
-        string key = width + "|" + file;
-        if (_libArt.TryGetValue(key, out var cached)) return cached;
-        ImageSource? img = null;
-        try
-        {
-            var b = new BitmapImage();
-            b.BeginInit();
-            b.UriSource = new Uri(file);
-            b.DecodePixelWidth = width;
-            b.CacheOption = BitmapCacheOption.OnLoad; // don't keep Steam's file open
-            b.EndInit();
-            b.Freeze();
-            img = b;
-        }
-        catch { }
-        if (img != null) _libArt[key] = img; // Steam may still be fetching it: another try next time
-        return img;
-    }
-
     ImageSource? LoadIcon(string? exe)
     {
         if (exe == null || !File.Exists(exe)) return null;
@@ -250,7 +266,7 @@ public partial class ControlPanel
         ImageSource? img = null;
         try
         {
-            if (exe.EndsWith(".ico", StringComparison.OrdinalIgnoreCase)) img = LoadArt(exe, 64);
+            if (exe.EndsWith(".ico", StringComparison.OrdinalIgnoreCase)) img = ReadArt(exe, 64, 0);
             else
             {
                 using var ico = System.Drawing.Icon.ExtractAssociatedIcon(exe);

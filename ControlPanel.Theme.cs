@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Shapes;
@@ -7,19 +8,19 @@ using System.Windows.Threading;
 
 namespace Vitrio;
 
-/// <summary>General → the app's look: a colour wheel for every part of the app, for the dark and the light look each.</summary>
+/// <summary>Look → the app's own: a colour wheel for every part of the app, for the dark and the light look each.</summary>
 public partial class ControlPanel
 {
     static readonly (string Key, string Label, string What)[] ThemeParts =
     {
         ("Accent", Tr("اللون الأساسي"), Tr("الأزرار والمفاتيح والمختار")),
-        ("Accent2", Tr("اللون التاني"), Tr("الرسوم والأشرطة والتدرّج")),
+        ("Accent2", Tr("اللون التاني"), Tr("الرسوم والأشرطة")),
         ("Bg", Tr("الخلفية"), Tr("ورا كل شي")),
-        ("Side", Tr("الشريط الجانبي"), Tr("القائمة الرئيسية")),
-        ("Card", Tr("البطاقات"), Tr("المربعات الكبيرة")),
-        ("Card2", Tr("الأزرار والخانات"), Tr("الأزرار العادية وخانات الكتابة")),
+        ("Side", Tr("القوائم"), Tr("القوائم اللي بتفتح فوق البرنامج")),
+        ("Card", Tr("اللوحات"), Tr("خلفية الرسوم والمعاينة")),
+        ("Card2", Tr("الخانات"), Tr("خانات الكتابة والملاحظات")),
         ("Hover", Tr("التحديد"), Tr("المكان اللي واقف عليه")),
-        ("Stroke", Tr("الحدود"), Tr("الخطوط حوالين البطاقات")),
+        ("Stroke", Tr("الحدود"), Tr("الخطوط بين السطور")),
         ("Text", Tr("الكتابة"), Tr("الكتابة الأساسية")),
         ("Dim", Tr("الكتابة الخفيفة"), Tr("الشرح والتفاصيل")),
         ("Warn", Tr("التنبيه"), Tr("التحذيرات")),
@@ -27,24 +28,15 @@ public partial class ControlPanel
     };
 
     static string _themePart = "Accent"; // stays when the panel reopens
-    bool _themeChanged;                  // other pages were built from the colours before
-
-    /// <summary>Called on every page change: once colours were changed, the rest of the panel is rebuilt with them.</summary>
-    bool RebuildForTheme()
-    {
-        if (!_themeChanged || CurrentPage is not { } page || page == "general") return false;
-        _themeChanged = false;
-        Dispatcher.BeginInvoke(() => _host.ReopenPanel(page));
-        return true;
-    }
 
     void BuildThemeColors()
     {
         ThemeColors.Children.Clear();
+        ThemeChips.Children.Clear();
         var set = App.IsDark ? S.ThemeDark : S.ThemeLight;
         var markThemes = AddThemes();
 
-        ThemeColors.Children.Add(new TextBlock { Text = Tr("الألوان"), FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 2) });
+        ThemeColors.Children.Add(H2(Tr("لوّن كل جزء لحاله")));
         ThemeColors.Children.Add(Dim(Tf($"اختار الجزء من القائمة، وحرّك عالدائرة: بيتغير قدامك دغري. هدول ألوان الوضع {(App.IsDark ? Tr("الليلي") : Tr("النهاري"))}، والوضع التاني إله ألوانه لحال.")).WithMargin(0, 0, 0, 10));
 
         var wheel = new ColorWheel(210) { VerticalAlignment = VerticalAlignment.Top };
@@ -52,10 +44,10 @@ public partial class ControlPanel
         var marks = new Dictionary<string, TextBlock>();
         var rows = new Dictionary<string, Border>();
         // These stay readable whatever is picked, so there's always a way back.
-        var warn = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 12, Margin = new Thickness(0, 10, 0, 0) };
-        var one = new Button { Style = (Style)FindResource("Btn"), Content = Tr("رجّع هاللون"), Padding = new Thickness(8, 6, 8, 6), Margin = new Thickness(0, 0, 3, 0) };
-        var all = new Button { Style = (Style)FindResource("Btn"), Content = Tr("رجّع الكل"), Padding = new Thickness(8, 6, 8, 6), Margin = new Thickness(3, 0, 0, 0), ToolTip = Tr("كل ألوان هالوضع بترجع متل ما كانت") };
-        var tint = new Button { Style = (Style)FindResource("Primary"), Content = Tr("لوّن الباقي على الأساسي"), Padding = new Thickness(8, 7, 8, 7), Margin = new Thickness(0, 14, 0, 6), ToolTip = Tr("الخلفية والبطاقات والكتابة بياخدوا نفس عيلة اللون الأساسي") };
+        var warn = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 13, Margin = new Thickness(0, 10, 0, 0) };
+        var one = new Button { Style = (Style)FindResource("Btn"), Content = Tr("رجّع هاللون"), Margin = new Thickness(0, 0, 3, 0) };
+        var all = new Button { Style = (Style)FindResource("Btn"), Content = Tr("رجّع الكل"), Margin = new Thickness(3, 0, 0, 0), ToolTip = Tr("كل ألوان هالوضع بترجع متل ما كانت") };
+        var tint = new Button { Style = (Style)FindResource("Primary"), Content = Tr("لوّن الباقي على الأساسي"), Margin = new Thickness(0, 14, 0, 6), ToolTip = Tr("الخلفية والبطاقات والكتابة بياخدوا نفس عيلة اللون الأساسي") };
 
         void Refresh()
         {
@@ -67,11 +59,9 @@ public partial class ControlPanel
             markThemes();
             one.IsEnabled = set.ContainsKey(_themePart);
             all.IsEnabled = set.Count > 0;
-            var clear = new SolidColorBrush(App.Contrast(App.Shade("Text"), App.Shade("Card2")) >= 3 ? App.Shade("Text") : App.Readable(App.Shade("Card2")));
-            one.Foreground = all.Foreground = clear;
-            var hard = new[] { ("Text", "Card", Tr("الكتابة عالبطاقات")), ("Text", "Bg", Tr("الكتابة عالخلفية")), ("Text", "Card2", Tr("الكتابة عالأزرار")), ("Text", "Side", Tr("الكتابة بالشريط الجانبي")), ("Dim", "Card", Tr("الكتابة الخفيفة")) }
+            var hard = new[] { ("Text", "Card", Tr("الكتابة عاللوحات")), ("Text", "Bg", Tr("الكتابة عالخلفية")), ("Text", "Card2", Tr("الكتابة بالخانات")), ("Text", "Side", Tr("الكتابة بالقوائم")), ("Dim", "Card", Tr("الكتابة الخفيفة")) }
                 .Where(x => App.Contrast(App.Shade(x.Item1), App.Shade(x.Item2)) < 3).Select(x => x.Item3).ToList();
-            warn.Text = hard.Count == 0 ? "" : Tr("⚠ صعب تنقرا: ") + string.Join(Tr("، "), hard) + Tr(". غيّر لون الكتابة أو اللي وراها.");
+            warn.Text = hard.Count == 0 ? "" : Tr("صعب تنقرا: ") + string.Join(Tr("، "), hard) + Tr(". غيّر لون الكتابة أو اللي وراها.");
             warn.Visibility = hard.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
             warn.Foreground = new SolidColorBrush(App.Contrast(App.Shade("Warn"), App.Shade("Card")) >= 3 ? App.Shade("Warn") : App.Readable(App.Shade("Card")));
         }
@@ -93,14 +83,14 @@ public partial class ControlPanel
             marks[k] = mark;
             var words = new TextBlock { VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
             words.Inlines.Add(new System.Windows.Documents.Run(label));
-            var small = new System.Windows.Documents.Run("  " + what) { FontSize = 11 };
+            var small = new System.Windows.Documents.Run("  " + what) { FontSize = 13 };
             small.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty, "Dim");
             words.Inlines.Add(small);
             var line = new DockPanel();
             line.Children.Add(dot);
             line.Children.Add(mark);
             line.Children.Add(words);
-            var row = new Border { Child = line, Padding = new Thickness(8, 5, 8, 5), CornerRadius = new CornerRadius(8), Cursor = Cursors.Hand, Background = Brushes.Transparent };
+            var row = new Border { Child = line, CornerRadius = new CornerRadius(8), Cursor = Cursors.Hand, Background = Brushes.Transparent };
             row.MouseLeftButtonUp += (_, _) => Select(k);
             rows[k] = row;
             list.Children.Add(row);
@@ -116,7 +106,6 @@ public partial class ControlPanel
             next = null;
             if (!save && c == App.Shade(_themePart)) return;
             _host.SetThemeColor(_themePart, App.Hex(c), save);
-            _themeChanged = true;
             Refresh();
         }
         paint.Tick += (_, _) => Paint(false);
@@ -127,14 +116,14 @@ public partial class ControlPanel
             Paint(true);
         };
 
-        one.Click += (_, _) => { _host.SetThemeColor(_themePart, null, true); _themeChanged = true; Select(_themePart); };
-        all.Click += (_, _) => { _host.ResetThemeColors(); _themeChanged = true; Select(_themePart); };
-        tint.Click += (_, _) => { _host.TintFromAccent(); _themeChanged = true; Select(_themePart); };
+        one.Click += (_, _) => { _host.SetThemeColor(_themePart, null, true); Select(_themePart); };
+        all.Click += (_, _) => { _host.ResetThemeColors(); Select(_themePart); };
+        tint.Click += (_, _) => { _host.TintFromAccent(); Select(_themePart); };
 
         var side = new StackPanel { Width = 210 };
         side.Children.Add(wheel);
         side.Children.Add(tint);
-        var back = new System.Windows.Controls.Primitives.UniformGrid { Columns = 2 };
+        var back = new UniformGrid { Columns = 2 };
         back.Children.Add(one);
         back.Children.Add(all);
         side.Children.Add(back);
@@ -156,7 +145,6 @@ public partial class ControlPanel
         void Use(UserTheme t, string said = "")
         {
             _host.UseTheme(t);
-            _themeChanged = true;
             // Someone who only coloured the dark look: say why nothing happens on the light one.
             var (here, there) = App.IsDark ? (t.Dark, t.Light) : (t.Light, t.Dark);
             if (here.Count == 0 && there.Count > 0) said = Tf($"«{t.Name}» ملوّن الوضع {(App.IsDark ? Tr("النهاري") : Tr("الليلي"))} بس. ") + said;
@@ -164,34 +152,40 @@ public partial class ControlPanel
             BuildThemeColors();
         }
 
-        Border Chip(UserTheme t)
+        // A theme as what it makes of the program: its background, a name, a button and a few numbers.
+        Border Chip(UserTheme t, double wide = double.NaN)
         {
             var c = App.IsDark ? t.Dark : t.Light;
             Brush Of(string key) { var b = new SolidColorBrush(App.ColorIn(c, key, App.IsDark)); b.Freeze(); return b; }
-            var dots = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-            foreach (var key in new[] { "Accent", "Accent2", "Text" }) dots.Children.Add(new Ellipse { Width = 10, Height = 10, Fill = Of(key), Margin = new Thickness(2, 0, 2, 0) });
-            var look = new Border { Background = Of("Card"), BorderBrush = Of("Stroke"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(6), Padding = new Thickness(4, 6, 4, 6), Child = dots, Margin = new Thickness(0, 0, 8, 0) };
-            var content = new StackPanel { Orientation = Orientation.Horizontal };
-            content.Children.Add(look);
-            content.Children.Add(new TextBlock { Text = t.Name, VerticalAlignment = VerticalAlignment.Center });
-            var b = new Button { Style = (Style)FindResource("Btn"), Content = content, Padding = new Thickness(6, 5, 12, 5) };
-            b.Click += (_, _) => Use(t);
-            var edge = new Border { Child = b, CornerRadius = new CornerRadius(10), BorderThickness = new Thickness(2), BorderBrush = Brushes.Transparent, Margin = new Thickness(0, 0, 6, 6) };
+            Border Bar(string key, double w, double h, double round = 1) => new() { Background = Of(key), Width = w, Height = h, CornerRadius = new CornerRadius(round), HorizontalAlignment = HorizontalAlignment.Left };
+            var small = new StackPanel { Margin = new Thickness(12, 12, 12, 0) };
+            small.Children.Add(Bar("Text", 44, 6));
+            small.Children.Add(Bar("Dim", 64, 3).WithMargin(0, 6, 0, 0));
+            small.Children.Add(Bar("Accent", 34, 13, 3).WithMargin(0, 9, 0, 0));
+            var row = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(12, 0, 12, 9) };
+            foreach (var k in new[] { "Accent", "Accent2", "Hover" }) row.Children.Add(Bar(k, 14, 4).WithMargin(0, 0, 5, 0));
+            var look = new Border { Background = Of("Bg"), BorderBrush = Of("Stroke"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Height = 80, Child = new Grid { Children = { small, row } } };
+            var edge = new Border { Child = look, CornerRadius = new CornerRadius(11), BorderThickness = new Thickness(2), BorderBrush = Brushes.Transparent, Padding = new Thickness(2) };
+            var both = new StackPanel { Children = { edge, new TextBlock { Text = t.Name, FontSize = 14, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(5, 4, 5, 0) } } };
+            var press = new Button { Style = (Style)FindResource("Bare"), Content = both };
+            System.Windows.Automation.AutomationProperties.SetName(press, t.Name);
+            press.Click += (_, _) => Use(t);
             chips.Add((edge, t));
-            return edge;
+            return new Border { Child = press, Width = wide, Margin = new Thickness(-3, 0, 11, 12) };
         }
 
-        TextBlock Title(string text) => new() { Text = text, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 8) };
-        Button Small(string text, string tip) => new() { Style = (Style)FindResource("Btn"), Content = text, ToolTip = tip, Padding = new Thickness(8, 5, 8, 5), Margin = new Thickness(0, 2, 4, 8), VerticalAlignment = VerticalAlignment.Center };
+        TextBlock Title(string text) => H2(text);
+        Button Small(string text, string tip) => new() { Style = (Style)FindResource("Btn"), Content = text, ToolTip = tip, Margin = new Thickness(0, 2, 4, 8), VerticalAlignment = VerticalAlignment.Center };
 
-        ThemeColors.Children.Add(Title(Tr("ثيمات جاهزة")));
-        var ready = new WrapPanel();
+        ThemeChips.Children.Add(Title(Tr("ثيمات جاهزة")));
+        var ready = new UniformGrid { Columns = 5, Margin = new Thickness(0, 0, -8, 0) };
+        ready.SizeChanged += (_, e) => ready.Columns = Math.Clamp((int)(e.NewSize.Width / 150), 3, 6);
         foreach (var t in Themes.Ready) ready.Children.Add(Chip(t));
-        ThemeColors.Children.Add(ready);
+        ThemeChips.Children.Add(ready);
 
         var mineTitle = Title(Tr("ثيماتي"));
         mineTitle.Margin = new Thickness(0, 10, 0, 8);
-        ThemeColors.Children.Add(mineTitle);
+        ThemeChips.Children.Add(mineTitle);
         var mine = new WrapPanel();
         foreach (var theme in S.MyThemes)
         {
@@ -200,7 +194,7 @@ public partial class ControlPanel
             copy.Click += (_, _) =>
             {
                 // The clipboard can be held by another program for a moment.
-                try { Clipboard.SetDataObject(Themes.ToCode(t), true); copy.Content = Tr("✓ انتسخ"); } catch { copy.Content = Tr("ما انتسخ، جرّب كمان مرة"); }
+                try { Clipboard.SetDataObject(Themes.ToCode(t), true); copy.Content = Tr("انتسخ"); } catch { copy.Content = Tr("ما انتسخ، جرّب كمان مرة"); }
             };
             var del = Small(Tr("احذف"), Tf($"احذف «{t.Name}»"));
             bool sure = false;
@@ -214,12 +208,12 @@ public partial class ControlPanel
             };
             del.MouseLeave += (_, _) => { sure = false; del.Content = Tr("احذف"); };
             var group = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 10, 0) };
-            group.Children.Add(Chip(t));
+            group.Children.Add(Chip(t, 150));
             group.Children.Add(copy);
             group.Children.Add(del);
             mine.Children.Add(group);
         }
-        ThemeColors.Children.Add(S.MyThemes.Count > 0 ? mine : Dim(Tr("لسا ما حفظت ثيم. زبّط الألوان متل ما بدك، وسمّيها واحفظها هون.")).WithMargin(0, 0, 0, 8));
+        ThemeChips.Children.Add(S.MyThemes.Count > 0 ? mine : Dim(Tr("لسا ما حفظت ثيم. زبّط الألوان متل ما بدك، وسمّيها واحفظها هون.")).WithMargin(0, 0, 0, 8));
 
         FrameworkElement Line(string hint, string button, Action<string> go, int max)
         {
@@ -238,10 +232,10 @@ public partial class ControlPanel
             d.Children.Add(both);
             return d;
         }
-        var lines = new System.Windows.Controls.Primitives.UniformGrid { Columns = 2, Margin = new Thickness(0, 2, 0, 0) };
+        var lines = new UniformGrid { Columns = 2, Margin = new Thickness(0, 2, 0, 0) };
         lines.Children.Add(Line(Tr("اسم لألوانك الحالية"), Tr("احفظها"), SaveTheme, 30).WithMargin(0, 0, 8, 0));
         lines.Children.Add(Line(Tr("الصق كود ثيم"), Tr("ضيفه"), AddCode, 1000).WithMargin(8, 0, 0, 0));
-        ThemeColors.Children.Add(lines);
+        ThemeChips.Children.Add(lines);
 
         void SaveTheme(string name)
         {
@@ -249,7 +243,7 @@ public partial class ControlPanel
             var t = Now().Copy(Themes.FreeName(Themes.CleanName(name), S.MyThemes.Concat(Themes.Ready)));
             S.MyThemes.Add(t);
             S.Save();
-            _themeSaid = Tf($"✓ انحفظ «{t.Name}» بألوان الليلي والنهاري.");
+            _themeSaid = Tf($"انحفظ «{t.Name}» بألوان الليلي والنهاري.");
             BuildThemeColors();
         }
         void AddCode(string text)
@@ -258,20 +252,20 @@ public partial class ControlPanel
             if (S.MyThemes.FirstOrDefault(x => x.SameColors(t)) is { } have) { Use(have, Tf($"هالثيم موجود عندك باسم «{have.Name}».")); return; }
             t.Name = Themes.FreeName(t.Name, S.MyThemes.Concat(Themes.Ready));
             S.MyThemes.Add(t);
-            Use(t, Tf($"✓ انضاف «{t.Name}»."));
+            Use(t, Tf($"انضاف «{t.Name}»."));
         }
 
         var foot = new DockPanel { Margin = new Thickness(0, 10, 0, 18), LastChildFill = true };
         if (S.ThemeUndo is { } undo)
         {
-            var back = Small(Tr("↩ رجّع ألواني اللي قبل"), Tr("الألوان اللي كنت عاملها وما حفظتها"));
+            var back = Small(Tr("رجّع ألواني اللي قبل"), Tr("الألوان اللي كنت عاملها وما حفظتها"));
             back.Margin = new Thickness(0, 0, 10, 0);
             back.Click += (_, _) => Use(undo);
             foot.Children.Add(back);
         }
         foot.Children.Add(new TextBlock { Text = _themeSaid, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center });
         if (S.ThemeUndo == null && _themeSaid == "") foot.Margin = new Thickness(0, 0, 0, 14);
-        ThemeColors.Children.Add(foot);
+        ThemeChips.Children.Add(foot);
         _themeSaid = "";
         _themeTools = (SaveTheme, AddCode, t => Use(t));
 

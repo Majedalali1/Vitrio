@@ -43,28 +43,29 @@ public static class Insights
     public sealed record Disk(string Name, double? LifePct, double? TempC, double? WrittenTB);
 
     /// <summary>SSD/HDD health from SMART (needs admin). Slow-ish, so call it off the UI thread.</summary>
-    public static List<Disk> ReadDisks()
+    public static List<Disk> ReadDisks(HardwareService pc)
     {
         var list = new List<Disk>();
-        var c = new Computer { IsStorageEnabled = true };
         try
         {
-            c.Open();
-            foreach (var hw in c.Hardware.Where(h => h.HardwareType == HardwareType.Storage))
+            pc.Drives(all =>
             {
-                hw.Update();
-                float? Find(SensorType t, params string[] names) =>
-                    hw.Sensors.FirstOrDefault(x => x.SensorType == t && names.Any(n => x.Name.Equals(n, StringComparison.OrdinalIgnoreCase)))?.Value;
-                double? life = Find(SensorType.Level, "Remaining Life") is float rl ? rl
-                             : Find(SensorType.Level, "Percentage Used") is float used ? 100 - used : null;
-                double? temp = Find(SensorType.Temperature, "Temperature", "Composite Temperature")
-                               ?? hw.Sensors.FirstOrDefault(x => x.SensorType == SensorType.Temperature)?.Value;
-                double? written = Find(SensorType.Data, "Data Written", "Total Bytes Written", "Host Writes") is float gb ? gb / 1024.0 : null;
-                list.Add(new Disk(hw.Name, life, temp, written));
-            }
+                foreach (var hw in all)
+                {
+                    hw.Update();
+                    float? Find(SensorType t, params string[] names) =>
+                        hw.Sensors.FirstOrDefault(x => x.SensorType == t && names.Any(n => x.Name.Equals(n, StringComparison.OrdinalIgnoreCase)))?.Value;
+                    double? life = Find(SensorType.Level, "Remaining Life") is float rl ? rl
+                                 : Find(SensorType.Level, "Percentage Used") is float used ? 100 - used : null;
+                    double? temp = Find(SensorType.Temperature, "Temperature", "Composite Temperature")
+                                   ?? hw.Sensors.FirstOrDefault(x => x.SensorType == SensorType.Temperature)?.Value;
+                    double? written = Find(SensorType.Data, "Data Written", "Total Bytes Written", "Host Writes") is float gb ? gb / 1024.0 : null;
+                    list.Add(new Disk(hw.Name, life, temp, written));
+                }
+                return true;
+            });
         }
-        catch { }
-        finally { try { c.Close(); } catch { } }
+        catch (Exception ex) { App.Note(ex); }
         return list;
     }
 
@@ -107,11 +108,11 @@ public static class Insights
 
     public static Week? LastWeek(List<SessionStats> history)
     {
-        var from = DateTime.Now.AddDays(-7);
-        var list = history.Where(s => s.Start > from).ToList();
+        var from = DateTime.Today.AddDays(-6); // today and the six days before, as everywhere
+        var list = history.Where(s => s.Start >= from).ToList();
         if (list.Count == 0) return null;
         var top = list.GroupBy(s => s.Game).Select(g => (Game: g.Key, Min: g.Sum(s => s.Minutes))).OrderByDescending(g => g.Min).First();
-        double prev = history.Where(s => s.Start > from.AddDays(-7) && s.Start <= from).Sum(s => s.Minutes);
+        double prev = history.Where(s => s.Start >= from.AddDays(-7) && s.Start < from).Sum(s => s.Minutes);
         return new Week(list.Sum(s => s.Minutes), list.Count, top.Game, top.Min, WeightedAvg(list, s => s.AvgFps),
                         list.Sum(s => s.Stutters), list.Max(s => s.MaxGpuTemp), list.Max(s => s.MaxCpuTemp), list.Sum(s => s.PingSpikes), prev);
     }

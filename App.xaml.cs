@@ -63,6 +63,7 @@ public partial class App : Application, IHudHost
     // ---------- IHudHost ----------
 
     public Settings Settings => _settings;
+    public HardwareService? Readings => _hw;
     public HwSnapshot Hw => _docHw ?? _hw?.Latest ?? new HwSnapshot();
     public bool PawnIoInstalled => _hw?.PawnIoInstalled ?? true;
     public bool BoardSeen => _hw?.BoardSeen ?? false;
@@ -468,6 +469,8 @@ public partial class App : Application, IHudHost
             Directory.CreateDirectory(dir);
             Settings.NoSave = true;
             if (e.Args.Contains("--light")) { _settings.Theme = "light"; ApplyTheme(); }
+            if (e.Args.Contains("--glass")) _settings.Glass = true;
+            if (e.Args.Contains("--noart")) _settings.GameBack = false;
             if (e.Args.Contains("--cpu")) RenderOptions.ProcessRenderMode = RenderMode.SoftwareOnly;
             if (Environment.GetEnvironmentVariable("VITRIO_DEMOWALL") is { Length: > 0 } dw) _settings.Wall = System.Text.Json.JsonSerializer.Deserialize<WallSettings>(File.ReadAllText(dw))!.Clean();
             if (Array.IndexOf(e.Args, "--theme") is > 0 and var th && th + 1 < e.Args.Length)
@@ -478,6 +481,7 @@ public partial class App : Application, IHudHost
                 ApplyTheme();
             }
             var panel = new ControlPanel(this) { Left = -4000, Top = 40, ShowActivated = false };
+            if (Array.IndexOf(e.Args, "--size") is > 0 and var sz && e.Args[sz + 1].Split('x') is { Length: 2 } wh) (panel.Width, panel.Height) = (double.Parse(wh[0]), double.Parse(wh[1]));
             if (Environment.GetEnvironmentVariable("VITRIO_DEMOLOAD") is { Length: > 0 } dl) BookPack.Loading = new(Path.Combine(GameBook.Root, dl), 12_400_000, 28_900_000);
             if (Environment.GetEnvironmentVariable("VITRIO_LIVEPIC")?.Split('|') is { Length: 2 } lp) panel.LiveDemo(lp[0], lp[1]);
             if (e.Args.Contains("--engine")) _ = panel.EngineDemo();
@@ -505,9 +509,7 @@ public partial class App : Application, IHudHost
             {
                 try
                 {
-                    if (i > 0) SaveElementPng(pages[i - 1] switch { "gpu" or "gpu0" => panel.PageGpu, "widgets" => panel.PageWidgets, "library" => panel.PageLibrary, "board" => panel.PageBoard, "tools" => panel.PageTools,
-                        "home" => panel, "assist" => panel, "saves" => panel, "clean" => panel, "light" => panel, "general" => panel, "wall" => panel, "boost" => panel, "full" => panel,
-                        var p when p.EndsWith("-all") => (FrameworkElement)panel.FindName("Page" + char.ToUpper(p[0]) + p[1..^4]), _ => panel.PageLook }, Path.Combine(dir, $"page-{pages[i - 1]}.png"));
+                    if (i > 0) SaveElementPng(pages[i - 1] is { } p && p.EndsWith("-all") ? (FrameworkElement)panel.FindName("Page" + char.ToUpper(p[0]) + p[1..^4]) : panel, Path.Combine(dir, $"page-{pages[i - 1]}.png"));
                     if (i < pages.Length)
                     {
                         if (pages[i] == "gpu0") { _settings.GpuSelected = 0; panel.ShowPage("apps"); }

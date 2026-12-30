@@ -25,23 +25,23 @@ public partial class ControlPanel
         vBox.Children.Add(H2(Tr("V، رفيقك باللعب")));
         vBox.Children.Add(new TextBlock { Text = Tr("بيقعد بزاوية الشاشة وبيتفرج معك. بيتذكر وين وصلت، ولما تعلق أو تخسر كذا مرة بيدوّر لحاله بالويكي والنت ويوتيوب وبيعطيك الحل."), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, -4, 0, 10) });
         var on = new CheckBox { Style = (Style)FindResource("Switch"), IsChecked = S.AiBuddy && has, IsEnabled = has };
-        on.Content = new TextBlock { Text = has ? Tr("خليه يتفرج معي") : Tr("خليه يتفرج معي (بدو مفتاح جيميناي، تحت)"), FontWeight = FontWeights.SemiBold };
+        on.Content = new TextBlock { Text = has ? Tr("خليه يتفرج معي") : Tr("خليه يتفرج معي (بدو مفتاح جيميناي، تحت)"), FontWeight = FontWeights.Medium };
         vBox.Children.Add(on);
         var how2 = new StackPanel { Margin = new Thickness(0, 12, 0, 0), IsEnabled = has };
         how2.Children.Add(new TextBlock { Text = Tr("قديش يحكي لحاله:"), Margin = new Thickness(0, 0, 0, 6) });
-        var talk = new UniformGrid { Columns = 3, Width = 420, HorizontalAlignment = HorizontalAlignment.Left };
+        var talk = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Left };
         foreach (var (id, name) in new[] { ("quiet", Tr("ساكت")), ("help", Tr("بس لما يفيدني")), ("chat", Tr("بيضل يحكي معي")) })
         {
             var level = id;
-            talk.Children.Add(new Border { Background = (Brush)FindResource("Card2"), CornerRadius = (CornerRadius)FindResource("RoundGroup"), Margin = new Thickness(2), Child = SegButton(name, "aitalk", S.AiTalk == id, () => { S.AiTalk = level; S.Save(); }) });
+            talk.Children.Add(SegButton(name, "aitalk", S.AiTalk == id, () => { S.AiTalk = level; S.Save(); }));
         }
         how2.Children.Add(talk);
         how2.Children.Add(new TextBlock { Text = Tr("حجمه عالشاشة:"), Margin = new Thickness(0, 12, 0, 6) });
-        var sizes = new UniformGrid { Columns = 3, Width = 420, HorizontalAlignment = HorizontalAlignment.Left };
+        var sizes = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Left };
         foreach (var (w, name) in new[] { (64, Tr("صغير")), (84, Tr("وسط")), (104, Tr("كبير")) })
         {
             int width = w;
-            sizes.Children.Add(new Border { Background = (Brush)FindResource("Card2"), CornerRadius = (CornerRadius)FindResource("RoundGroup"), Margin = new Thickness(2), Child = SegButton(name, "aisize", S.AiBuddySize == w, () => { S.AiBuddySize = width; S.Save(); _host.CompanionChanged(); }) });
+            sizes.Children.Add(SegButton(name, "aisize", S.AiBuddySize == w, () => { S.AiBuddySize = width; S.Save(); _host.CompanionChanged(); }));
         }
         how2.Children.Add(sizes);
         var roam = new CheckBox { Style = (Style)FindResource("Switch"), IsChecked = S.AiBuddyRoam, Margin = new Thickness(0, 14, 0, 0) };
@@ -68,11 +68,11 @@ public partial class ControlPanel
 
         // Which key opens it
         var askBox = new DockPanel();
-        var change = new Button { Style = (Style)FindResource("Btn"), Padding = new Thickness(16, 7, 16, 7), MinWidth = 120, VerticalAlignment = VerticalAlignment.Center, FontWeight = FontWeights.SemiBold, Content = App.AskName(S), FlowDirection = FlowDirection.LeftToRight };
+        var change = new Button { Style = (Style)FindResource("Btn"), Padding = new Thickness(16, 7, 16, 7), MinWidth = 120, VerticalAlignment = VerticalAlignment.Center, FontWeight = FontWeights.Medium, Content = App.AskName(S), FlowDirection = FlowDirection.LeftToRight };
         DockPanel.SetDock(change, Dock.Right);
         askBox.Children.Add(change);
         var askText = new StackPanel { Margin = new Thickness(0, 0, 14, 0) };
-        askText.Children.Add(new TextBlock { Text = Tr("زر المساعد"), FontWeight = FontWeights.SemiBold });
+        askText.Children.Add(new TextBlock { Text = Tr("زر المساعد"), FontWeight = FontWeights.Medium });
         var askHint = new TextBlock { Text = Tr("بيفتح المساعد جوا اللعبة، والماوس بتطلع معه. اكبس على الزر لتغيّره."), Style = (Style)FindResource("DimText"), TextWrapping = TextWrapping.Wrap };
         askText.Children.Add(askHint);
         askBox.Children.Add(askText);
@@ -108,7 +108,7 @@ public partial class ControlPanel
         keyBox.Children.Add(H2(Tr("مفتاح جيميناي")));
         var state = new TextBlock
         {
-            Text = has ? Tr("✓ في مفتاح محفوظ (مشفّر على هالجهاز، ما بيطلع لأي مكان غير Google).") : Tr("ما في مفتاح لسا."),
+            Text = has ? Tr("في مفتاح محفوظ (مشفّر على هالجهاز، ما بيطلع لأي مكان غير Google).") : Tr("ما في مفتاح لسا."),
             Foreground = has ? (Brush)FindResource("Accent") : (Brush)FindResource("Warn"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, -4, 0, 10),
         };
         keyBox.Children.Add(state);
@@ -143,7 +143,7 @@ public partial class ControlPanel
             }
             catch (Exception ex)
             {
-                result.Text = "✗ " + ex.Message;
+                result.Text = ex.Message;
                 result.Foreground = (Brush)FindResource("Danger");
             }
         }
@@ -152,7 +152,7 @@ public partial class ControlPanel
             if (pass.Password.Trim().Length < 20) { result.Visibility = Visibility.Visible; result.Text = Tr("الصق المفتاح كامل (بيبلش عادة بـ AIza)."); result.Foreground = (Brush)FindResource("Warn"); return; }
             GameAssistant.SetKey(S, pass.Password);
             pass.Clear();
-            state.Text = Tr("✓ في مفتاح محفوظ (مشفّر على هالجهاز، ما بيطلع لأي مكان غير Google).");
+            state.Text = Tr("في مفتاح محفوظ (مشفّر على هالجهاز، ما بيطلع لأي مكان غير Google).");
             state.Foreground = (Brush)FindResource("Accent");
             test.IsEnabled = remove.IsEnabled = true;
             RunTest();
@@ -185,29 +185,29 @@ public partial class ControlPanel
         var beh = new StackPanel();
         beh.Children.Add(H2(Tr("كيف يجاوب")));
         beh.Children.Add(new TextBlock { Text = Tr("قديش يحرقلك:"), Margin = new Thickness(0, 0, 0, 6) });
-        var spoil = new UniformGrid { Columns = 3, Width = 420, HorizontalAlignment = HorizontalAlignment.Left };
+        var spoil = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Left };
         foreach (var (id, name) in new[] { ("hint", Tr("تلميح بس")), ("explain", Tr("شرح")), ("full", Tr("الحل كامل")) })
         {
             var level = id;
             var rb = SegButton(name, "aispoilp", S.AiSpoiler == id, () => { S.AiSpoiler = level; S.Save(); });
-            spoil.Children.Add(new Border { Background = (Brush)FindResource("Card2"), CornerRadius = (CornerRadius)FindResource("RoundGroup"), Margin = new Thickness(2), Child = rb });
+            spoil.Children.Add(rb);
         }
         beh.Children.Add(spoil);
         var auto = new CheckBox { Style = (Style)FindResource("Switch"), IsChecked = S.AiAutoAsk, Margin = new Thickness(0, 14, 0, 0) };
         var al = new StackPanel();
-        al.Children.Add(new TextBlock { Text = Tr("اسأل لحاله «شو لازم اعمل هون؟» لما اكبس الاختصار"), FontWeight = FontWeights.SemiBold });
+        al.Children.Add(new TextBlock { Text = Tr("اسأل لحاله «شو لازم اعمل هون؟» لما اكبس الاختصار"), FontWeight = FontWeights.Medium });
         al.Children.Add(new TextBlock { Text = Tr("بلا ما تحتاج الماوس بنص اللعب. طفيه إذا بدك تختار السؤال بنفسك."), Style = (Style)FindResource("DimText"), TextWrapping = TextWrapping.Wrap });
         auto.Content = al;
         auto.Click += (_, _) => { S.AiAutoAsk = auto.IsChecked == true; S.Save(); };
         beh.Children.Add(auto);
 
         var guide = new StackPanel { Margin = new Thickness(0, 14, 0, 0) };
-        guide.Children.Add(new TextBlock { Text = Tr("🎬 جاوبني من ختمة على يوتيوب"), FontWeight = FontWeights.SemiBold });
-        guide.Children.Add(new TextBlock { Text = Tr("افتح المساعد جوا اللعبة، واكبس «🎬 الختمة» والصق رابط البلاي ليست. لكل لعبة ختمتها. بعدها لما تسأل بيلاقي الفيديو والمقطع اللي فيه نفس المكان وبيجاوبك منه."), Style = (Style)FindResource("DimText"), TextWrapping = TextWrapping.Wrap });
+        guide.Children.Add(new TextBlock { Text = Tr("جاوبني من ختمة على يوتيوب"), FontWeight = FontWeights.Medium });
+        guide.Children.Add(new TextBlock { Text = Tr("افتح المساعد جوا اللعبة، واكبس «الختمة» والصق رابط البلاي ليست. لكل لعبة ختمتها. بعدها لما تسأل بيلاقي الفيديو والمقطع اللي فيه نفس المكان وبيجاوبك منه."), Style = (Style)FindResource("DimText"), TextWrapping = TextWrapping.Wrap });
         beh.Children.Add(guide);
 
         var voice = new StackPanel { Margin = new Thickness(0, 14, 0, 0) };
-        voice.Children.Add(new TextBlock { Text = Tr("🎤 اسأل بصوتك (بدها سماعات)"), FontWeight = FontWeights.SemiBold });
+        voice.Children.Add(new TextBlock { Text = Tr("اسأل بصوتك (بدها سماعات)"), FontWeight = FontWeights.Medium });
         voice.Children.Add(new TextBlock { Text = Tr("مطفي بالأول، لأن صوت اللعبة من السبيكر بيدخل عالمايك. إذا شغّلته: ضل كابس زر المساعد واحكي سؤالك، واترك لما تخلص. المايك ما بيشتغل إلا وانت كابس (أو لما تكبس زر المايك)، والصوت بينبعت لـ Google ليصير كتابة، وما بينحفظ على جهازك."), Style = (Style)FindResource("DimText"), TextWrapping = TextWrapping.Wrap });
         var speak = new CheckBox { Style = (Style)FindResource("Switch"), IsChecked = S.AiMic, Margin = new Thickness(0, 14, 0, 0), Content = voice };
         voice.Margin = new Thickness(0);
@@ -221,7 +221,7 @@ public partial class ControlPanel
 
         var rings = new CheckBox { Style = (Style)FindResource("Switch"), IsChecked = S.AiMarkGame, Margin = new Thickness(0, 14, 0, 0) };
         var rl = new StackPanel();
-        rl.Children.Add(new TextBlock { Text = Tr("ارسم الدائرة فوق اللعبة نفسها"), FontWeight = FontWeights.SemiBold });
+        rl.Children.Add(new TextBlock { Text = Tr("ارسم الدائرة فوق اللعبة نفسها"), FontWeight = FontWeights.Medium });
         rl.Children.Add(new TextBlock { Text = Tr("لما يدلّك على مكان، بتطلع الدائرة 7 ثواني فوق اللعبة كمان، مو بس بالشات. مضبوطة طالما ما حرّكت الكاميرا أو الخريطة."), Style = (Style)FindResource("DimText"), TextWrapping = TextWrapping.Wrap });
         rings.Content = rl;
         rings.Click += (_, _) => { S.AiMarkGame = rings.IsChecked == true; S.Save(); };
@@ -271,7 +271,7 @@ public partial class ControlPanel
             row.Children.Add(del);
             row.Children.Add(see);
             var text = new StackPanel();
-            text.Children.Add(new TextBlock { Text = info.Game, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
+            text.Children.Add(new TextBlock { Text = info.Game, FontWeight = FontWeights.Medium, TextTrimming = TextTrimming.CharacterEllipsis });
             text.Children.Add(new TextBlock { Text = info.Questions == 0 ? Tr("رابط ختمة بس، لسا ما في أسئلة") : Tf($"{info.Questions} سؤال  ·  آخر مرة {info.Last:yyyy/MM/dd}  ·  {SaveBackups.Size(info.Size)}"), Style = (Style)FindResource("DimText") });
             row.Children.Add(text);
             see.Click += (_, _) => _host.OpenAssistantChat(info.Dir);

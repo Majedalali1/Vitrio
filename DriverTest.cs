@@ -75,8 +75,8 @@ public partial class App
                     var sites = new List<string>();
                     ControlPanel.OpenSite = sites.Add;
                     foreach (var b in Fixes()) b.RaiseEvent(press);
-                    // the card's own box, then five of the six in the list; the sixth is behind "show all"
-                    Is("fresh: each button opens its own page", sites.Count == 6 && sites.Count(x => x.Contains("nvidia")) == 2 && sites.Count(x => x.Contains("intel")) == 1 && sites.Count(x => x == Drivers.Windows) == 3, string.Join(" ", sites));
+                    // five of the six, in the list; the sixth is behind "show all"
+                    Is("fresh: each button opens its own page", sites.Count == 5 && sites.Count(x => x.Contains("nvidia")) == 1 && sites.Count(x => x.Contains("intel")) == 1 && sites.Count(x => x == Drivers.Windows) == 3, string.Join(" ", sites));
                 }
                 foreach (var page in new[] { "gpu", "board", "light", "check" })
                 {

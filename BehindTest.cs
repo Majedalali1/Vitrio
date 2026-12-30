@@ -42,7 +42,7 @@ public partial class App
             {
                 if (Environment.GetEnvironmentVariable("VITRIO_LOOK") is { Length: > 0 } only && only != (dark ? "dark" : "light")) continue;
                 string look = dark ? "dark" : "light";
-                _settings.Theme = look; _settings.Glass = true; _settings.GlassWindows = true;
+                _settings.Theme = look; _settings.Glass = true; _settings.GlassWindows = true; _settings.GameBack = false; // with the game's picture on, that is what the glass takes
                 ApplyTheme();
                 GlassBehind.Only = new();
                 var p = _panel = new ControlPanel(this) { Left = 140, Top = 70, Width = 1100, Height = 800, ShowActivated = false, ShowInTaskbar = false, WindowStartupLocation = WindowStartupLocation.Manual };

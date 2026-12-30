@@ -45,6 +45,13 @@
 - **الشكل:** طولي أو عرضي، ألوان قابلة للتعديل وثيمات جاهزة (نيون، أحمر غيمنغ، ماتريكس، ذهبي…).
 - بيكتشف اللعبة لحاله وبيطلع وقت تلعب بس (أو دايماً، أو مطفي).
 
+#### الجديد بنسخة 3.8
+- **شكل جديد كامل**: صورة آخر لعبة لعبتها بتملي الصفحة الرئيسية، والأقسام صارت بشريط فوق، والأرقام المهمة تحت. وزر «العب» بيصير أبيض أو أسود حسب الصورة وراه.
+- **الثيمات بتلوّن كل شي**: قبل كانت تبين بس على حواف الأزرار، وهلق بتغيّر كل الصفحات فوراً.
+- **ليكويد غلاس صار خيار**: مطفي بعد التحديث، وبتشغّله من «الشكل». وصورة اللعبة كمان فيك تطفيها من هناك.
+- **تصليح مهم**: صفحة «صحة الجهاز» كانت توقف قراءة حرارة المعالج لحد ما تعيد تشغيل البرنامج، وأحياناً توقعه وهو عم يسكّر.
+- **تصليحات**: الحافة العليا للنافذة صارت تنمسك من كل مكان، والكتابة عالزجاج بتضل واضحة ولو في نافذة بيضا وراها.
+
 #### الجديد بنسخة 3.7
 - **V صار عنده حس فكاهة**: بيتمسخر عالعدو وبيضحك، وبيبكي لما تموت، وإذا متت مرتين أو صفنت بيعصّب عليك بالمزح. إذا ما بدك مزح، طفي «يمزح ويبهدلني» من صفحة المساعد.
 - **وجوه جديدة**: ضحك، وبكي، وعصبية بيحمرّ فيها وبيطلع بخار من راسه.
@@ -222,6 +229,13 @@
 - **Looks:** vertical or horizontal layout, custom colors and presets.
 - Auto-detects games and shows only while you play (or always, or off).
 
+#### New in 3.8
+- **A completely new look**: the picture of the game you played last fills the home page, the sections are in a bar at the top, and the numbers that matter are below. The Play button turns white or black to suit the picture behind it.
+- **Themes colour everything**: they used to show only on the edges of buttons. Now they change every page at once.
+- **Liquid glass is a choice**: it's off after the update, and you switch it on in Look. The game's picture can be switched off there too.
+- **An important fix**: the PC health page used to stop the processor's temperature from being read until the program was restarted, and could crash the program as it closed.
+- **Fixes**: the window's top edge can be dragged anywhere along it, and text on the glass stays readable even with a white window behind.
+
 #### New in 3.7
 - **V has a sense of humour**: it makes fun of the enemy and laughs, cries when you die, and gets mad at you for fun when you die twice or space out. If you don't want the jokes, switch off "Jokes and teases" on the assistant's page.
 - **New faces**: laughing, crying, and an angry one that turns red with steam coming out of its head.
@@ -389,7 +403,7 @@ The exe lands in `publish/Vitrio.exe`. The setup is made from it with [Inno Setu
 
 ```bash
 python tools/setup-art.py publish/art
-ISCC /DVersion=3.7.0 tools\setup.iss
+ISCC /DVersion=3.8.0 tools\setup.iss
 ```
 
 For UI work without UAC (no CPU temps / FPS), build with `-p:NoAdmin=true`; `Vitrio.exe --shots <dir>` saves screenshots of the HUD and panels.
@@ -402,6 +416,7 @@ For UI work without UAC (no CPU temps / FPS), build with `-p:NoAdmin=true`; `Vit
 - [PawnIO](https://pawnio.eu) — CPU sensor driver (installed separately)
 - [QRCoder](https://github.com/codebude/QRCoder) — MIT
 - The ELDEN RING book that comes with it: pages from the [Elden Ring Wiki on Fandom](https://eldenring.fandom.com) (CC BY-SA 3.0), questions from [Arqade](https://gaming.stackexchange.com) and [Wikipedia](https://en.wikipedia.org/wiki/Elden_Ring) (CC BY-SA 4.0), shortened and put into Arabic by machine and under the same licence; places from [MapForGoblins](https://github.com/VirusAlex/ERR-MapForGoblins-DLL), Goblin-ERR, [EldenRing_MapInteractive](https://github.com/CreateDDy/EldenRing_MapInteractive) and [Elden-Ring-Automatic-Checklist](https://github.com/CyberGiant7/Elden-Ring-Automatic-Checklist) (MIT); weak points worked out from the players' [Elden Ring Enemy Data](https://docs.google.com/spreadsheets/d/1BVwmKqB8pvuyJkSTGYOM2kAJxFMQ0jVsc6aKYz_Upes) table, which belongs to the people who made it. The notices are in the book's `SOURCES.txt`. ELDEN RING belongs to FromSoftware and Bandai Namco, who have nothing to do with Vitrio
+- The typeface: [Readex Pro](https://github.com/ThomasJockin/readexpro), under the [SIL Open Font License](Assets/fonts/OFL.txt)
 - The wallpaper "City above the clouds" is drawn from scratch by Vitrio's own code, after the look of a clip shared by @toggleops
 - Speed test uses Cloudflare's public endpoints (speed.cloudflare.com)
 - Remote phone link uses [cloudflared](https://github.com/cloudflare/cloudflared) (Apache-2.0), downloaded from Cloudflare's GitHub releases and checked against its published SHA-256 the first time you switch it on

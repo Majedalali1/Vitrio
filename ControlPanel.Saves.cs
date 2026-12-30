@@ -23,7 +23,7 @@ public partial class ControlPanel
         d.Children.Add(open);
         var auto = new CheckBox { Style = (Style)FindResource("Switch"), IsChecked = S.SaveAuto };
         var al = new StackPanel();
-        al.Children.Add(new TextBlock { Text = Tr("انسخ ملفات الحفظ لحالها كل ما تفتح لعبة"), FontWeight = FontWeights.SemiBold });
+        al.Children.Add(new TextBlock { Text = Tr("انسخ ملفات الحفظ لحالها كل ما تفتح لعبة"), FontWeight = FontWeights.Medium });
         al.Children.Add(new TextBlock { Text = Tf($"نسخة وحدة كل نص ساعة بالكتير، وبيضل آخر {SaveBackups.Keep} نسخة لكل لعبة."), Style = (Style)FindResource("DimText") });
         auto.Content = al;
         auto.Click += (_, _) => { S.SaveAuto = auto.IsChecked == true; S.Save(); };
@@ -84,13 +84,13 @@ public partial class ControlPanel
         };
         DockPanel.SetDock(auto, Dock.Right);
         head.Children.Add(auto);
-        head.Children.Add(new TextBlock { Text = t.Game.Name, FontSize = 15, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center });
+        head.Children.Add(new TextBlock { Text = t.Game.Name, FontSize = 15, FontWeight = FontWeights.Medium, VerticalAlignment = VerticalAlignment.Center });
         box.Children.Add(head);
         string last = t.Backups.Count > 0 ? Tf($"آخر نسخة {Ago(t.Backups[0].When)} · {t.Backups.Count} نسخة") : Tr("ما في نسخ لسا");
         box.Children.Add(new TextBlock { Text = $"{SaveBackups.Size(t.Size)} · {last}" + (t.ByHand ? Tr(" · المجلد محدد بإيدك") : ""), Style = (Style)FindResource("DimText"), Margin = new Thickness(0, 2, 0, 0) });
-        box.Children.Add(new TextBlock { Text = t.Folder, Style = (Style)FindResource("DimText"), FontSize = 11, FlowDirection = FlowDirection.LeftToRight, HorizontalAlignment = NumSide, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 2, 0, 10) });
+        box.Children.Add(new TextBlock { Text = t.Folder, Style = (Style)FindResource("DimText"), FontSize = 13, FlowDirection = FlowDirection.LeftToRight, HorizontalAlignment = NumSide, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 2, 0, 10) });
 
-        var status = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 12, Margin = new Thickness(0, 8, 0, 0), Visibility = Visibility.Collapsed };
+        var status = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 13, Margin = new Thickness(0, 8, 0, 0), Visibility = Visibility.Collapsed };
         var btns = new WrapPanel();
         Button B(string text, Action a, bool primary = false)
         {
@@ -105,11 +105,11 @@ public partial class ControlPanel
             status.Text = Tr("عم ينسخ…");
             Task.Run(() => SaveBackups.Backup(t, Tr("يدوي"))).ContinueWith(r => Dispatcher.Invoke(() =>
             {
-                status.Text = r.IsCompletedSuccessfully ? Tr("✓ انعملت نسخة") : Tr("✗ ما زبط: ") + r.Exception?.InnerException?.Message;
+                status.Text = r.IsCompletedSuccessfully ? Tr("انعملت نسخة") : Tr("ما زبط: ") + r.Exception?.InnerException?.Message;
                 if (r.IsCompletedSuccessfully) BuildSaves();
             }));
         }, true);
-        var restore = B(Tr("رجّع نسخة ▾"), () => { });
+        var restore = B(Tr("رجّع نسخة"), () => { });
         if (t.Backups.Count == 0) restore.IsEnabled = false;
         var menu = NewMenu();
         foreach (var bk in t.Backups)
@@ -141,7 +141,7 @@ public partial class ControlPanel
         status.Text = Tr("عم يرجّع…");
         Task.Run(() => SaveBackups.Restore(t, zip)).ContinueWith(r => Dispatcher.Invoke(() =>
         {
-            status.Text = r.IsCompletedSuccessfully ? Tr("✓ رجعت النسخة. افتح اللعبة وتأكد.") : Tr("✗ ما زبط: ") + r.Exception?.InnerException?.Message;
+            status.Text = r.IsCompletedSuccessfully ? Tr("رجعت النسخة. افتح اللعبة وتأكد.") : Tr("ما زبط: ") + r.Exception?.InnerException?.Message;
             if (r.IsCompletedSuccessfully) BuildSaves(true);
         }));
     }

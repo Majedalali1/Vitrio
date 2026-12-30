@@ -22,11 +22,11 @@ public partial class ControlPanel
         });
 
         box.Children.Add(new TextBlock { Text = Tr("من وين يجاوب:"), Margin = new Thickness(0, 0, 0, 6) });
-        var from = new UniformGrid { Columns = 2, Width = 420, HorizontalAlignment = HorizontalAlignment.Left };
-        foreach (var (off, name) in new[] { (false, Tr("🌐 أونلاين")), (true, Tr("📚 أوفلاين")) })
+        var from = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Left };
+        foreach (var (off, name) in new[] { (false, Tr("أونلاين")), (true, Tr("أوفلاين")) })
         {
             bool offline = off;
-            from.Children.Add(new Border { Background = (Brush)FindResource("Card2"), CornerRadius = (CornerRadius)FindResource("RoundGroup"), Margin = new Thickness(2), Child = SegButton(name, "aifrom", S.AiOffline == off, () => { S.AiOffline = offline; S.Save(); }) });
+            from.Children.Add(SegButton(name, "aifrom", S.AiOffline == off, () => { S.AiOffline = offline; S.Save(); }));
         }
         box.Children.Add(from);
         box.Children.Add(new TextBlock
@@ -39,7 +39,7 @@ public partial class ControlPanel
         box.Children.Add(list);
 
         var add = new DockPanel { Margin = new Thickness(0, 12, 0, 0) };
-        var pick = new Button { Style = (Style)FindResource("Primary"), Content = Tr("احفظ لعبة ▾"), Padding = new Thickness(16, 7, 16, 7), IsEnabled = GameAssistant.HasKey(S) || !GameBook.Arabic };
+        var pick = new Button { Style = (Style)FindResource("Primary"), Content = Tr("احفظ لعبة"), Padding = new Thickness(16, 7, 16, 7), IsEnabled = GameAssistant.HasKey(S) || !GameBook.Arabic };
         DockPanel.SetDock(pick, Dock.Left);
         add.Children.Add(pick);
         var typed = new DockPanel { Margin = new Thickness(10, 0, 0, 0), Visibility = Visibility.Collapsed };
@@ -118,7 +118,7 @@ public partial class ControlPanel
         _bookClock.Start();
 
         // On the game's own map.
-        box.Children.Add(new TextBlock { Text = Tr("على خريطة اللعبة"), FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 20, 0, 2) });
+        box.Children.Add(new TextBlock { Text = Tr("على خريطة اللعبة"), FontWeight = FontWeights.Medium, Margin = new Thickness(0, 20, 0, 2) });
         box.Children.Add(new TextBlock
         {
             Text = Tr("افتح الخريطة جوا اللعبة، وبيبين عليها وين كل شي. وإذا سألت «وين…» بيحط دائرة خضرا عليه. بيتعرف على الخريطة من صورة الشاشة بس، وما بيلمس ملفات اللعبة ولا ذاكرتها. هلق للعبة ELDEN RING."),
@@ -156,7 +156,7 @@ public partial class ControlPanel
     (FrameworkElement Line, Action<double> To) Progress()
     {
         var bar = new ProgressBar { Style = (Style)FindResource("Meter"), Maximum = 1, VerticalAlignment = VerticalAlignment.Center, Foreground = (Brush)FindResource("Accent") };
-        var said = new TextBlock { FontWeight = FontWeights.SemiBold, Width = 44, Margin = new Thickness(8, 0, 0, 0), TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center, FlowDirection = FlowDirection.LeftToRight };
+        var said = new TextBlock { FontWeight = FontWeights.Medium, Width = 44, Margin = new Thickness(8, 0, 0, 0), TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center, FlowDirection = FlowDirection.LeftToRight };
         var line = new DockPanel { Margin = new Thickness(0, 6, 0, 0) };
         DockPanel.SetDock(said, Dock.Right);
         line.Children.Add(said);
@@ -199,7 +199,7 @@ public partial class ControlPanel
         }));
         TextBlock Dim(string text = "") => new() { Text = text, Style = (Style)FindResource("DimText"), TextWrapping = TextWrapping.Wrap };
         var lines = new StackPanel();
-        lines.Children.Add(new TextBlock { Text = i.Game, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
+        lines.Children.Add(new TextBlock { Text = i.Game, FontWeight = FontWeights.Medium, TextTrimming = TextTrimming.CharacterEllipsis });
         TextBlock state = Dim(), why = Dim();
         lines.Children.Add(state);
         var (line, to) = Progress();
@@ -208,7 +208,7 @@ public partial class ControlPanel
         void Show(GameBook book)
         {
             var n = book.Info;
-            if (done) { state.Text = n.Pages == 0 ? Tr("ما لقيت معلومات عن هاللعبة. تأكد من الاسم بالإنكليزي.") : Tf($"✓ جاهزة بلا نت  ·  {n.Pages} صفحة  ·  {SaveBackups.Size(book.Size)}"); return; }
+            if (done) { state.Text = n.Pages == 0 ? Tr("ما لقيت معلومات عن هاللعبة. تأكد من الاسم بالإنكليزي.") : Tf($"جاهزة بلا نت  ·  {n.Pages} صفحة  ·  {SaveBackups.Size(book.Size)}"); return; }
             bool now = BookKeeper.Now == book.Dir;
             var (arabic, part) = BookKeeper.Step(n);
             to(part);

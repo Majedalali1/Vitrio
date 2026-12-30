@@ -30,8 +30,8 @@ public partial class ControlPanel
         {
             bool isNext = i == next.Index && times[i] == next.At;
             var sp = new StackPanel { Margin = new Thickness(0, 0, 6, 0) };
-            sp.Children.Add(new TextBlock { Text = PrayerTimes.Names[i], FontSize = 12, Foreground = isNext ? (Brush)FindResource("Accent") : (Brush)FindResource("Dim") });
-            sp.Children.Add(new TextBlock { Text = times[i].ToString("h:mm"), FontSize = 17, FontWeight = isNext ? FontWeights.Bold : FontWeights.SemiBold, FlowDirection = FlowDirection.LeftToRight, HorizontalAlignment = NumSide, Foreground = isNext ? (Brush)FindResource("Accent") : (Brush)FindResource("Text") });
+            sp.Children.Add(new TextBlock { Text = PrayerTimes.Names[i], FontSize = 13, Foreground = isNext ? (Brush)FindResource("Accent") : (Brush)FindResource("Dim") });
+            sp.Children.Add(new TextBlock { Text = times[i].ToString("h:mm"), FontSize = 17, FontWeight = isNext ? FontWeights.SemiBold : FontWeights.Normal, FlowDirection = FlowDirection.LeftToRight, HorizontalAlignment = NumSide, Foreground = isNext ? (Brush)FindResource("Accent") : (Brush)FindResource("Text") });
             _prayTimes.Children.Add(sp);
         }
     }
@@ -39,14 +39,14 @@ public partial class ControlPanel
     void MakePrayer()
     {
         PrayerBox.Children.Clear();
-        PrayerBox.Children.Add(H2(Tr("🕌 مواقيت الصلاة")));
+        PrayerBox.Children.Add(H2(Tr("مواقيت الصلاة")));
 
         var top = new DockPanel { Margin = new Thickness(0, 0, 0, 10) };
         _prayChange = new Button { Style = (Style)FindResource("Btn"), Content = Tr("غيّر المدينة"), Padding = new Thickness(12, 4, 12, 4), VerticalAlignment = VerticalAlignment.Center };
         _prayChange.Click += (_, _) => { _prayFind!.Visibility = _prayFind.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible; if (_prayFind.Visibility == Visibility.Visible) _prayName!.Focus(); };
         DockPanel.SetDock(_prayChange, Dock.Right);
         top.Children.Add(_prayChange);
-        _prayCity = new TextBlock { FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap };
+        _prayCity = new TextBlock { FontWeight = FontWeights.Medium, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap };
         top.Children.Add(_prayCity);
         PrayerBox.Children.Add(top);
 
@@ -55,7 +55,7 @@ public partial class ControlPanel
         // the city
         _prayFind = new StackPanel { Margin = new Thickness(0, 0, 0, 10) };
         var line = new DockPanel();
-        var here = new Button { Style = (Style)FindResource("Btn"), Content = Tr("📍 حدّد موقعي"), Margin = new Thickness(8, 0, 0, 0) };
+        var here = new Button { Style = (Style)FindResource("Btn"), Content = Tr("حدّد موقعي"), Margin = new Thickness(8, 0, 0, 0) };
         here.Click += (_, _) => FindHere();
         DockPanel.SetDock(here, Dock.Right);
         line.Children.Add(here);
@@ -100,14 +100,14 @@ public partial class ControlPanel
         if (!has) { _prayWays!.Visibility = Visibility.Collapsed; return; }
 
         _prayWays!.Children.Clear();
-        TextBlock Head(string text) => new() { Text = text, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, _prayWays.Children.Count > 0 ? 14 : 0, 0, 6) };
+        TextBlock Head(string text) => new() { Text = text, FontWeight = FontWeights.Medium, Margin = new Thickness(0, _prayWays.Children.Count > 0 ? 14 : 0, 0, 6) };
         _prayWays.Children.Add(Head(Tr("طريقة الحساب")));
         var ways = new WrapPanel { Margin = new Thickness(-2, 0, 0, 0) };
         void Way(string id, string name)
         {
             var rb = SegButton(name, "prayway", p.Way == id, () => { p.Way = id; PrayerChanged(); });
             rb.Padding = new Thickness(10, 6, 10, 6);
-            ways.Children.Add(new Border { Background = (Brush)FindResource("Card2"), CornerRadius = (CornerRadius)FindResource("RoundGroup"), Margin = new Thickness(2), Child = rb });
+            ways.Children.Add(rb);
         }
         Way("", Tf($"تلقائي حسب البلد: {PrayerTimes.Auto(p.City).Name}"));
         foreach (var w in PrayerTimes.Ways) Way(w.Id, w.Name);

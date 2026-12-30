@@ -89,7 +89,11 @@ public partial class App
             p.ShowPage("home");
             await Task.Delay(1500);
             await Idle(gpu, p, how);
-            // Dragged about: every step moves the picture under all of it.
+            // Dragged about. The game's picture moves with the window, nothing has to be drawn; the wallpaper moves under all of the glass.
+            _settings.GameBack = false;
+            await p.TestArt(null);
+            _settings.GameBack = false;
+            await Task.Delay(1500);
             using var tap = new WindowTap(gpu, new WindowInteropHelper(p).Handle);
             await Task.Delay(300);
             while (tap.Next(0, out _)) { }
@@ -103,6 +107,7 @@ public partial class App
             me.Refresh();
             double s = sw.Elapsed.TotalSeconds, load = (me.TotalProcessorTime - cpu).TotalSeconds / s * 100;
             Is($"dragging {how} stays smooth", frames / s > 45, $"{frames / s:0} pictures and {steps / s:0} steps a second, {load:0}% of one core");
+            _settings.GameBack = true;
         }
 
         async Task Idle(VideoGpu gpu, ControlPanel p, string how)

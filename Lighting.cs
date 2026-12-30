@@ -136,7 +136,7 @@ public static class WelcomeLight
                 }
                 catch { }
         }
-        return Tf($"⚡ تمام — ضرب البرق على {devices.Count} أجهزة: ") + string.Join(Tr("، "), devices.Select(x => x.Before.Name));
+        return Tf($"تمام — ضرب البرق على {devices.Count} أجهزة: ") + string.Join(Tr("، "), devices.Select(x => x.Before.Name));
     }
 
     /// <summary>All LEDs at one brightness; with reach &lt; 1 only the first part of each zone is lit.</summary>

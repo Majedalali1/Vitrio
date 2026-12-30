@@ -24,14 +24,23 @@ public static class Hsv
 
 /// <summary>
 /// The app's colours: a dark and a light set, each of which the user can change colour by colour. A few more
-/// (switch edges, the text on coloured buttons, the logo-like gradient…) are worked out from those, so nothing is left behind.
+/// (switch edges, the text on coloured buttons…) are worked out from those, so nothing is left behind.
 /// </summary>
 public partial class App
 {
     public static bool IsDark { get; private set; } = true;
 
-    /// <summary>The app's own colours, taken from its icon: the liquid for what's on, the dark tile for what lies behind.</summary>
+    /// <summary>The app's own colours: nearly none, so that the game's picture is what has colour.</summary>
     static readonly Dictionary<string, (string Dark, string Light)> Palette = new()
+    {
+        ["Bg"] = ("#0C0E13", "#F4F5F6"), ["Side"] = ("#171A21", "#FFFFFF"), ["Card"] = ("#14171E", "#FFFFFF"),
+        ["Card2"] = ("#1F232B", "#E7E9EC"), ["Hover"] = ("#2A2E37", "#DADDE1"), ["Stroke"] = ("#2C2F36", "#D3D6DA"),
+        ["Text"] = ("#F1EFE9", "#14181E"), ["Dim"] = ("#A9ACB3", "#55606D"), ["Accent"] = ("#F1EFE9", "#14181E"),
+        ["Accent2"] = ("#8E97A8", "#7B8694"), ["Danger"] = ("#FF6B7F", "#CC1F42"), ["Warn"] = ("#FFB35C", "#9A5200"),
+    };
+
+    /// <summary>The colours from 3.0 to 3.7, taken from the icon: a ready theme now.</summary>
+    public static readonly Dictionary<string, (string Dark, string Light)> Mint = new()
     {
         ["Bg"] = ("#070F12", "#E9F3F1"), ["Side"] = ("#0A1418", "#DEECEA"), ["Card"] = ("#0F1B1F", "#FFFFFF"),
         ["Card2"] = ("#18272B", "#E6F1EF"), ["Hover"] = ("#213439", "#D5E7E4"), ["Stroke"] = ("#1E2F33", "#C9DEDA"),
@@ -51,6 +60,10 @@ public partial class App
     /// <summary>The colours of the moment, also for what isn't WPF (tray menu, phone page).</summary>
     static volatile Dictionary<string, Color> _colors = new();
 
+    /// <summary>The dark one of the two colours that writing on a picture's button has.</summary>
+    public static readonly Color Ink = Color.FromRgb(0x0C, 0x0E, 0x13);
+    /// <summary>All of them, to work on.</summary>
+    public static Dictionary<string, Color> Colours() => new(_colors);
     public static Color Shade(string key) => _colors.TryGetValue(key, out var c) ? c : Parse(Palette[key].Dark);
     public static string Hex(string key) => Hex(Shade(key));
     public static string Hex(Color c) => $"#{c.R:X2}{c.G:X2}{c.B:X2}";
@@ -92,9 +105,9 @@ public partial class App
         c["OnAccent"] = Readable(c["Accent"]);
         c["OnDanger"] = Readable(c["Danger"]);
         c["Edge"] = Mix(c["Hover"], c["Dim"], 0.3);  // outlines of switches and ticks, the scroll bar
+        c["Good"] = Parse(dark ? "#6FCF97" : "#1B7A4B");
+        c["Info"] = Parse(dark ? "#7DB0F0" : "#1D62C4");
         c["Knob"] = Mix(c["Dim"], c["Text"], dark ? 0.45 : 0);
-        var (h, sat, v) = Hsv.From(c["Accent"]);
-        c["Accent3"] = mine.ContainsKey("Accent") ? Hsv.To(h + 70, sat * 0.8, Math.Max(v, 0.85)) : Parse(dark ? "#1FA88C" : "#0A5E50");
         return c;
     }
 
@@ -115,14 +128,11 @@ public partial class App
             b.Freeze();
             theme[key] = b;
         }
-        var grad = new LinearGradientBrush(new GradientStopCollection { new(now["Accent2"], 0), new(now["Accent"], 0.6), new(now["Accent3"], 1) }, new Point(0, 0), new Point(1, 1));
-        grad.Freeze();
-        theme["AccentGrad"] = grad;
-        // What the glass look replaces with something see-through, in the panel only.
-        theme["Solid"] = theme["Card"]; theme["CardRim"] = theme["Stroke"]; theme["BtnRim"] = Brushes.Transparent;
-        theme["MenuFill"] = theme["Card"]; theme["MenuRim"] = theme["Stroke"];
-        theme["Bar"] = theme["Hover"];
-        theme["MainFill"] = theme["Accent"]; theme["PickFill"] = theme["Hover"]; theme["NavBar"] = grad;
+        // What the panel has its own of (ControlPanel.Paint): here for the other windows and for what opens by itself.
+        theme["Solid"] = theme["Side"]; theme["MenuFill"] = theme["Side"]; theme["MenuRim"] = theme["Stroke"];
+        theme["BtnFill"] = Brushes.Transparent; theme["BtnRim"] = theme["Edge"]; theme["SegBack"] = Brushes.Transparent;
+        theme["Bar"] = theme["Edge"]; theme["MainFill"] = theme["Accent"]; theme["PickFill"] = theme["Hover"];
+        _panel?.Paint();
     }
 
     static bool WindowsUsesDark()
@@ -136,7 +146,7 @@ public partial class App
         _settings.Theme = theme;
         _settings.Save();
         ApplyTheme();
-        ReopenPanel();
+        _panel?.ThemeChanged();
     }
 
     // ---------- the user's own colours ----------
@@ -149,7 +159,6 @@ public partial class App
         if (hex == null) MyColors.Remove(key);
         else if (IsThemeColor(key, hex)) MyColors[key] = hex.ToUpperInvariant();
         ApplyTheme();
-        _panel?.PaintCaption();
         if (save) _settings.Save();
     }
 
@@ -157,7 +166,6 @@ public partial class App
     {
         MyColors.Clear();
         ApplyTheme();
-        _panel?.PaintCaption();
         _settings.Save();
     }
 
@@ -169,15 +177,33 @@ public partial class App
     {
         foreach (var (key, hex) in Tint(Hex("Accent"), IsDark)) MyColors[key] = hex;
         ApplyTheme();
-        _panel?.PaintCaption();
         _settings.Save();
     }
 
-    /// <summary>A main colour and the rest of the app in its family.</summary>
+    /// <summary>How strong (times the main colour's own strength) and how bright each part of a family is.</summary>
+    static readonly Dictionary<string, (double S, double V, double LightS, double LightV)> Family = new()
+    {
+        ["Bg"] = (.68, .090, .035, .965), ["Side"] = (.60, .150, .012, 1), ["Card"] = (.60, .135, 0, 1), ["Card2"] = (.52, .20, .075, .93),
+        ["Hover"] = (.46, .26, .11, .885), ["Stroke"] = (.42, .27, .11, .85), ["Text"] = (.03, .95, .40, .13), ["Dim"] = (.17, .76, .34, .40),
+    };
+
+    /// <summary>A main colour and the whole app in its family: one hue, from the background to the faint text.</summary>
     public static Dictionary<string, string> Tint(string accent, bool dark)
     {
+        var a = Parse(accent);
+        var (h, s, _) = Hsv.From(a);
+        double k = Math.Min(1, s * 1.25);
         var set = new Dictionary<string, string> { ["Accent"] = accent };
-        Color Own(string key) => Parse(dark ? Classic[key].Dark : Classic[key].Light);
+        foreach (var (key, f) in Family) set[key] = Hex(Hsv.To(h, k * (dark ? f.S : f.LightS), dark ? f.V : f.LightV));
+        set["Accent2"] = Hex(Mix(a, dark ? Colors.White : Color.FromRgb(0x80, 0x88, 0x92), .5));
+        return set;
+    }
+
+    /// <summary>As themes were worked out up to 3.7: only to know such a theme when it's met.</summary>
+    public static Dictionary<string, string> TintBefore(string accent, bool dark)
+    {
+        var set = new Dictionary<string, string> { ["Accent"] = accent };
+        Color Own(string key) => Parse(dark ? Mint[key].Dark : Mint[key].Light);
         var (h, s, _) = Hsv.From(Parse(accent));
         foreach (var key in new[] { "Bg", "Side", "Card", "Card2", "Hover", "Stroke", "Text", "Dim" })
         {
@@ -200,11 +226,10 @@ public partial class App
         _settings.ThemeDark = t.Dark;
         _settings.ThemeLight = t.Light;
         ApplyTheme();
-        _panel?.PaintCaption();
         _settings.Save();
     }
 
-    /// <summary>Pages are built in code from the colours of the moment: opens the panel anew where it was.</summary>
+    /// <summary>Opens the panel anew where it was: another language, or glass instead of none.</summary>
     public void ReopenPanel(string? page = null)
     {
         if (_panel == null || !_panel.IsLoaded) return;
@@ -217,6 +242,155 @@ public partial class App
         _panel.Show();
         _panel.WindowState = state;
         _panel.ShowPage(page);
+    }
+
+    /// <summary>Pictures of every kind behind the home page: the play button stands out on each, and the words read.</summary>
+    async Task PlayTest(Action<string, bool, string> check, string dir)
+    {
+        var p = _panel!;
+        var game = new LibraryGame { Source = "Steam", Id = "t", Name = "A Test Game", LastPlayed = DateTime.Now };
+        ControlPanel.Sample = (new() { game }, new());
+        p.ShowSample();
+        p.ShowPage("home");
+        await Task.Delay(300);
+        var sorts = new (string Name, Func<int, int, int> Grey)[] { ("white", (_, _) => 255), ("black", (_, _) => 0), ("grey", (_, _) => 128), ("light grey", (_, _) => 190), ("squares", (x, y) => (x / 30 + y / 30) % 2 * 255), ("one half", (x, _) => x < 480 ? 255 : 0) };
+        foreach (bool dark in new[] { true, false })
+        {
+            _settings.Theme = dark ? "dark" : "light";
+            _settings.ThemeDark.Clear(); _settings.ThemeLight.Clear();
+            ApplyTheme();
+            foreach (var (name, grey) in sorts)
+            {
+                var px = new byte[960 * 310];
+                for (int y = 0; y < 310; y++) for (int x = 0; x < 960; x++) px[y * 960 + x] = (byte)grey(x, y);
+                var png = new System.Windows.Media.Imaging.PngBitmapEncoder();
+                png.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(System.Windows.Media.Imaging.BitmapSource.Create(960, 310, 96, 96, PixelFormats.Gray8, null, px, 960)));
+                string art = System.IO.Path.Combine(dir, $"art-{(dark ? "d" : "l")}-{name.Replace(' ', '-')}.png");
+                using (var f = System.IO.File.Create(art)) png.Save(f);
+                game.Hero = art;
+                bool there = await p.TestArt(art);
+                Color fill = p.Painted("PlayFill"), on = p.Painted("PlayOn"), behind = p.PlayBehind;
+                double out_ = Contrast(fill, behind), words = p.WordsRead();
+                bool light = Contrast(behind, Ink) > Contrast(behind, Colors.White) * 2;
+                check($"play button on {name}, {(dark ? "dark" : "light")}", there && out_ >= 3 && Contrast(fill, on) > 12 && (!light || fill == Ink), $"{Hex(fill)} on {Hex(behind)} {out_:0.0}, words {words:0.0}");
+                check($"the game's name reads on {name}, {(dark ? "dark" : "light")}", words >= 4.5, $"{words:0.0}");
+            }
+        }
+        p.ShowPage("gpu");
+        await Task.Delay(150);
+        var strip = p.BackNow;
+        p.ShowPage("home");
+        await Task.Delay(150);
+        check("the picture fills the home page again after another page", strip == GameBack.How.Strip && p.BackNow == GameBack.How.Home, $"{strip}, {p.BackNow}");
+        _settings.Theme = "dark";
+        ApplyTheme();
+        ControlPanel.Sample = null;
+        await p.TestArt(null);
+    }
+
+    static readonly string[] AllPages = { "home", "library", "sessions", "assist", "saves", "boost", "lab", "gpu", "board", "health", "check", "apps", "tools", "clean", "net", "theme", "look", "wall", "widgets", "alerts", "light", "general", "phone" };
+
+    /// <summary>
+    /// Every page is opened in one set of colours, then the colours change under it: nothing on any page may still have one of
+    /// those before. (Up to 3.7 the buttons did, and only their edges changed.)
+    /// </summary>
+    [System.Runtime.InteropServices.DllImport("user32.dll", EntryPoint = "SendMessageW")] static extern nint AskWindow(nint h, int m, nint w, nint l);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool GetWindowRect(nint h, out Native.RECT r);
+
+    /// <summary>What Windows is told about the panel's own frame: its edges, its bar and its buttons, also when it fills the screen.</summary>
+    async Task FrameTest(Action<string, bool, string> check)
+    {
+        var p = _panel!;
+        nint Of(Window w) => new System.Windows.Interop.WindowInteropHelper(w).Handle;
+        int Hit(Window w, double x, double y) => (int)AskWindow(Of(w), 0x84, 0, (nint)(((int)y & 0xFFFF) << 16 | (int)x & 0xFFFF));
+        int[] Edges(Window w, int inside)
+        {
+            GetWindowRect(Of(w), out var r);
+            int l = r.Left + inside, t = r.Top + 2, e = r.Right - 1 - inside, b = r.Bottom - 1 - inside, mx = (r.Left + r.Right) / 2, my = (r.Top + r.Bottom) / 2;
+            return new[] { Hit(w, l, t), Hit(w, mx, t), Hit(w, e, t), Hit(w, l, my), Hit(w, e, my), Hit(w, l, b), Hit(w, mx, b), Hit(w, e, b) };
+        }
+        int On(FrameworkElement e) { var c = e.PointToScreen(new Point(e.ActualWidth / 2, e.ActualHeight / 2)); return Hit(p, c.X, c.Y); }
+        var plain = new Window { Width = 600, Height = 400, Left = 200, Top = 200, FlowDirection = p.FlowDirection, ShowActivated = false, ShowInTaskbar = false };
+        plain.Show();
+        await Task.Delay(100);
+        int[] want = Edges(plain, 3), have = Edges(p, 2);
+        plain.Close();
+        check("the window's edges can be taken like any other window's", want.SequenceEqual(have), $"{string.Join(' ', have)} instead of {string.Join(' ', want)}");
+        void Bar(string how)
+        {
+            var a = p.SearchButton.PointToScreen(new Point(p.SearchButton.ActualWidth / 2, p.SearchButton.ActualHeight / 2));
+            var b = p.SecSettings.PointToScreen(new Point(p.SecSettings.ActualWidth / 2, p.SecSettings.ActualHeight / 2));
+            int empty = Hit(p, a.X + (b.X - a.X) * .4, a.Y);
+            var got = new[] { On(p.MinButton), On(p.MaxButton), On(p.CloseButton), On(p.SearchButton), On(p.SecHome), On(p.SecSettings), empty, On(p.PageScroll) };
+            check($"{how}: buttons take clicks, the empty bar moves the window", got.SequenceEqual(new[] { 1, 9, 1, 1, 1, 1, 2, 1 }), string.Join(' ', got));
+        }
+        Bar("as a window");
+        p.WindowState = WindowState.Maximized;
+        await Task.Delay(400);
+        Bar("filling the screen");
+        var screen = Native.MonitorRect(Native.MonitorFromWindow(Of(p), Native.MONITOR_DEFAULTTONEAREST));
+        Point one = p.Root.PointToScreen(new Point(0, 0)), two = p.Root.PointToScreen(new Point(p.Root.ActualWidth, p.Root.ActualHeight));
+        double left = Math.Min(one.X, two.X), right = Math.Max(one.X, two.X);
+        check("filling the screen: nothing of it is outside", left >= screen.Left - 1 && right <= screen.Right + 1 && one.Y >= screen.Top - 1 && two.Y <= screen.Bottom + 1 && left <= screen.Left + 2 && one.Y <= screen.Top + 2,
+            $"{left:0},{one.Y:0} to {right:0},{two.Y:0} on {screen.Left},{screen.Top} to {screen.Right},{screen.Bottom}");
+        p.WindowState = WindowState.Normal;
+        await Task.Delay(300);
+        Bar("and back again");
+    }
+
+    async Task PaintTest(Action<string, bool, string> check)
+    {
+        var p = _panel!;
+        // Two sets without a colour in common, nor one that's written in the code.
+        Dictionary<string, string> Set(int from) => Palette.Keys.Select((k, i) => (k, c: $"#{from + i * 3:X2}{(k is "Text" or "Dim" or "SideText" ? 0xD0 : 0x18) + i:X2}{(from * 3 + i * 5) % 200 + 20:X2}")).ToDictionary(x => x.k, x => x.c);
+        Dictionary<string, string> one = Set(0x21), two = Set(0x83);
+        UseTheme(new UserTheme { Dark = one });
+        foreach (var page in AllPages) { p.ShowPage(page); await Task.Delay(page is "wall" or "library" or "check" ? 700 : 160); }
+        UseTheme(new UserTheme { Dark = two });
+        var gone = one.Values.ToDictionary(v => Parse(v), v => one.First(x => x.Value == v).Key);
+        var left = new List<string>();
+        int seen = 0, live = 0;
+        foreach (var page in AllPages)
+        {
+            p.ShowPage(page);
+            await Task.Delay(120);
+            Look(p, page);
+        }
+        check("no page keeps a colour of the theme before", left.Count == 0, $"{seen} coloured things looked at, {live} in the new colours{(left.Count == 0 ? "" : ": " + string.Join("; ", left.Distinct().Take(12)))}");
+        // Up to 3.7 the drives' health took the processor's readings away for good, and crashed one exit in three.
+        p.ShowPage("health");
+        for (int i = 0; i < 100 && p.DisksLoading; i++) await Task.Delay(50);
+        await Task.Delay(100);
+        var parts = typeof(LibreHardwareMonitor.Hardware.Computer).Assembly.GetType("LibreHardwareMonitor.Hardware.OpCode")?.GetField("Rdtsc", (System.Reflection.BindingFlags)56);
+        check("looking at the drives leaves the processor readable", parts != null && parts.GetValue(null) != null, "");
+        check("and most of it is in the new ones", live > 400, live.ToString());
+        check("the window itself", (p.Background as SolidColorBrush)?.Color == Shade("Bg"), $"{(p.Background as SolidColorBrush)?.Color}");
+
+        void Look(DependencyObject o, string page)
+        {
+            if (o is UIElement { Visibility: Visibility.Collapsed }) return;
+            foreach (var (what, b) in o switch
+            {
+                System.Windows.Controls.Border x => new[] { ("background", x.Background), ("edge", x.BorderBrush) },
+                System.Windows.Controls.TextBlock x => new[] { ("text", x.Foreground) },
+                System.Windows.Controls.Panel x => new[] { ("background", x.Background) },
+                System.Windows.Shapes.Shape x => new[] { ("fill", x.Fill), ("line", x.Stroke) },
+                System.Windows.Controls.Control x => new[] { ("background", x.Background), ("text", x.Foreground), ("edge", x.BorderBrush) },
+                _ => Array.Empty<(string, Brush)>(),
+            })
+            {
+                if (b is not SolidColorBrush s || s.Color.A == 0) continue;
+                seen++;
+                var c = Color.FromRgb(s.Color.R, s.Color.G, s.Color.B);
+                if (gone.TryGetValue(c, out var key))
+                {
+                    string name = (o as System.Windows.Controls.TextBlock)?.Text ?? (o as FrameworkElement)?.Name ?? "";
+                    left.Add($"{page}: {what} of {o.GetType().Name} '{name[..Math.Min(24, name.Length)]}' still {key}");
+                }
+                else if (two.ContainsValue(Hex(c))) live++;
+            }
+            for (int i = 0, n = VisualTreeHelper.GetChildrenCount(o); i < n; i++) Look(VisualTreeHelper.GetChild(o, i), page);
+        }
     }
 
     /// <summary>--themetest: drives the colour wheel off screen and checks what comes out. Nothing is saved.</summary>
@@ -238,7 +412,7 @@ public partial class App
             }
             _panel = new ControlPanel(this) { Left = -4000, Top = 40, ShowActivated = false, WindowStartupLocation = WindowStartupLocation.Manual };
             _panel.Show();
-            _panel.ShowPage("general");
+            _panel.ShowPage("theme");
             await Task.Delay(600);
             var first = _panel;
             var w = _panel.ThemeWheel!;
@@ -256,7 +430,7 @@ public partial class App
             w.Drive(new Point(900, 105), 105, true);
             await Task.Delay(120);
             Check("outside the disc = its edge, half bright", Res("Accent") == "#800000" && _settings.ThemeDark["Accent"] == "#800000", Res("Accent"));
-            Check("gradient follows", ((LinearGradientBrush)FindResource("AccentGrad")).GradientStops[1].Color == Shade("Accent"));
+            Check("the panel's buttons follow", _panel.Painted("MainFill") == Shade("Accent") && _panel.Painted("Accent") == Shade("Accent"), Hex(_panel.Painted("MainFill")));
             Check("light look untouched", _settings.ThemeLight.Count == 0);
 
             w.Drive(null, 9, true); // black…
@@ -304,7 +478,7 @@ public partial class App
             var before = new UserTheme { Dark = new(_settings.ThemeDark), Light = new(_settings.ThemeLight) };
             int had = _settings.MyThemes.Count;
             _panel._themeTools.Use(Themes.Ready[3]);
-            Check("ready theme on", Res("Accent") == "#0EA5E9" && _settings.ThemeLight["Accent"] == "#0369A1");
+            Check("ready theme on", Res("Accent") == Themes.Ready[3].Dark["Accent"] && _settings.ThemeLight["Accent"] == Themes.Ready[3].Light["Accent"]);
             Check("unsaved colours kept", _settings.ThemeUndo?.SameColors(before) == true);
             _panel._themeTools.Use(_settings.ThemeUndo!);
             Check("…and back", Res("Accent") == before.Dark["Accent"] && _settings.ThemeUndo == null);
@@ -329,12 +503,23 @@ public partial class App
             Check("a code from 2.3 keeps the colours of 2.3", old != null && old.Dark["Accent"] == "#E5E7EB" && old.Dark["Card"] == Classic["Card"].Dark && old.Light["Accent"] == Classic["Accent"].Light);
             Check("a new code stays as it is", Themes.FromCode(Themes.ToCode(few)) is { } now && now.Dark.Count == 2 && now.Light.Count == 0);
             var from23 = Settings.Migrate(new Settings { ThemeDark = new() { ["Accent"] = "#E5E7EB", ["Bg"] = "#151515" }, MyThemes = new() { new() { Name = "لي", Dark = new() { ["Accent"] = "#22C55E" } } } });
-            Check("2.3's own colours: new look on, theirs one click away", from23.Look == 1 && from23.ThemeDark.Count == 0 && from23.ThemeLight.Count == 0
+            Check("2.3's own colours: new look on, theirs one click away", from23.Look == 2 && from23.ThemeDark.Count == 0 && from23.ThemeLight.Count == 0
                 && from23.ThemeUndo is { } u && u.Dark["Bg"] == "#151515" && u.Dark["Text"] == Classic["Text"].Dark && u.Light["Bg"] == Classic["Bg"].Light);
             Check("saved themes are filled up with the old colours", from23.MyThemes[0].Dark["Accent"] == "#22C55E" && from23.MyThemes[0].Dark["Bg"] == Classic["Bg"].Dark);
             from23.ThemeDark["Accent"] = "#FF8800";
             Check("only once", Settings.Migrate(from23).ThemeDark["Accent"] == "#FF8800");
-            Check("someone new: nothing to go back to", Settings.Migrate(new Settings()) is { ThemeUndo: null, Look: 1, Glass: true });
+            var from37 = Settings.Migrate(new Settings { Look = 1, Glass = true, ThemeDark = new() { ["Accent"] = "#123456" } });
+            Check("3.7's own colours stay on, the glass waits for its switch", from37.Look == 2 && !from37.Glass && from37.GameBack && from37.ThemeDark["Accent"] == "#123456");
+            string wrong = "";
+            for (int n = 0; n <= 14; n++)
+                foreach (double wide in new[] { 300.0, 500, 759, 760, 860, 1040, 1800 })
+                {
+                    var at = GameWall.Spots(wide, n);
+                    if (at.Length != n || at.Any(r => r.X < -.01 || r.Right > wide + .01 || r.Width < 40 || r.Height < 40)) wrong += $" {n} in {wide}: out of it;";
+                    for (int a = 0; a < n; a++) for (int b = a + 1; b < n; b++) { var both = Rect.Intersect(at[a], at[b]); if (!both.IsEmpty && both.Width > .01 && both.Height > .01) wrong += $" {n} in {wide}: {a} on {b};"; }
+                }
+            Check("the wall of games: every picture has its own place", wrong == "", wrong);
+            Check("someone new: nothing to go back to", Settings.Migrate(new Settings()) is { ThemeUndo: null, Look: 2, Glass: false, GameBack: true });
             _panel._themeTools.AddCode(code);
             Check("a theme you have isn't added twice", _settings.MyThemes.Count == had + 2);
             _panel._themeTools.AddCode(Themes.ToCode(all12));
@@ -345,13 +530,25 @@ public partial class App
             _settings.ThemeLight.Clear();
             ApplyTheme();
 
-            _panel.ShowPage("home");
-            await Task.Delay(700);
-            Check("other pages are rebuilt", _panel != null && !ReferenceEquals(first, _panel) && _panel.CurrentPage == "home", _panel?.CurrentPage ?? "gone");
-            var second = _panel;
-            _panel!.ShowPage("gpu");
-            await Task.Delay(400);
-            Check("…once only", ReferenceEquals(second, _panel) && _panel.CurrentPage == "gpu");
+            await PaintTest(Check);
+            Check("the panel is never opened anew for a colour", ReferenceEquals(first, _panel));
+            await PlayTest(Check, System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(file))!);
+            await FrameTest(Check);
+            if (Glass.Can)
+            {
+                _settings.Glass = true;
+                ReopenPanel("theme");
+                _panel!.Left = -4000;
+                await Task.Delay(900);
+                await PaintTest((what, ok, more) => Check("with glass: " + what, ok, more));
+                _settings.Glass = false;
+                ReopenPanel("theme");
+                _panel!.Left = -4000;
+                await Task.Delay(500);
+            }
+            UseTheme(before);
+            _settings.ThemeLight.Clear();
+            ApplyTheme();
             var mine = Res("Bg");
             SetTheme("light");
             await Task.Delay(400);

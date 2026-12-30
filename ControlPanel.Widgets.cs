@@ -62,9 +62,9 @@ public partial class ControlPanel
         foreach (var k in WidgetKinds.All)
         {
             var body = new StackPanel();
-            body.Children.Add(new TextBlock { Text = k.Icon, FontFamily = (FontFamily)FindResource("IconFont"), FontSize = 20, Foreground = (Brush)FindResource("Accent2"), Margin = new Thickness(0, 0, 0, 6), HorizontalAlignment = HorizontalAlignment.Left });
-            body.Children.Add(new TextBlock { Text = k.Name, FontWeight = FontWeights.SemiBold });
-            body.Children.Add(new TextBlock { Text = k.Desc, Style = (Style)FindResource("DimText"), TextWrapping = TextWrapping.Wrap, FontSize = 11.5, Margin = new Thickness(0, 2, 0, 0) });
+            body.Children.Add(new TextBlock { Text = k.Icon, FontFamily = (FontFamily)FindResource("IconFont"), LineHeight = double.NaN, FontSize = 20, Foreground = (Brush)FindResource("Accent2"), Margin = new Thickness(0, 0, 0, 6), HorizontalAlignment = HorizontalAlignment.Left });
+            body.Children.Add(new TextBlock { Text = k.Name, FontWeight = FontWeights.Medium });
+            body.Children.Add(new TextBlock { Text = k.Desc, Style = (Style)FindResource("DimText"), TextWrapping = TextWrapping.Wrap, FontSize = 13, Margin = new Thickness(0, 2, 0, 0) });
             var b = new Button { Style = (Style)FindResource("Btn"), Content = body, Margin = new Thickness(0, 0, 8, 8), Padding = new Thickness(12, 10, 12, 10), HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Top };
             var id = k.Id;
             b.Click += (_, _) =>
@@ -114,12 +114,12 @@ public partial class ControlPanel
             d.Children.Add(sw);
             var dot = new Ellipse { Width = 10, Height = 10, Fill = OverlayWindow.B(w.Accent), Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center };
             d.Children.Add(dot);
-            var icon = new TextBlock { Text = k.Icon, FontFamily = (FontFamily)FindResource("IconFont"), FontSize = 15, Margin = new Thickness(0, 1, 10, 0), VerticalAlignment = VerticalAlignment.Center };
+            var icon = new TextBlock { Text = k.Icon, FontFamily = (FontFamily)FindResource("IconFont"), LineHeight = double.NaN, FontSize = 15, Margin = new Thickness(0, 1, 10, 0), VerticalAlignment = VerticalAlignment.Center };
             d.Children.Add(icon);
             var name = new TextBlock { VerticalAlignment = VerticalAlignment.Center };
-            name.Inlines.Add(new System.Windows.Documents.Run($"{n}. {k.Name}") { FontWeight = FontWeights.SemiBold });
+            name.Inlines.Add(new System.Windows.Documents.Run($"{n}. {k.Name}") { FontWeight = FontWeights.Medium });
             string style = WidgetKinds.Styles.FirstOrDefault(s => s.Id == w.Style).Name ?? w.Style;
-            name.Inlines.Add(new System.Windows.Documents.Run($"   ·  {style}  ·  {w.Scale * 100:0}%" + (w.Locked ? "  ·  🔒" : "") + (w.Enabled ? "" : Tr("  ·  مخفي"))) { Foreground = (Brush)FindResource("Dim") });
+            name.Inlines.Add(new System.Windows.Documents.Run($"   ·  {style}  ·  {w.Scale * 100:0}%" + (w.Locked ? "  ·  " + Tr("مقفول") : "") + (w.Enabled ? "" : Tr("  ·  مخفي"))) { Foreground = (Brush)FindResource("Dim") });
             d.Children.Add(name);
             row.Child = d;
             var id = w.Id;
@@ -208,7 +208,7 @@ public partial class ControlPanel
                 c.Items = new(WidgetKinds.Get(id).DefaultItems);
                 WidgetEdited(true);
             });
-            kinds.Children.Add(new Border { Background = (Brush)FindResource("Card2"), CornerRadius = (CornerRadius)FindResource("RoundGroup"), Margin = new Thickness(2), Child = rb });
+            kinds.Children.Add(rb);
         }
         WidgetEditor.Children.Add(kinds);
 
@@ -227,7 +227,7 @@ public partial class ControlPanel
                 else if (sid != "Light" && wasLight) { c.TextColor = "#ECEEF2"; c.Background = "#0F1115"; c.Opacity = 0.72; }
                 WidgetEdited(true);
             });
-            styles.Children.Add(new Border { Background = (Brush)FindResource("Card2"), CornerRadius = (CornerRadius)FindResource("RoundGroup"), Margin = new Thickness(2), Child = rb });
+            styles.Children.Add(rb);
         }
         WidgetEditor.Children.Add(styles);
 
@@ -269,7 +269,7 @@ public partial class ControlPanel
             var f = family;
             var rb = SegButton(name, "wfont", c.Font == f, () => { c.Font = f; WidgetEdited(); });
             rb.FontFamily = new FontFamily(f + ", Segoe UI");
-            fonts.Children.Add(new Border { Background = (Brush)FindResource("Card2"), CornerRadius = (CornerRadius)FindResource("RoundGroup"), Margin = new Thickness(2), Child = rb });
+            fonts.Children.Add(rb);
         }
         WidgetEditor.Children.Add(fonts);
 
@@ -378,7 +378,7 @@ public partial class ControlPanel
     Button IconButton(string glyph, string text, Action click, bool danger = false)
     {
         var content = new StackPanel { Orientation = Orientation.Horizontal };
-        content.Children.Add(new TextBlock { Text = glyph, FontFamily = (FontFamily)FindResource("IconFont"), Margin = new Thickness(0, 1, 6, 0) });
+        content.Children.Add(new TextBlock { Text = glyph, FontFamily = (FontFamily)FindResource("IconFont"), LineHeight = double.NaN, Margin = new Thickness(0, 1, 6, 0) });
         content.Children.Add(new TextBlock { Text = text });
         var b = new Button { Style = (Style)FindResource(danger ? "DangerBtn" : "Btn"), Content = content, Margin = new Thickness(6, 0, 0, 0), Padding = new Thickness(10, 5, 10, 5) };
         b.Click += (_, _) => click();

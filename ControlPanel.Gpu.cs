@@ -39,7 +39,7 @@ public partial class ControlPanel
     {
         var g = _host.Gpu;
         var need = Drivers.Missing.FirstOrDefault(x => x.Site.Contains("nvidia.com"));
-        return Fixable(need != null ? "⚠ " + need.Text : Abilities.NoCard(_host.Hw.GpuName, g.Available, g.CanAny) ?? "", need?.Site);
+        return Fixable(need != null ? need.Text : Abilities.NoCard(_host.Hw.GpuName, g.Available, g.CanAny) ?? "", need?.Site);
     }
 
     /// <summary>A line of text, with the button that opens what it's missing.</summary>
@@ -74,7 +74,6 @@ public partial class ControlPanel
         // Warnings (another tuning app, no admin rights)
         _gpuWarn = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = (Brush)FindResource("Warn") };
         _gpuWarnCard = Card(_gpuWarn);
-        _gpuWarnCard.BorderBrush = OverlayWindow.B("#66FBBF24");
         GpuPage.Children.Add(_gpuWarnCard);
 
         // Live readings
@@ -83,16 +82,16 @@ public partial class ControlPanel
         var tiles = new UniformGrid { Columns = 5 };
         foreach (var label in new[] { Tr("تردد الكرت"), Tr("تردد الذاكرة"), Tr("الاستهلاك"), Tr("الحرارة"), Tr("المراوح") })
         {
-            var val = new TextBlock { FontSize = 16, FontWeight = FontWeights.SemiBold, FlowDirection = FlowDirection.LeftToRight, HorizontalAlignment = NumSide };
-            var box = new StackPanel();
+            var val = new TextBlock { FontSize = 22, FlowDirection = FlowDirection.LeftToRight, HorizontalAlignment = NumSide };
+            var box = new StackPanel { Margin = new Thickness(0, 0, 12, 0) };
             box.Children.Add(new TextBlock { Text = label, Style = (Style)FindResource("DimText") });
             box.Children.Add(val);
-            tiles.Children.Add(new Border { Background = (Brush)FindResource("Card2"), CornerRadius = new CornerRadius(10), Padding = new Thickness(12, 8, 12, 10), Margin = new Thickness(0, 0, 8, 0), Child = box });
+            tiles.Children.Add(box);
             _gpuTiles.Add(val);
         }
         live.Children.Add(tiles);
         var nowRow = new DockPanel { Margin = new Thickness(0, 12, 0, 0) };
-        var nowLabel = new TextBlock { Text = Tr("على الكرت هلق:"), Style = (Style)FindResource("DimText"), Margin = new Thickness(0, 3, 8, 0) };
+        var nowLabel = new TextBlock { Text = Tr("على الكرت هلق:"), Style = (Style)FindResource("DimText"), Margin = new Thickness(0, 0, 12, 0) };
         DockPanel.SetDock(nowLabel, Dock.Left);
         nowRow.Children.Add(nowLabel);
         _gpuNow = new WrapPanel();
@@ -103,13 +102,13 @@ public partial class ControlPanel
         // Profiles
         var prof = new StackPanel();
         prof.Children.Add(H2(Tr("البروفايلات")));
-        var segs = new UniformGrid { Columns = 3, Width = 420, HorizontalAlignment = HorizontalAlignment.Left };
+        var segs = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Left };
         for (int i = 0; i < S.GpuProfiles.Count; i++)
         {
             int idx = i;
-            string name = Tr(S.GpuProfiles[i].Name) + (S.GpuActive == i ? "  ●" : "");
+            string name = Tr(S.GpuProfiles[i].Name);
             var rb = SegButton(name, "gprof", S.GpuSelected == i, () => { S.GpuSelected = idx; S.Save(); BuildGpu(); });
-            segs.Children.Add(new Border { Background = (Brush)FindResource("Card2"), CornerRadius = (CornerRadius)FindResource("RoundGroup"), Margin = new Thickness(2), Child = rb });
+            segs.Children.Add(rb);
         }
         prof.Children.Add(segs);
         var btns = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 12, 0, 0) };
@@ -155,12 +154,12 @@ public partial class ControlPanel
 
         // Fans
         ed.Children.Add(H2(Tr("المراوح"), 16));
-        var fanSegs = new UniformGrid { Columns = 3, Width = 420, HorizontalAlignment = HorizontalAlignment.Left };
+        var fanSegs = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Left };
         foreach (var (id, name) in new[] { ("Auto", Tr("تلقائي (الكرت)")), ("Fixed", Tr("سرعة ثابتة")), ("Curve", Tr("منحنى")) })
         {
             var mode = id;
             var rb = SegButton(name, "gfan", p.FanMode == mode, () => { p.FanMode = mode; S.Save(); FansLive(p); BuildGpu(); });
-            fanSegs.Children.Add(new Border { Background = (Brush)FindResource("Card2"), CornerRadius = (CornerRadius)FindResource("RoundGroup"), Margin = new Thickness(2), Child = rb });
+            fanSegs.Children.Add(rb);
         }
         if (g.Fans > 0) ed.Children.Add(fanSegs);
         if (g.Fans == 0)
@@ -191,12 +190,12 @@ public partial class ControlPanel
         atStart.Click += (_, _) => { S.GpuApplyAtStart = atStart.IsChecked == true; S.Save(); };
         auto.Children.Add(atStart);
         auto.Children.Add(new TextBlock { Text = Tr("وقت اللعب حوّل لـ:"), Margin = new Thickness(0, 12, 0, 6) });
-        var gameSegs = new UniformGrid { Columns = 4, Width = 520, HorizontalAlignment = HorizontalAlignment.Left };
+        var gameSegs = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Left };
         for (int i = -1; i < S.GpuProfiles.Count; i++)
         {
             int idx = i;
             var rb = SegButton(i < 0 ? Tr("ما في") : Tr(S.GpuProfiles[i].Name), "ggame", S.GpuGameProfile == i, () => { S.GpuGameProfile = idx; S.Save(); });
-            gameSegs.Children.Add(new Border { Background = (Brush)FindResource("Card2"), CornerRadius = (CornerRadius)FindResource("RoundGroup"), Margin = new Thickness(2), Child = rb });
+            gameSegs.Children.Add(rb);
         }
         auto.Children.Add(gameSegs);
         auto.Children.Add(new TextBlock
@@ -225,7 +224,7 @@ public partial class ControlPanel
         {
             int mins = m;
             var rb = SegButton(Tf($"{m} دقيقة"), "stressdur", _stressMinutes == m, () => _stressMinutes = mins);
-            row.Children.Add(new Border { Background = (Brush)FindResource("Card2"), CornerRadius = (CornerRadius)FindResource("RoundGroup"), Margin = new Thickness(2), Child = rb, Width = 90 });
+            row.Children.Add(rb);
         }
         var cpu = new CheckBox { Style = (Style)FindResource("Switch"), Content = Tr("ومعه المعالج (كل الأنوية)"), IsChecked = _stressCpu, Margin = new Thickness(16, 4, 0, 0), VerticalAlignment = VerticalAlignment.Center };
         cpu.Click += (_, _) => _stressCpu = cpu.IsChecked == true;
@@ -236,7 +235,7 @@ public partial class ControlPanel
         {
             bool h = heavy;
             var rb = SegButton(name, "stresskind", _stressHeavy == h, () => _stressHeavy = h);
-            kind.Children.Add(new Border { Background = (Brush)FindResource("Card2"), CornerRadius = (CornerRadius)FindResource("RoundGroup"), Margin = new Thickness(2), Child = rb, Width = h ? 184 : 90 });
+            kind.Children.Add(rb);
         }
         kind.Children.Add(new TextBlock { Text = Tr("التقيل بيسحب واط أكتر وبيفحص أوفركلوك الذاكرة كمان"), Style = (Style)FindResource("DimText"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) });
         st.Children.Add(kind);
@@ -288,9 +287,9 @@ public partial class ControlPanel
         if (!g.CanAny || _gpuTiles.Count < 5) return;
         var warn = new List<string>();
         if (GpuTuner.AfterburnerRunning())
-            warn.Add(Tr("⚠ MSI Afterburner شغّال، وهو كمان بيتحكم بالكرت والمراوح. سكّره (ومن إعداداته شيل تشغيله مع ويندوز) قبل ما تطبّق من هون، وإلا رح يتعاركوا."));
+            warn.Add(Tr("MSI Afterburner شغّال، وهو كمان بيتحكم بالكرت والمراوح. سكّره (ومن إعداداته شيل تشغيله مع ويندوز) قبل ما تطبّق من هون، وإلا رح يتعاركوا."));
         if (!IsAdmin())
-            warn.Add(Tr("⚠ البرنامج مو شغّال كأدمن، فما بيقدر يغيّر شي بالكرت (بيقرأ بس)."));
+            warn.Add(Tr("البرنامج مو شغّال كأدمن، فما بيقدر يغيّر شي بالكرت (بيقرأ بس)."));
         if (_gpuWarn != null && _gpuWarnCard != null)
         {
             _gpuWarn.Text = string.Join("\n", warn);
@@ -310,8 +309,9 @@ public partial class ControlPanel
             {
                 var sp = new StackPanel { Orientation = Orientation.Horizontal };
                 sp.Children.Add(new TextBlock { Text = label, Style = (Style)FindResource("DimText"), Margin = new Thickness(0, 0, 6, 0) });
-                sp.Children.Add(new TextBlock { Text = value, FlowDirection = ltr ? FlowDirection.LeftToRight : Dir });
-                _gpuNow.Children.Add(new Border { Background = (Brush)FindResource("Card2"), CornerRadius = new CornerRadius(7), Padding = new Thickness(8, 3, 8, 4), Margin = new Thickness(0, 0, 6, 6), Child = sp });
+                sp.Children.Add(new TextBlock { Text = value, FontSize = 13, FlowDirection = ltr ? FlowDirection.LeftToRight : Dir });
+                sp.Margin = new Thickness(0, 0, 20, 4);
+                _gpuNow.Children.Add(sp);
             }
             Chip(Tr("تردد الكرت"), GpuTuner.Signed(st.CoreOffset) + " MHz");
             Chip(Tr("الذاكرة"), GpuTuner.Signed(st.MemOffset) + " MHz");
@@ -342,7 +342,7 @@ public partial class ControlPanel
     void FansLive(GpuProfile p)
     {
         if (S.GpuActive < 0 || S.GpuProfiles[S.GpuActive] != p) return;
-        if (GpuTuner.AfterburnerRunning()) { _gpuReport = Tr("✗ سكّر MSI Afterburner أول."); return; }
+        if (GpuTuner.AfterburnerRunning()) { _gpuReport = Tr("سكّر MSI Afterburner أول."); return; }
         _gpuReport = _host.Gpu.ApplyFans(p);
         if (_gpuResult != null) { _gpuResult.Text = _gpuReport; _gpuResult.Visibility = Visibility.Visible; }
     }
@@ -351,7 +351,7 @@ public partial class ControlPanel
     {
         var p = new StackPanel { Margin = new Thickness(0, 0, 28, 14) };
         var d = new DockPanel();
-        var val = new TextBlock { Text = fmt(value), Foreground = (Brush)FindResource("Text"), FontWeight = FontWeights.SemiBold, FlowDirection = FlowDirection.LeftToRight };
+        var val = new TextBlock { Text = fmt(value), Foreground = (Brush)FindResource("Text"), FontWeight = FontWeights.Medium, FlowDirection = FlowDirection.LeftToRight };
         DockPanel.SetDock(val, Dock.Right);
         d.Children.Add(val);
         d.Children.Add(new TextBlock { Text = label });
@@ -366,7 +366,7 @@ public partial class ControlPanel
         s.PreviewMouseLeftButtonUp += (_, _) => { S.Save(); done?.Invoke(); };
         s.LostKeyboardFocus += (_, _) => S.Save();
         p.Children.Add(s);
-        if (hint != null) p.Children.Add(new TextBlock { Text = hint, Style = (Style)FindResource("DimText"), FontSize = 11.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) });
+        if (hint != null) p.Children.Add(new TextBlock { Text = hint, Style = (Style)FindResource("DimText"), FontSize = 13, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) });
         return p;
     }
 }

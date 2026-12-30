@@ -113,7 +113,7 @@ public sealed class HardwareService : IDisposable
             if (_test == null && _driver && _cpuReader.OpenAgain()) ReopenCpu();
             try { ReadBoard(); } catch { }
             BoardSeen = true;
-            try { DriveBoardFans(cpu, gpu); } catch (Exception ex) { FanError = Tr("⚠ البورد رفضت القيمة: ") + ex.Message; }
+            try { DriveBoardFans(cpu, gpu); } catch (Exception ex) { FanError = Tr("البورد رفضت القيمة: ") + ex.Message; }
             Thread.Sleep(1000);
         }
         try { lock (_fanLock) { ReleaseFans(); FanGuard.Keep(_sio); } } catch (Exception ex) { App.Note(ex); }
@@ -182,6 +182,24 @@ public sealed class HardwareService : IDisposable
             .FirstOrDefault();
     }
 
+    /// <summary>
+    /// The drives, for as long as <paramref name="read"/> takes. They're added to the library that's open already: a second one next
+    /// to it takes the first one's things along when it's closed, and from then on the processor couldn't be read any more (up to 3.7).
+    /// </summary>
+    public T? Drives<T>(Func<IEnumerable<IHardware>, T> read)
+    {
+        for (int i = 0; i < 200 && !Ready && !_stop; i++) Thread.Sleep(100);
+        if (_computer is not { } pc || _stop) return default;
+        lock (_drives)
+            try
+            {
+                pc.IsStorageEnabled = true;
+                return read(pc.Hardware.Where(h => h.HardwareType == HardwareType.Storage).ToList());
+            }
+            finally { try { pc.IsStorageEnabled = false; } catch (Exception ex) { App.Note(ex); } }
+    }
+    readonly object _drives = new();
+
     void Find()
     {
         _board = _computer!.Hardware.FirstOrDefault(h => h.HardwareType == HardwareType.Motherboard);
@@ -246,7 +264,7 @@ public sealed class HardwareService : IDisposable
             {
                 // Nothing is taken before the guard stands ready, and without one everything stays with the board.
                 if (_identKey != null && now < _identUntil) _identUntil = _identUntil.AddSeconds(1);
-                if (FanGuard.Missing) { _identKey = null; FanError = Tr("⚠ الحارس يلي بيرجّع المراوح للبيوس إذا وقع البرنامج ما اشتغل، فتركت المراوح للبورد."); }
+                if (FanGuard.Missing) { _identKey = null; FanError = Tr("الحارس يلي بيرجّع المراوح للبيوس إذا وقع البرنامج ما اشتغل، فتركت المراوح للبورد."); }
                 drive = !FanGuard.Missing && _headers.Any(Ours);
             }
             foreach (var x in _headers)
@@ -285,7 +303,7 @@ public sealed class HardwareService : IDisposable
                     _fanSet[key] = (target, now);
                     FanError = null;
                 }
-                catch (Exception ex) { FanError = Tr("⚠ البورد رفضت القيمة: ") + ex.Message; }
+                catch (Exception ex) { FanError = Tr("البورد رفضت القيمة: ") + ex.Message; }
             }
             string held = string.Concat(_headers.Select(x => Ours(x) ? '1' : '0'));
             if (held != _kept) { FanGuard.Keep(_sio); _kept = held; }

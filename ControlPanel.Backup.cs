@@ -45,7 +45,7 @@ public partial class ControlPanel
             Say(Tr("عم احفظ…"));
             await _host.BackupTo(dlg.FileName);
             string where = Path.GetPathRoot(dlg.FileName) ?? "", windows = Path.GetPathRoot(Environment.SystemDirectory) ?? "";
-            Say(Tf($"✓ انحفظت ({new FileInfo(dlg.FileName).Length / 1048576.0:0.0} MB): {dlg.FileName}")
+            Say(Tf($"انحفظت ({new FileInfo(dlg.FileName).Length / 1048576.0:0.0} MB): {dlg.FileName}")
                 + (where.Equals(windows, StringComparison.OrdinalIgnoreCase) ? Tr("\nهي على نفس قرص ويندوز: انسخها على فلاشة أو قرص تاني قبل ما تفرمت.") : ""));
         });
 

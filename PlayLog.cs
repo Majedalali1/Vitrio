@@ -149,8 +149,8 @@ public sealed class PlayLog
             {
                 B(Tr("آخر ساعة"), now.AddHours(-1)),
                 B(Tr("اليوم"), now.Date),
-                B(Tr("آخر 7 أيام"), now.AddDays(-7)),
-                B(Tr("آخر 30 يوم"), now.AddDays(-30)),
+                B(Tr("آخر 7 أيام"), now.Date.AddDays(-6)),
+                B(Tr("آخر 30 يوم"), now.Date.AddDays(-29)),
                 B(Tr("آخر سنة"), now.AddYears(-1)),
                 B(Tr("من أول التثبيت"), DateTime.MinValue),
             };

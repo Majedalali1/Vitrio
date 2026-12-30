@@ -122,6 +122,12 @@ public partial class App
                 {
                     p.ShowPage(page);
                     await Task.Delay(700);
+                    if (!_settings.Glass) // nothing shows through: it can paint itself, with the screen off too
+                    {
+                        SaveWindowPng(p, Path.Combine(dir, $"{page}-{look}.png"));
+                        log.Add($"{look} {page}: painted");
+                        continue;
+                    }
                     var shot = await WindowShot(gpu, p);
                     log.Add($"{look} {page}: {(shot == null ? "no picture" : OneColour(shot) > .5 ? "empty, is the screen asleep?" : "ok")}");
                     if (shot != null) SaveShot(shot, Path.Combine(dir, $"{page}-{look}.png"));

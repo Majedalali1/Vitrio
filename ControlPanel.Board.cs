@@ -63,7 +63,7 @@ public partial class ControlPanel
         var top = new StackPanel();
         var master = new CheckBox { Style = (Style)FindResource("Switch"), IsChecked = S.BoardFanControl };
         var ml = new StackPanel();
-        ml.Children.Add(new TextBlock { Text = Tr("خلّي Vitrio يتحكّم بمراوح البورد"), FontWeight = FontWeights.SemiBold });
+        ml.Children.Add(new TextBlock { Text = Tr("خلّي Vitrio يتحكّم بمراوح البورد"), FontWeight = FontWeights.Medium });
         ml.Children.Add(new TextBlock { Text = Tr("طفّيه وكل المراوح بترجع للبيوس متل ما كانت. ولما يتسكّر البرنامج، أو حتى إذا وقع أو علّق، كمان بيرجعوا للبيوس."), Style = (Style)FindResource("DimText"), TextWrapping = TextWrapping.Wrap });
         master.Content = ml;
         master.Click += (_, _) => { S.BoardFanControl = master.IsChecked == true; BoardChanged(); };
@@ -98,7 +98,7 @@ public partial class ControlPanel
             if (pump && cfg.Floor < HardwareService.PumpFloor) { PumpDefaults(cfg); BoardChanged(); }
             var box = new StackPanel();
             var head = new DockPanel();
-            var live = new TextBlock { FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
+            var live = new TextBlock { FontWeight = FontWeights.Medium, VerticalAlignment = VerticalAlignment.Center };
             DockPanel.SetDock(live, Dock.Right);
             head.Children.Add(live);
             if (!pump)
@@ -117,16 +117,16 @@ public partial class ControlPanel
             if (pump)
                 box.Children.Add(new TextBlock
                 {
-                    Text = Tf($"💧 هاد مضخة التبريد المائي ({f.Rpm:0} RPM). المضخة بتشتغل أسرع بكتير من الفانات وهاد طبيعي. ما بنخليها تنزل تحت {HardwareService.PumpFloor}%: إذا وقفت المعالج بيسخن بثواني."),
+                    Text = Tf($"هاد مضخة التبريد المائي ({f.Rpm:0} RPM). المضخة بتشتغل أسرع بكتير من الفانات وهاد طبيعي. ما بنخليها تنزل تحت {HardwareService.PumpFloor}%: إذا وقفت المعالج بيسخن بثواني."),
                     Style = (Style)FindResource("DimText"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0),
                 });
 
-            var modes = new UniformGrid { Columns = 3, Width = 420, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 10, 0, 0) };
+            var modes = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 10, 0, 0) };
             foreach (var (id, name) in new[] { ("Auto", Tr("البيوس (متل ما هو)")), ("Fixed", Tr("سرعة ثابتة")), ("Curve", Tr("منحنى")) })
             {
                 var mode = id;
                 var rb = SegButton(name, "bmode" + f.Key, cfg.Mode == mode, () => { cfg.Mode = mode; BoardChanged(); BuildBoard(); });
-                modes.Children.Add(new Border { Background = (Brush)FindResource("Card2"), CornerRadius = (CornerRadius)FindResource("RoundGroup"), Margin = new Thickness(2), Child = rb });
+                modes.Children.Add(rb);
             }
             box.Children.Add(modes);
 
@@ -147,7 +147,7 @@ public partial class ControlPanel
                     {
                         var s = id;
                         var rb = SegButton(name, "bsrc" + f.Key, cfg.Source == s, () => { cfg.Source = s; BoardChanged(); BuildBoard(); });
-                        src.Children.Add(new Border { Background = (Brush)FindResource("Card2"), CornerRadius = (CornerRadius)FindResource("RoundGroup"), Margin = new Thickness(2), Child = rb, Width = 90 });
+                        src.Children.Add(rb);
                     }
                     box.Children.Add(src);
                     box.Children.Add(CurveCanvas(cfg.Curve, cfg.Floor, BoardChanged, l => now = l));
@@ -183,9 +183,9 @@ public partial class ControlPanel
         // A header got a fan plugged in (or the pump got recognised): show it.
         if (fans.Count(x => x.Controllable && !IsEmptyHeader(x)) != _boardLive.Count && _boardCount > 0 && !_loading) { BuildBoard(); return; }
         var warn = new List<string>();
-        if (!IsAdmin() && _boardWhy == null) warn.Add(Tr("⚠ البرنامج مو شغّال كأدمن، فما بيقدر يغيّر سرعة المراوح."));
+        if (!IsAdmin() && _boardWhy == null) warn.Add(Tr("البرنامج مو شغّال كأدمن، فما بيقدر يغيّر سرعة المراوح."));
         if (AsusServiceState() is { State: "Running" })
-            warn.Add(Tr("⚠ خدمة مراوح ASUS (FAN XPERT / AI Suite) شغّالة، وهي كمان بتكتب على نفس المراوح، فممكن ترجّع إعداداتها فوق إعداداتك. وقّفها إذا بدك Vitrio يتحكّم."));
+            warn.Add(Tr("خدمة مراوح ASUS (FAN XPERT / AI Suite) شغّالة، وهي كمان بتكتب على نفس المراوح، فممكن ترجّع إعداداتها فوق إعداداتك. وقّفها إذا بدك Vitrio يتحكّم."));
         if (_host.BoardFanError is { } err && S.BoardFanControl) warn.Add(err);
         if (_boardWarn != null && _boardWarnCard != null)
         {
@@ -270,13 +270,13 @@ public partial class ControlPanel
         foreach (var pct in new[] { 0, 25, 50, 75, 100 })
         {
             c.Children.Add(new Line { X1 = CL, X2 = CL + CW, Y1 = Y(pct), Y2 = Y(pct), Stroke = stroke, StrokeThickness = 1 });
-            var t = new TextBlock { Text = pct + "%", Foreground = dim, FontSize = 11 };
+            var t = new TextBlock { Text = pct + "%", Foreground = dim, FontSize = 12 };
             Canvas.SetLeft(t, 0); Canvas.SetTop(t, Y(pct) - 8);
             c.Children.Add(t);
         }
         for (int i = 0; i < GpuProfile.CurveTemps.Length; i++)
         {
-            var t = new TextBlock { Text = GpuProfile.CurveTemps[i] + "°", Foreground = dim, FontSize = 11 };
+            var t = new TextBlock { Text = GpuProfile.CurveTemps[i] + "°", Foreground = dim, FontSize = 12 };
             Canvas.SetLeft(t, X(i) - 9); Canvas.SetTop(t, CT + CH + 5);
             c.Children.Add(t);
         }
@@ -307,7 +307,7 @@ public partial class ControlPanel
             var dot = new Ellipse { Width = 14, Height = 14, Fill = accent, Stroke = Brushes.White, StrokeThickness = 2, Cursor = Cursors.SizeNS };
             int idx = i;
             dot.MouseLeftButtonDown += (_, e) => { drag = idx; c.CaptureMouse(); e.Handled = true; };
-            var lab = new TextBlock { FontSize = 11, Foreground = (Brush)FindResource("Text"), IsHitTestVisible = false };
+            var lab = new TextBlock { FontSize = 12, Foreground = (Brush)FindResource("Text"), IsHitTestVisible = false };
             dots.Add(dot); labels.Add(lab);
             c.Children.Add(dot); c.Children.Add(lab);
         }

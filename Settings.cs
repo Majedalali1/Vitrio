@@ -84,10 +84,12 @@ public sealed class Settings
     public List<UserTheme> MyThemes { get; set; } = new();
     /// <summary>Unsaved colours that a theme was put over, to go back to.</summary>
     public UserTheme? ThemeUndo { get; set; }
-    /// <summary>1: has the colours of the new icon.</summary>
+    /// <summary>1: has the colours of 3.0. 2: has the look of 4.0, the game's picture behind and glass only when it's switched on.</summary>
     public int Look { get; set; }
+    /// <summary>The last game's picture behind the panel.</summary>
+    public bool GameBack { get; set; } = true;
     /// <summary>The panel in liquid glass, and how clear it is (0–1; it never gets too clear to read).</summary>
-    public bool Glass { get; set; } = true;
+    public bool Glass { get; set; }
     public double GlassClear { get; set; } = 0.6;
     /// <summary>The glass takes the colours of the windows behind the panel, not only the wallpaper's.</summary>
     public bool GlassWindows { get; set; } = true;
@@ -275,6 +277,14 @@ public sealed class Settings
             s.ThemeDark = new(); s.ThemeLight = new();
             s.Look = 1;
         }
+        else if (s.Look < 2)
+        {
+            // Colours chosen in 3.x stay on; a ready theme becomes today's one of that name. The glass is switched on by who wants it.
+            s.MyThemes = s.MyThemes.Select(Themes.FromBefore).ToList();
+            if (s.ThemeUndo != null) s.ThemeUndo = Themes.FromBefore(s.ThemeUndo);
+            if (s.ThemeDark.Count + s.ThemeLight.Count > 0) { var had = Themes.FromBefore(new() { Dark = s.ThemeDark, Light = s.ThemeLight }); (s.ThemeDark, s.ThemeLight) = (had.Dark, had.Light); }
+        }
+        if (s.Look < 2) { s.Glass = false; s.Look = 2; }
         // Until 3.1 the times were only for Daraa: those who had it there keep it, the rest choose their city.
         s.Prayer ??= new() { City = !s.FirstRun && TimeZoneInfo.Local.Id == "Syria Standard Time" ? PrayerCity.Daraa() : null };
         s.Prayer.Clean();

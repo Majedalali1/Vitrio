@@ -68,6 +68,15 @@ public sealed class GlassPicture
     public required BitmapSource Picture { get; init; }
     public required BitmapSource Through { get; init; }
 
+    /// <summary>Where it lies on the screen, in real points; null: on the whole screen the window is on.</summary>
+    public Func<Rect>? Place { get; set; }
+    internal Rect On(nint window)
+    {
+        if (Place != null) return Place();
+        var m = Native.MonitorRect(Native.MonitorFromWindow(window, Native.MONITOR_DEFAULTTONEAREST));
+        return new(m.Left, m.Top, Math.Max(1, m.Width), Math.Max(1, m.Height));
+    }
+
     Brush? _brush, _pane;
     WriteableBitmap? _windows;
     public Brush Brush => _brush ??= Keep(Picture);
@@ -167,17 +176,32 @@ public sealed class GlassPicture
     public static float Down(double low, double high, bool dark, double most = .33) => (float)(dark ? Math.Min(1, most / Math.Max(.02, high)) : Math.Min(1, .34 / Math.Max(.02, 1 - low)));
 
     /// <summary>The darkest and the lightest larger spots (0–1, coded like a colour) in a part of it; the whole picture is 0,0,1,1.</summary>
-    public (double Low, double High) Range(Rect part)
+    public (double Low, double High) Range(Rect part, int rare = 3)
     {
         int x0 = Math.Clamp((int)(part.X * _lw), 0, _lw - 1), x1 = Math.Clamp((int)Math.Ceiling(part.Right * _lw), x0 + 1, _lw);
         int y0 = Math.Clamp((int)(part.Y * _lh), 0, _lh - 1), y1 = Math.Clamp((int)Math.Ceiling(part.Bottom * _lh), y0 + 1, _lh);
         Span<int> many = stackalloc int[256];
         many.Clear();
         for (int y = y0; y < y1; y++) for (int x = x0; x < x1; x++) many[_light[y * _lw + x]]++;
-        int n = (x1 - x0) * (y1 - y0), few = n * 3 / 100, low = 0, high = 255;
+        int n = (x1 - x0) * (y1 - y0), few = n * rare / 100, low = 0, high = 255;
         for (int sum = many[0]; sum <= few && low < 255; sum += many[++low]) { }
         for (int sum = many[255]; sum <= few && high > 0; sum += many[--high]) { }
         return (low / 255.0, high / 255.0);
+    }
+
+    /// <summary>The same place by place, each about as large as a word: over all of a wide pane something small and glaring would count for nothing, and be right behind a word.</summary>
+    /// <param name="word">Its size as a part of the picture.</param>
+    public (double Low, double High) Worst(Rect part, Size word)
+    {
+        int across = Math.Clamp((int)Math.Ceiling(part.Width / word.Width), 1, 40), down = Math.Clamp((int)Math.Ceiling(part.Height / word.Height), 1, 60);
+        double w = part.Width / across, h = part.Height / down, low = 1, high = 0;
+        for (int y = 0; y < down; y++)
+            for (int x = 0; x < across; x++)
+            {
+                var (l, u) = Range(new Rect(part.X + x * w, part.Y + y * h, w, h), 12);
+                low = Math.Min(low, l); high = Math.Max(high, u);
+            }
+        return (low, high);
     }
 
     /// <summary>How much of what's behind a pane stays sharp.</summary>
@@ -505,7 +529,7 @@ public sealed class GlassLayer : FrameworkElement
 
     double Dpi => PresentationSource.FromVisual(this)?.CompositionTarget?.TransformToDevice.M11 ?? 1;
 
-    Rect _view;
+    Rect _view, _on;
     Point _from;
 
     /// <summary>The window moved or the page scrolled: the pieces on screen look through at another part of the picture.</summary>
@@ -515,12 +539,13 @@ public sealed class GlassLayer : FrameworkElement
         var (view, from) = (_view, _from);
         try
         {
-            var m = Native.MonitorRect(Native.MonitorFromWindow(src.Handle, Native.MONITOR_DEFAULTTONEAREST));
+            var m = _pic.On(src.Handle);
             _from = PointToScreen(new Point(0, 0));
-            double mw = Math.Max(1, m.Right - m.Left), mh = Math.Max(1, m.Bottom - m.Top), k = Dpi;
+            double mw = m.Width, mh = m.Height, k = Dpi;
             var see = win.TransformToVisual(this).TransformBounds(new Rect(0, 0, win.ActualWidth, win.ActualHeight));
             _view = see;
-            bool moved = _from != from || see != view;
+            bool moved = _from != from || see != view || _on != m;
+            _on = m;
             foreach (Piece p in _all)
             {
                 if (p.At.IsEmpty) continue;
@@ -535,7 +560,7 @@ public sealed class GlassLayer : FrameworkElement
                 }
                 p.Picture.Offset = new Vector((m.Left - _from.X) / k - p.Offset.X, (m.Top - _from.Y) / k - p.Offset.Y);
                 // Every piece only as dark (or as light) as what lies behind it right there asks for.
-                var (low, high) = _pic!.Range(new Rect(((_from.X - m.Left) / k + p.At.X) / screen.Width, ((_from.Y - m.Top) / k + p.At.Y) / screen.Height, p.At.Width / screen.Width, p.At.Height / screen.Height));
+                var (low, high) = _pic!.Worst(new Rect(((_from.X - m.Left) / k + p.At.X) / screen.Width, ((_from.Y - m.Top) / k + p.At.Y) / screen.Height, p.At.Width / screen.Width, p.At.Height / screen.Height), new Size(100 / screen.Width, 36 / screen.Height));
                 p.Effect_.TintBy(Glass.TintFor(p.Look.Tint, _text, App.IsDark ? high : low, p.Look.TintBy, _need));
                 p.Shown = true;
             }
@@ -584,10 +609,10 @@ public sealed class GlassBack : FrameworkElement
     protected override void OnRender(DrawingContext dc)
     {
         if (_pic == null || PresentationSource.FromVisual(this) is not HwndSource { Handle: not 0 } src) return;
-        var m = Native.MonitorRect(Native.MonitorFromWindow(src.Handle, Native.MONITOR_DEFAULTTONEAREST));
+        var m = _pic.On(src.Handle);
         double k = src.CompositionTarget?.TransformToDevice.M11 ?? 1;
         var at = PointToScreen(new Point(0, 0));
-        var all = new Rect((m.Left - at.X) / k, (m.Top - at.Y) / k, Math.Max(1, m.Right - m.Left) / k, Math.Max(1, m.Bottom - m.Top) / k);
+        var all = new Rect((m.Left - at.X) / k, (m.Top - at.Y) / k, m.Width / k, m.Height / k);
         dc.PushClip(new RectangleGeometry(new Rect(RenderSize)));
         // Moved there, not drawn there: such a brush always starts at 0,0, wherever the rectangle is.
         dc.PushTransform(new TranslateTransform(all.X, all.Y));

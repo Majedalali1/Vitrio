@@ -113,7 +113,7 @@ public sealed class RemoteTunnel : IDisposable
                 if (resp.IsSuccessStatusCode)
                 {
                     Verified = true;
-                    Status = Tf($"✅ شغّال: جرّبت الرابط من الإنترنت ووصل ({sw.Elapsed.TotalSeconds:0.0} ثانية)");
+                    Status = Tf($"شغّال: جرّبت الرابط من الإنترنت ووصل ({sw.Elapsed.TotalSeconds:0.0} ثانية)");
                     Log("status: " + Status);
                     Changed?.Invoke();
                     return;
@@ -126,7 +126,7 @@ public sealed class RemoteTunnel : IDisposable
         }
         if (!Verified && Connected)
         {
-            Status = Tr("⚠ الرابط ما فتح من الإنترنت. ممكن الـVPN أو مزوّد النت حاجب Cloudflare. التفاصيل بملف tunnel.log");
+            Status = Tr("الرابط ما فتح من الإنترنت. ممكن الـVPN أو مزوّد النت حاجب Cloudflare. التفاصيل بملف tunnel.log");
             Log("status: " + Status);
             Changed?.Invoke();
         }

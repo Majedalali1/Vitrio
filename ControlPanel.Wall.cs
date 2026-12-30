@@ -93,7 +93,7 @@ public partial class ControlPanel
         if (hint != null)
         {
             var sp = new StackPanel();
-            sp.Children.Add(new TextBlock { Text = text, FontWeight = FontWeights.SemiBold });
+            sp.Children.Add(new TextBlock { Text = text, FontWeight = FontWeights.Medium });
             sp.Children.Add(WallDim(hint));
             content = sp;
         }
@@ -141,25 +141,25 @@ public partial class ControlPanel
         top.Children.Add(new Border
         {
             CornerRadius = new CornerRadius(8), Background = picture == null ? (Brush)FindResource("Hover") : new ImageBrush(picture) { Stretch = Stretch.UniformToFill },
-            Child = picture == null ? new TextBlock { Text = "\uE8B9", FontFamily = (FontFamily)FindResource("IconFont"), FontSize = 26, Foreground = (Brush)FindResource("Dim"), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } : null,
+            Child = picture == null ? new TextBlock { Text = "\uE8B9", FontFamily = (FontFamily)FindResource("IconFont"), LineHeight = double.NaN, FontSize = 26, Foreground = (Brush)FindResource("Dim"), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } : null,
         });
         if (corner != null)
             top.Children.Add(new Border
             {
                 Background = new SolidColorBrush(Color.FromArgb(0xB8, 0, 0, 0)), CornerRadius = new CornerRadius(5), Padding = new Thickness(6, 2, 6, 2), Margin = new Thickness(6), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Bottom,
-                Child = new TextBlock { Text = corner, Foreground = Brushes.White, FontSize = 11, FontWeight = FontWeights.SemiBold },
+                Child = new TextBlock { Text = corner, Foreground = Brushes.White, FontSize = 12, FontWeight = FontWeights.Medium },
             });
         Button? drop = null;
         if (bin != null)
         {
-            drop = new Button { Style = (Style)FindResource("Btn"), Content = new TextBlock { Text = "\uE74D", FontFamily = (FontFamily)FindResource("IconFont"), FontSize = 13 }, ToolTip = Tr("احذف"), Padding = new Thickness(7, 5, 7, 5), Margin = new Thickness(5), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Opacity = 0 };
+            drop = new Button { Style = (Style)FindResource("Btn"), Content = new TextBlock { Text = "\uE74D", FontFamily = (FontFamily)FindResource("IconFont"), LineHeight = double.NaN, FontSize = 13 }, ToolTip = Tr("احذف"), Padding = new Thickness(7, 5, 7, 5), Margin = new Thickness(5), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Opacity = 0 };
             drop.Click += (_, _) => { bin.PlacementTarget = drop; bin.Placement = PlacementMode.Bottom; bin.IsOpen = true; };
             top.Children.Add(drop);
         }
         var sp = new StackPanel();
         sp.Children.Add(top);
-        sp.Children.Add(new TextBlock { Text = name, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(4, 7, 4, 0), ToolTip = name });
-        sp.Children.Add(new TextBlock { Text = small, Style = (Style)FindResource("DimText"), FontSize = 11.5, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(4, 1, 4, 4) });
+        sp.Children.Add(new TextBlock { Text = name, FontWeight = FontWeights.Medium, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(4, 7, 4, 0), ToolTip = name });
+        sp.Children.Add(new TextBlock { Text = small, Style = (Style)FindResource("DimText"), FontSize = 13, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(4, 1, 4, 4) });
         var tile = new Border
         {
             Width = 181, Margin = new Thickness(0, 0, 10, 10), Padding = new Thickness(5), CornerRadius = new CornerRadius(12), Cursor = Cursors.Hand, Child = sp,
@@ -183,7 +183,7 @@ public partial class ControlPanel
             WallSave();
             BuildWall();
         }, 0));
-        _wallNow = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 12, 0, 0), FontWeight = FontWeights.SemiBold };
+        _wallNow = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 12, 0, 0), FontWeight = FontWeights.Medium };
         _wallNumbers = WallDim("", 3);
         box.Children.Add(_wallNow);
         box.Children.Add(_wallNumbers);
@@ -315,7 +315,7 @@ public partial class ControlPanel
         _wallBusy = true;
         string name = Scenes.Shown(i.Name);
         WallSay(Tf($"عم احذف «{name}»…"));
-        try { _wallSaid = await Walls.Delete(i) is { } error ? Tf($"انشالت من القائمة، بس الملف ما انحذف: {error}") : Tf($"✓ «{name}» راحت عسلة المحذوفات. إذا غيّرت رأيك، رجّعها من السلة."); }
+        try { _wallSaid = await Walls.Delete(i) is { } error ? Tf($"انشالت من القائمة، بس الملف ما انحذف: {error}") : Tf($"«{name}» راحت عسلة المحذوفات. إذا غيّرت رأيك، رجّعها من السلة."); }
         catch (Exception ex) { _wallSaid = Tr("ما زبط: ") + ex.Message; }
         finally { _wallBusy = false; }
         if (_wallSel == i.Id) _wallSel = null;
@@ -456,7 +456,7 @@ public partial class ControlPanel
     void WallDrawn(Panel box, List<WallPick> drawn)
     {
         _enginePicked.IntersectWith(drawn.Select(d => d.File));
-        box.Children.Add(new TextBlock { Text = Tf($"مو فيديو ({drawn.Count})"), FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 14, 0, 2) });
+        box.Children.Add(new TextBlock { Text = Tf($"مو فيديو ({drawn.Count})"), FontWeight = FontWeights.Medium, Margin = new Thickness(0, 14, 0, 2) });
         box.Children.Add(WallDim(Tr("هدول Wallpaper Engine بيرسمهن لحظة بلحظة. اختار اللي بدك ياهن، والبرنامج بيصوّر كل وحدة 32 ثانية وبيعملها فيديو بيعيد حاله، مع صوتها إذا فيها. بعدها ما بتحتاج Wallpaper Engine. اللي بيتحرك مع الماوس أو مع الموسيقى بيوقف عن هالشي، والساعة بتضل على وقت التصوير."), 0, 8));
         var row = new WrapPanel { Margin = new Thickness(0, 0, 0, 2) };
         var all = new List<(WallPick Pick, Border Tile)>();
@@ -516,7 +516,7 @@ public partial class ControlPanel
             if (Walls.InGame) break;
         }
         var t = new StringBuilder();
-        if (done > 0) t.Append(done == 1 ? Tf($"✓ «{last!.Name}» صارت عندك. كبسة عليها تحت بتحطها.") : Tf($"✓ صار عندك {done} جداد. كبسة على أي وحدة تحت بتحطها."));
+        if (done > 0) t.Append(done == 1 ? Tf($"«{last!.Name}» صارت عندك. كبسة عليها تحت بتحطها.") : Tf($"صار عندك {done} جداد. كبسة على أي وحدة تحت بتحطها."));
         else if (bad.Count == 0) t.Append(Tr("انلغت."));
         foreach (var b in bad.Take(4)) t.Append(t.Length > 0 ? "\n" : "").Append(b);
         if (bad.Count > 4) t.Append(Tf($"\nو{bad.Count - 4} غيرهم ما زبطوا."));
@@ -576,7 +576,7 @@ public partial class ControlPanel
         {
             var made = Walls.MadeBefore(s, w, h, _sceneFps);
             string size = Tf($"{Scenes.Size(s, w, h, _sceneFps) / 1e6:0} ميغا");
-            var tile = WallTile(ScenePicture(s), Tr(s.Name), _sceneNow == s.Id ? Tr("عم تنرسم…") : made != null ? Tr("✓ جاهزة عندك") : size, made != null && now == made.Made, Scenes.Kinds.First(k => k.Id == s.Kind).Name, () => _ = WallMake(s));
+            var tile = WallTile(ScenePicture(s), Tr(s.Name), _sceneNow == s.Id ? Tr("عم تنرسم…") : made != null ? Tr("جاهزة عندك") : size, made != null && now == made.Made, Scenes.Kinds.First(k => k.Id == s.Kind).Name, () => _ = WallMake(s));
             if (_wallBusy && _sceneNow != s.Id) tile.Opacity = 0.5;
             tiles.Children.Add(tile);
         }
@@ -655,7 +655,7 @@ public partial class ControlPanel
                 if (_sceneSay != null) _sceneSay.Text = Tf($"عم انقل {n} من {of}…");
                 if (_sceneBar != null) _sceneBar.Value = (n - 1 + p) / of;
             }), _wallStop.Token);
-            _sceneSaid = (moved > 0 ? Tf($"✓ انتقل {moved}. ") : "") + (error ?? "");
+            _sceneSaid = (moved > 0 ? Tf($"انتقل {moved}. ") : "") + (error ?? "");
         }
         catch (Exception ex) { _sceneSaid = Tr("ما زبط: ") + ex.Message; }
         finally { _wallBusy = false; _sceneNow = null; }
@@ -728,7 +728,7 @@ public partial class ControlPanel
             if (item == null) _sceneSaid = error ?? Tr("ما زبط.");
             else
             {
-                _sceneSaid = Tf($"✓ «{name}» صارت خلفيتك.");
+                _sceneSaid = Tf($"«{name}» صارت خلفيتك.");
                 _wallSel = item.Id;
                 Wl.Screens[key] = item.Id;
                 Wl.On = true;
@@ -827,7 +827,7 @@ public partial class ControlPanel
         try
         {
             var (copy, error) = await Walls.Lighter(i, fps, p => Dispatcher.BeginInvoke(() => WallSay(Tf($"عم اعمل النسخة… {p * 100:0}%"))), _wallStop.Token);
-            _wallSaid = copy == null ? error ?? Tr("ما زبط.") : Tf($"✓ جاهزة: «{Scenes.Shown(copy.Name)}». الأصل بمكانه، والنسخة بمكان حفظ الخلفيات.");
+            _wallSaid = copy == null ? error ?? Tr("ما زبط.") : Tf($"جاهزة: «{Scenes.Shown(copy.Name)}». الأصل بمكانه، والنسخة بمكان حفظ الخلفيات.");
             if (copy != null) _wallSel = copy.Id;
         }
         catch (Exception ex) { _wallSaid = Tr("ما زبط: ") + ex.Message; }
@@ -845,9 +845,9 @@ public partial class ControlPanel
         {
             bool small = Wl.Cards.FirstOrDefault(x => x.Name == c.Key)?.Integrated == true;
             string who = c.Key + (small ? Tr(" (المدمج)") : "");
-            return c.Value >= i.Need * 1.5 ? Tf($"✓ {who}: بيلحّقها براحته ({c.Value:0} إطار بالثانية، وهي بدها {i.Need:0}).")
-                : c.Value >= i.Need * 1.05 ? Tf($"✓ {who}: بيلحّقها، بس قريب من حدّه ({c.Value:0} من {i.Need:0}).")
-                : Tf($"✗ {who}: ما بيلحّقها ({c.Value:0} إطار، وهي بدها {i.Need:0}). بتطلع أبطأ من الأصل.");
+            return c.Value >= i.Need * 1.5 ? Tf($"{who}: بيلحّقها براحته ({c.Value:0} إطار بالثانية، وهي بدها {i.Need:0}).")
+                : c.Value >= i.Need * 1.05 ? Tf($"{who}: بيلحّقها، بس قريب من حدّه ({c.Value:0} من {i.Need:0}).")
+                : Tf($"{who}: ما بيلحّقها ({c.Value:0} إطار، وهي بدها {i.Need:0}). بتطلع أبطأ من الأصل.");
         }).ToList();
         if (i.Fps > hz * 1.05) lines.Add(Tf($"شاشتك {hz:0} هرتز، فبتشوف {hz:0} إطار من أصل {i.Fps:0}."));
         return string.Join("\n", lines);
@@ -883,7 +883,7 @@ public partial class ControlPanel
         foreach (var r in Wl.Rules.ToList())
         {
             var d = new WrapPanel { Margin = new Thickness(0, 0, 0, 8) };
-            d.Children.Add(new TextBlock { Text = r.App, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, Width = 150, TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = r.App });
+            d.Children.Add(new TextBlock { Text = r.App, FontWeight = FontWeights.Medium, VerticalAlignment = VerticalAlignment.Center, Width = 150, TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = r.App });
             string g = "wr" + Wl.Rules.IndexOf(r);
             d.Children.Add(WallSegs(g + "w", new[] { (false, Tr("لما يكون مفتوح")), (true, Tr("لما يكون قدامي")) }, r.Front, v => { r.Front = v; WallSave(); }));
             var what = WallSegs(g + "d", WallDos, r.Do, v => { r.Do = v; WallSave(); });

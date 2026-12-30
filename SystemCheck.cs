@@ -131,7 +131,7 @@ public static class SystemCheck
                     best = dm;
                 dm.dmSize = (short)Marshal.SizeOf<Native.DEVMODE>();
             }
-            string res = $"{cur.dmPelsWidth}×{cur.dmPelsHeight}";
+            string res = $"{cur.dmPelsWidth}\u200E×\u200E{cur.dmPelsHeight}";
             if (best.dmDisplayFrequency <= cur.dmDisplayFrequency)
             {
                 yield return new CheckResult { Level = CheckLevel.Ok, Title = Tf($"الشاشة على أعلى سرعة ({cur.dmDisplayFrequency}Hz)"), Detail = Tf($"{res} على {cur.dmDisplayFrequency}Hz.") };
@@ -149,7 +149,7 @@ public static class SystemCheck
                 {
                     mode.dmFields = Native.DM_DISPLAYFREQUENCY;
                     int rc = Native.ChangeDisplaySettingsEx(device, ref mode, IntPtr.Zero, Native.CDS_UPDATEREGISTRY, IntPtr.Zero);
-                    return rc == 0 ? Tf($"صارت الشاشة {target}Hz ✅") : Tr("ما زبط التغيير. غيّرها من إعدادات العرض ← العرض المتقدم.");
+                    return rc == 0 ? Tf($"صارت الشاشة {target}Hz") : Tr("ما زبط التغيير. غيّرها من إعدادات العرض ← العرض المتقدم.");
                 },
             };
         }
@@ -208,7 +208,7 @@ public static class SystemCheck
                 {
                     var rc = Run("powercfg", "/setactive SCHEME_MIN").Code;
                     if (rc != 0) rc = Run("powercfg", "/setactive SCHEME_BALANCED").Code;
-                    return rc == 0 ? Tr("تم ✅") : Tr("ما زبط، غيّرها من إعدادات الطاقة.");
+                    return rc == 0 ? Tr("تم") : Tr("ما زبط، غيّرها من إعدادات الطاقة.");
                 },
             };
         return new CheckResult { Level = CheckLevel.Ok, Title = Tr("خطة الطاقة مناسبة"), Detail = name.Length > 0 ? name : Tr("مش على توفير الطاقة.") };
@@ -226,7 +226,7 @@ public static class SystemCheck
     {
         using var k = root.CreateSubKey(path, true);
         k.SetValue(name, value, RegistryValueKind.DWord);
-        return Tr("تم ✅");
+        return Tr("تم");
     }
 
     static CheckResult CheckGameMode()
@@ -324,7 +324,7 @@ public static class SystemCheck
     {
         var full = DriveInfo.GetDrives()
             .Where(d => d.DriveType == DriveType.Fixed && d.IsReady && d.TotalSize > 0 && (double)d.AvailableFreeSpace / d.TotalSize < 0.10)
-            .Select(d => Tf($"{d.Name.TrimEnd('\\')} ({d.AvailableFreeSpace / 1073741824.0:0} GB فاضي)")).ToList();
+            .Select(d => Tf($"{d.Name.TrimEnd('\\') + (Lang.Rtl ? "\u200F" : "")} ({d.AvailableFreeSpace / 1073741824.0:0} GB فاضي)")).ToList();
         if (full.Count == 0) return new CheckResult { Level = CheckLevel.Ok, Title = Tr("في مساحة كافية"), Detail = Tr("كل الهاردات فيها أكتر من 10% فاضي.") };
         return new CheckResult
         {

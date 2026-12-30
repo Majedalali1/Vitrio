@@ -85,7 +85,7 @@ public partial class App
                             Is($"{look}: the right colour at {x:0%}, {y:0%}", At(a, x, y) is var c && (blue ? c.B > c.R + 25 : c.R > c.B + 25), c);
                     }
                     else Is($"{look}: a picture of the panel", false);
-                    // Something small and glaring in a dark window, under the sidebar
+                    // Something small and glaring in a dark window, under words
                     (page.Left, page.Width) = (60, 1300);
                     foreach (var (name, wide) in new[] { ("small", 90.0), ("wide", 330.0) })
                     foreach (var glare in new[] { "#2DE2B5", "#FFFFFF", "#FFE14A" })
@@ -95,9 +95,9 @@ public partial class App
                         if (await WindowShot(gpu, p) is not { } s) continue;
                         SaveShot(s, Path.Combine(dir, $"glare {name} {glare[1..]}.png"));
                         double worst = 99; Color where = default;
-                        for (double x = .80; x < .98; x += .004) foreach (double y in new[] { .245, .32, .383, .445, .507, .57, .65, .69 })
-                            if (At(s, Lang.Rtl ? x : 1 - x, y) is var c && Contrast(ControlPanel.GlassDim, c) is var r && r < worst && GlassPicture.Lum(c.R, c.G, c.B) < GlassPicture.Lum(ControlPanel.GlassDim.R, ControlPanel.GlassDim.G, ControlPanel.GlassDim.B)) (worst, where) = (r, c);
-                        Is($"{look}: the sidebar reads over something {name} and glaring, {glare}", worst >= 4, $"{worst:0.0} on {where}");
+                        for (double x = .72; x < .95; x += .004) foreach (double y in new[] { .046, .74, .78 }) // over and under the words of the bar and of the numbers
+                            if (At(s, Lang.Rtl ? x : 1 - x, y) is var c && Contrast(ControlPanel.GlassDim, c) is var r && r < worst) (worst, where) = (r, c);
+                        Is($"{look}: the bar and the numbers read over something {name} and glaring, {glare}", worst >= 4, $"{worst:0.0} on {where}");
                     }
                     (page.Left, page.Width) = (60, 900);
                     page.Content = spot;
@@ -202,7 +202,9 @@ public partial class App
                 src.RemoveHook(Hook);
                 Native.SetWindowPos(h, 0, at.Left, at.Top, 0, 0, Native.SWP_NOSIZE | Native.SWP_NOACTIVATE | 4);
 
-                // Scrolled on the home page
+                // Scrolled on a long page
+                p.ShowPage("assist");
+                await Task.Delay(700);
                 var scroll = p.PageScroll;
                 double far = scroll.ScrollableHeight;
                 var s0 = Stopwatch.StartNew();

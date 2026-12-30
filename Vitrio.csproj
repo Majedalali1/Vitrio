@@ -16,7 +16,7 @@
     <AssemblyName>Vitrio</AssemblyName>
     <AssemblyTitle>Vitrio</AssemblyTitle>
     <Product>Vitrio</Product>
-    <Version>3.7.0</Version>
+    <Version>3.8.0</Version>
     <ApplicationIcon>Assets/app.ico</ApplicationIcon>
   </PropertyGroup>
 
@@ -27,6 +27,7 @@
 
   <ItemGroup>
     <Resource Include="Assets/app.ico" />
+    <Resource Include="Assets\fonts\*.ttf"/>
     <Resource Include="Assets/icon-256.png" />
     <Resource Include="Assets/level-32.png" />
     <Resource Include="Assets/level-96.png" />

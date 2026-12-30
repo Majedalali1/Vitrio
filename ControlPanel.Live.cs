@@ -42,7 +42,7 @@ public partial class ControlPanel
         var show = new Grid { Width = wide, Height = wide * h / w, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 4, 0, 12), ClipToBounds = true };
         show.Children.Add(new Border { CornerRadius = new CornerRadius(10), Background = WallPicture(_livePic, 720) is { } p ? new ImageBrush(p) { Stretch = Stretch.UniformToFill } : (Brush)FindResource("Hover") });
         if (_livePlayer != null) show.Children.Add(_livePlayer);
-        _liveSay = new TextBlock { Text = _liveSaid, Foreground = Brushes.White, FontSize = 12, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap };
+        _liveSay = new TextBlock { Text = _liveSaid, Foreground = Brushes.White, FontSize = 13, FontWeight = FontWeights.Medium, TextWrapping = TextWrapping.Wrap };
         show.Children.Add(new Border { Background = new SolidColorBrush(Color.FromArgb(0xB8, 0, 0, 0)), CornerRadius = new CornerRadius(6), Padding = new Thickness(8, 3, 8, 3), Margin = new Thickness(8), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Bottom, Child = _liveSay });
         box.Children.Add(show);
         LiveSay(_liveSaid);

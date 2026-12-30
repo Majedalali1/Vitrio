@@ -34,20 +34,20 @@ public partial class ControlPanel
             return;
         }
 
-        var total = new TextBlock { FontSize = 15, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 8) };
+        var total = new TextBlock { FontSize = 15, FontWeight = FontWeights.Medium, Margin = new Thickness(0, 0, 0, 8) };
         void UpdateTotal() => total.Text = Tf($"المحدد: {SaveBackups.Size(_clean.Where(i => _cleanPicked.Contains(i.Id)).Sum(i => i.Size))} من {SaveBackups.Size(_clean.Sum(i => i.Size))}");
-        if (_clean.Count == 0) box.Children.Add(new TextBlock { Text = Tr("✓ نضيف، ما في شي يستاهل."), Style = (Style)FindResource("DimText") });
+        if (_clean.Count == 0) box.Children.Add(new TextBlock { Text = Tr("نضيف، ما في شي يستاهل."), Style = (Style)FindResource("DimText") });
         else box.Children.Add(total);
         foreach (var it in _clean)
         {
             var item = it;
             var cb = new CheckBox { Style = (Style)FindResource("Switch"), IsChecked = _cleanPicked.Contains(it.Id), Margin = new Thickness(0, 4, 0, 4) };
             var row = new DockPanel();
-            var size = new TextBlock { Text = SaveBackups.Size(it.Size), FontWeight = FontWeights.SemiBold, FlowDirection = FlowDirection.LeftToRight, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) };
+            var size = new TextBlock { Text = SaveBackups.Size(it.Size), FontWeight = FontWeights.Medium, FlowDirection = FlowDirection.LeftToRight, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) };
             DockPanel.SetDock(size, Dock.Right);
             row.Children.Add(size);
             var label = new StackPanel();
-            label.Children.Add(new TextBlock { Text = it.Name, FontWeight = FontWeights.SemiBold });
+            label.Children.Add(new TextBlock { Text = it.Name, FontWeight = FontWeights.Medium });
             var hint = new TextBlock { Text = it.Hint, Style = (Style)FindResource("DimText") };
             if (it.Id == "bin") hint.Foreground = (Brush)FindResource("Warn");
             label.Children.Add(hint);
@@ -73,7 +73,7 @@ public partial class ControlPanel
             go.Content = Tr("عم ينظّف…");
             Task.Run(() => Cleanup.Run(chosen)).ContinueWith(t => Dispatcher.Invoke(() =>
             {
-                _cleanReport = t.IsCompletedSuccessfully ? Tf($"✓ فضي {SaveBackups.Size(t.Result.Freed)}\n") + string.Join("\n", t.Result.Report) : Tr("✗ ما زبط: ") + t.Exception?.InnerException?.Message;
+                _cleanReport = t.IsCompletedSuccessfully ? Tf($"فضي {SaveBackups.Size(t.Result.Freed)}\n") + string.Join("\n", t.Result.Report) : Tr("ما زبط: ") + t.Exception?.InnerException?.Message;
                 BuildClean(true);
             }));
         };
