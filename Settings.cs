@@ -37,8 +37,6 @@ public sealed class Settings
     public bool ShowBattery { get; set; } = true;
     /// <summary>Warn once when a device's battery gets low.</summary>
     public bool BatteryAlert { get; set; } = true;
-    /// <summary>Lightning across the PC's lights (via OpenRGB) when Windows starts.</summary>
-    public bool WelcomeLight { get; set; } = true;
     /// <summary>Master switch for the desktop widgets.</summary>
     public bool ShowWidget { get; set; } = true;
     /// <summary>Position of the single 1.7 widget (moved into Widgets on first load).</summary>
@@ -88,6 +86,10 @@ public sealed class Settings
     public int Look { get; set; }
     /// <summary>The last game's picture behind the panel.</summary>
     public bool GameBack { get; set; } = true;
+    /// <summary>Another of the game's pictures on the home page every minute.</summary>
+    public bool GameBackTurn { get; set; } = true;
+    /// <summary>The game that always stays on the home page (LibraryGame.Key); null: the one played or installed last.</summary>
+    public string? HomeGame { get; set; }
     /// <summary>The panel in liquid glass, and how clear it is (0–1; it never gets too clear to read).</summary>
     public bool Glass { get; set; }
     public double GlassClear { get; set; } = 0.6;

@@ -243,6 +243,7 @@ public partial class ControlPanel
             FillHomeGame();
             if (!on) SetArt(null);
         });
+        Row(Tr("بدّل صورة اللعبة كل دقيقة"), Tr("بالرئيسية بس، ولألعاب Steam: صور اللعبة نفسها من المتجر، بدقة عالية. بتوقف لما تفتح لعبة."), S.GameBackTurn, on => S.GameBackTurn = on);
         Row(Tr("ليكويد غلاس"), Glass.Can ? Tr("القوائم والأقسام قطع زجاج شفاف، وبتاخد لون الثيم. بتشتغل بس وهالنافذة مفتوحة.") : Tr("كرت الشاشة هون ما بيرسم الزجاج، فالشكل العادي شغّال."), S.Glass, on => { S.Glass = on; S.Save(); _host.ReopenPanel(); }).IsEnabled = Glass.Can;
         if (!_glass) return;
         var row = new DockPanel { Margin = new Thickness(0, 12, 0, 0), MaxWidth = 420, HorizontalAlignment = HorizontalAlignment.Left };

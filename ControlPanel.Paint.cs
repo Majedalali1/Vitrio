@@ -91,6 +91,9 @@ public partial class ControlPanel
         _artFile = file;
         if (file == null) { SetArt(null); return; }
         _artLoading = true;
+        var m = Native.MonitorRect(Native.MonitorFromWindow(new System.Windows.Interop.WindowInteropHelper(this).Handle, Native.MONITOR_DEFAULTTONEAREST));
+        if (m.Width > 0) GameArt.Room = new(m.Width, m.Height);
+        Art.Fades = Moves;
         Task.Run(() => GameArt.Load(file)).ContinueWith(t => Dispatcher.BeginInvoke(() =>
         {
             if (_artFile != file) return;

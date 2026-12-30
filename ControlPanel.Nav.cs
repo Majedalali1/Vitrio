@@ -39,7 +39,6 @@ public partial class ControlPanel
         ("wall", Tr("الخلفيات خلفية متحركة لايف live wallpaper engine فيديو سطح المكتب gif 4k 8k")),
         ("widgets", Tr("الويدجت سطح المكتب ساعة widget")),
         ("alerts", Tr("التنبيهات الصلاة مواقيت اذان تنبيه مدينة موقع")),
-        ("light", Tr("الإضاءة rgb برق ترحيبية الوان البورد")),
         ("general", Tr("عام التحديث الوضع الليلي النهاري ثيم داكن فاتح ألوان الوان لون دائرة شكل البرنامج ثيمات جاهزة كود مشاركة نسخة احتياطية استرجاع فورمات backup اختصارات تشغيل مع ويندوز بلّغ بلاغ مشكلة خطأ عطل")),
         ("phone", Tr("شاشة الموبايل الجوال تلفون qr")),
     };
@@ -52,7 +51,7 @@ public partial class ControlPanel
             new NavSection("games", SecGames, new[] { new Sub("library", Tr("المكتبة"), NavLibrary), new Sub("sessions", Tr("الجلسات والتقرير"), NavSessions), new Sub("assist", Tr("المساعد"), NavAssist), new Sub("saves", Tr("نسخ الحفظ"), NavSaves), new Sub("boost", Tr("وضع اللعب"), NavBoost), new Sub("lab", Tr("مختبر الإعدادات"), NavLab) }),
             new NavSection("perf", SecPerf, new[] { new Sub("gpu", Tr("الكرت"), NavGpu), new Sub("board", Tr("مراوح الكيس والمضخة"), NavBoard), new Sub("health", Tr("صحة الجهاز"), NavHealth), new Sub("check", Tr("فحص الجهاز"), NavCheck) }),
             new NavSection("system", SecSystem, new[] { new Sub("apps", Tr("البرامج والذاكرة"), NavApps), new Sub("tools", Tr("برامج الإقلاع"), NavTools), new Sub("clean", Tr("التنظيف"), NavClean), new Sub("net", Tr("النت"), NavNet) }),
-            new NavSection("look", SecLook, new[] { new Sub("theme", Tr("شكل البرنامج"), NavTheme), new Sub("look", Tr("الـ HUD"), NavLook), new Sub("wall", Tr("الخلفيات"), NavWall), new Sub("widgets", Tr("الويدجت"), NavWidgets), new Sub("alerts", Tr("التنبيهات والصلاة"), NavAlerts), new Sub("light", Tr("الإضاءة"), NavLight) }),
+            new NavSection("look", SecLook, new[] { new Sub("theme", Tr("شكل البرنامج"), NavTheme), new Sub("look", Tr("الـ HUD"), NavLook), new Sub("wall", Tr("الخلفيات"), NavWall), new Sub("widgets", Tr("الويدجت"), NavWidgets), new Sub("alerts", Tr("التنبيهات والصلاة"), NavAlerts) }),
             new NavSection("settings", SecSettings, new[] { new Sub("general", Tr("عام"), NavGeneral), new Sub("phone", Tr("شاشة الموبايل"), NavPhone) }),
         };
         PreviewKeyDown += (_, e) =>
@@ -102,6 +101,7 @@ public partial class ControlPanel
             }
             PageScroll.ScrollToTop();
             ShowHead();
+            PageIn();
         }
         finally { _syncing = false; }
     }
@@ -186,7 +186,7 @@ public partial class ControlPanel
         UpdateThemeButton();
         BuildThemeSegs();
         BuildThemeColors();
-        _ = LoadGlass();
+        OpenWipe(LoadGlass());
     }
 
     void BuildThemeSegs()

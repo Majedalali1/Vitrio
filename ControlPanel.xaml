@@ -75,7 +75,6 @@
             <RadioButton x:Name="NavWall" GroupName="nav" Checked="Nav_Checked"/>
             <RadioButton x:Name="NavWidgets" GroupName="nav" Checked="Nav_Checked"/>
             <RadioButton x:Name="NavAlerts" GroupName="nav" Checked="Nav_Checked"/>
-            <RadioButton x:Name="NavLight" GroupName="nav" Checked="Nav_Checked"/>
             <RadioButton x:Name="NavGeneral" GroupName="nav" Checked="Nav_Checked"/>
             <RadioButton x:Name="NavPhone" GroupName="nav" Checked="Nav_Checked"/>
         </StackPanel>
@@ -97,13 +96,13 @@
                         <Border x:Name="SubTabBar" DockPanel.Dock="Bottom" BorderBrush="{DynamicResource Stroke}" BorderThickness="0,0,0,1">
                             <WrapPanel x:Name="SubTabs"/>
                         </Border>
-                        <StackPanel Margin="0,20,0,16">
+                        <StackPanel x:Name="HeadWords" Margin="0,20,0,16">
                             <TextBlock x:Name="PageTitle" Style="{StaticResource H1}"/>
                             <TextBlock x:Name="PageSub" TextWrapping="Wrap" MaxWidth="760" HorizontalAlignment="Left" Opacity="0.9" LineHeight="24" Margin="0,8,0,0"/>
                             <TextBlock x:Name="HwText" Visibility="Collapsed"/>
                         </StackPanel>
                     </DockPanel>
-                    <Grid Grid.Row="1" Margin="0,0,0,8" TextBlock.LineHeight="22">
+                    <Grid x:Name="PageBody" Grid.Row="1" Margin="0,0,0,8" TextBlock.LineHeight="22">
                         <!-- Home -->
                         <StackPanel x:Name="PageHome" Visibility="Collapsed">
                             <StackPanel x:Name="HomePage"/>
@@ -132,28 +131,6 @@
                                         </StackPanel>
                                     </DockPanel>
                                     <TextBlock Text="{g:Tr 'بعد تحديث تعريف الكرت أحياناً الألعاب بتصير تقطّع، والحل المعروف إنك تمسح هالكاش. الألعاب بتبنيه من جديد لحالها (أول كم دقيقة ممكن التحميل يكون أبطأ شوي). سكّر الألعاب قبل التنظيف.'}" Style="{StaticResource DimText}" Margin="0,10,0,0"/>
-                                </StackPanel>
-                            </Border>
-                        </StackPanel>
-
-                        <!-- Lighting -->
-                        <StackPanel x:Name="PageLight" Visibility="Collapsed">
-                            <Border Style="{StaticResource CardBox}">
-                                <StackPanel>
-                                    <DockPanel>
-                                        <Button x:Name="WelcomeTestButton" DockPanel.Dock="Right" Style="{StaticResource Primary}" Content="{g:Tr 'جرّب'}" Click="WelcomeTest_Click" VerticalAlignment="Top"/>
-                                        <StackPanel>
-                                            <TextBlock Text="{g:Tr 'إضاءة ترحيبية'}" Style="{StaticResource H2}" Margin="0,0,0,2"/>
-                                            <TextBlock x:Name="WelcomeStatus" Style="{StaticResource DimText}" TextWrapping="Wrap" Text="{g:Tr 'برق على المذربورد والرامات والتبريد والكرت لما يفتح ويندوز، وبعدين بيرجع الضو متل ما كان.'}"/>
-                                        </StackPanel>
-                                    </DockPanel>
-                                    <StackPanel x:Name="LightFound" Margin="0,10,0,0"/>
-                                    <CheckBox x:Name="WelcomeLightSwitch" Style="{StaticResource Switch}" Margin="0,10,0,0" Click="WelcomeLight_Click">
-                                        <StackPanel>
-                                            <TextBlock Text="{g:Tr 'شغّل البرق مع كل إقلاع'}" FontWeight="Medium"/>
-                                            <TextBlock Text="{g:Tr 'بيشتغل عن طريق OpenRGB (أو اللي جوّا L-Connect 3). فانات Lian Li بتضل على تأثير L-Connect.'}" Style="{StaticResource DimText}"/>
-                                        </StackPanel>
-                                    </CheckBox>
                                 </StackPanel>
                             </Border>
                         </StackPanel>

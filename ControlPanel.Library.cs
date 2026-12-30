@@ -212,8 +212,19 @@ public partial class ControlPanel
     }
 
     /// <summary>Another picture for a game, and back to the store's.</summary>
+    /// <summary>This game stays on the home page, whatever is played or installed later. Pressed again: not any more.</summary>
+    internal void KeepHome(LibraryGame g)
+    {
+        S.HomeGame = S.HomeGame == g.Key ? null : g.Key;
+        S.Save();
+        FillHomeGame();
+    }
+
     void PictureItems(ContextMenu menu, LibraryGame g)
     {
+        var keep = new MenuItem { Header = Tr("ثبّتها بالرئيسية"), IsChecked = S.HomeGame == g.Key };
+        keep.Click += (_, _) => { KeepHome(g); keep.IsChecked = S.HomeGame == g.Key; };
+        menu.Items.Add(keep);
         var pick = new MenuItem { Header = Tr("غيّر صورتها…") };
         pick.Click += (_, _) => PickPicture(g);
         menu.Items.Add(pick);

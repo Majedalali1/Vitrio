@@ -145,6 +145,7 @@ public partial class App
     {
         _settings.Theme = theme;
         _settings.Save();
+        if (IsDark != theme switch { "light" => false, "auto" => WindowsUsesDark(), _ => true }) _panel?.BeforeThemeTurns();
         ApplyTheme();
         _panel?.ThemeChanged();
     }
@@ -288,7 +289,7 @@ public partial class App
         await p.TestArt(null);
     }
 
-    static readonly string[] AllPages = { "home", "library", "sessions", "assist", "saves", "boost", "lab", "gpu", "board", "health", "check", "apps", "tools", "clean", "net", "theme", "look", "wall", "widgets", "alerts", "light", "general", "phone" };
+    static readonly string[] AllPages = { "home", "library", "sessions", "assist", "saves", "boost", "lab", "gpu", "board", "health", "check", "apps", "tools", "clean", "net", "theme", "look", "wall", "widgets", "alerts", "general", "phone" };
 
     /// <summary>
     /// Every page is opened in one set of colours, then the colours change under it: nothing on any page may still have one of
@@ -410,6 +411,7 @@ public partial class App
                 if (Hsv.To(h, s, v) != c) { Check("hsv there and back", false, Hex(c)); break; }
                 if (i == 3999) Check("hsv there and back", true);
             }
+            _settings.Glass = false; // whatever this PC has it on
             _panel = new ControlPanel(this) { Left = -4000, Top = 40, ShowActivated = false, WindowStartupLocation = WindowStartupLocation.Manual };
             _panel.Show();
             _panel.ShowPage("theme");

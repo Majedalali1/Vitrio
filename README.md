@@ -45,6 +45,13 @@
 - **الشكل:** طولي أو عرضي، ألوان قابلة للتعديل وثيمات جاهزة (نيون، أحمر غيمنغ، ماتريكس، ذهبي…).
 - بيكتشف اللعبة لحاله وبيطلع وقت تلعب بس (أو دايماً، أو مطفي).
 
+#### الجديد بنسخة 3.9
+- **حركات ناعمة**: الصفحات بتدخل من جهة التبويب، وبين الليلي والنهاري بيفتح اللون الجديد كدائرة من مكان الماوس.
+- **صور اللعبة بدقة عالية**: لألعاب Steam، صور الرئيسية صارت توصل لـ 4K وبتتبدل كل دقيقة، وبتوقف وإنت عم تلعب. وبتطفيها من «الشكل».
+- **ثبّت لعبتك**: اضغط «ثبّتها هون» تحت اسم اللعبة، أو كليك يمين عليها بالمكتبة، وبتضل هي بالرئيسية.
+- **تصليح تنزيلات Steam**: إذا فتحت البرنامج والتنزيل ماشي، كان يبلش العد من الصفر. هلق بيحسب يلي نزل قبله كمان، والوقت الباقي صار أقرب للصحيح.
+- **انشالت الإضاءة الترحيبية** (البرق) وصفحتها.
+
 #### الجديد بنسخة 3.8
 - **شكل جديد كامل**: صورة آخر لعبة لعبتها بتملي الصفحة الرئيسية، والأقسام صارت بشريط فوق، والأرقام المهمة تحت. وزر «العب» بيصير أبيض أو أسود حسب الصورة وراه.
 - **الثيمات بتلوّن كل شي**: قبل كانت تبين بس على حواف الأزرار، وهلق بتغيّر كل الصفحات فوراً.
@@ -229,6 +236,13 @@
 - **Looks:** vertical or horizontal layout, custom colors and presets.
 - Auto-detects games and shows only while you play (or always, or off).
 
+#### New in 3.9
+- **Smooth motion**: pages slide in from the side of their tab, and switching between dark and light opens the new colours as a circle from the mouse.
+- **Sharper game pictures**: for Steam games, the home page's pictures are now up to 4K and change every minute. They pause while you play, and you can switch this off in Look.
+- **Pin a game**: press "Pin here" under the game's name, or right-click it in the library, and it stays on the home page.
+- **Steam downloads fixed**: if you opened the program while a download was running, it counted from zero. It now includes what came down before, and the time left is closer to right.
+- **The welcome lightning is gone**, along with its page.
+
 #### New in 3.8
 - **A completely new look**: the picture of the game you played last fills the home page, the sections are in a bar at the top, and the numbers that matter are below. The Play button turns white or black to suit the picture behind it.
 - **Themes colour everything**: they used to show only on the edges of buttons. Now they change every page at once.
@@ -403,7 +417,7 @@ The exe lands in `publish/Vitrio.exe`. The setup is made from it with [Inno Setu
 
 ```bash
 python tools/setup-art.py publish/art
-ISCC /DVersion=3.8.0 tools\setup.iss
+ISCC /DVersion=3.9.0 tools\setup.iss
 ```
 
 For UI work without UAC (no CPU temps / FPS), build with `-p:NoAdmin=true`; `Vitrio.exe --shots <dir>` saves screenshots of the HUD and panels.

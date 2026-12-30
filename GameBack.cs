@@ -14,6 +14,9 @@ public sealed class GameArt
     int _h;
     byte[] _soft = Array.Empty<byte>();
 
+    /// <summary>The largest place it can have to fill: the screen, in its own dots.</summary>
+    public static Size Room = new(2560, 1440);
+
     static WeakReference<GameArt>? _last; // the panel is often opened again soon
     static string? _lastKey;
 
@@ -22,7 +25,7 @@ public sealed class GameArt
     {
         try
         {
-            string key = $"{file}|{System.IO.File.GetLastWriteTimeUtc(file).Ticks}|{Lang.Rtl}";
+            string key = $"{file}|{System.IO.File.GetLastWriteTimeUtc(file).Ticks}|{Lang.Rtl}|{Room}";
             lock (typeof(GameArt)) if (_lastKey == key && _last?.TryGetTarget(out var had) == true) return had;
             using var f = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
             var d = BitmapDecoder.Create(f, BitmapCreateOptions.IgnoreColorProfile | BitmapCreateOptions.DelayCreation, BitmapCacheOption.None);
@@ -34,7 +37,7 @@ public sealed class GameArt
             b.CacheOption = BitmapCacheOption.OnLoad;
             b.CreateOptions = BitmapCreateOptions.IgnoreColorProfile;
             b.StreamSource = f;
-            b.DecodePixelWidth = Math.Min(pw, 1920);
+            b.DecodePixelWidth = Math.Min(pw, (int)Math.Ceiling(pw * Math.Max(Room.Width / pw, Room.Height / ph))); // sharp on all of the screen, and no larger
             b.EndInit();
             b.Freeze();
             BitmapSource pic = pw < ph * 1.2 ? Beside(b) : b;
@@ -131,7 +134,8 @@ public sealed class GameBack : FrameworkElement
     /// <summary>All of the window; a strip behind a page's name; all of it and hardly shaded, for glass to lie on.</summary>
     public enum How { None, Home, Strip, Clear }
 
-    readonly DrawingVisual _v = new();
+    readonly DrawingVisual _v = new(), _was = new(); // the picture before lies on top while it fades
+    readonly System.Windows.Threading.DispatcherTimer _calm;
     GameArt? _art;
     How _how;
     double _tall, _reach = .55, _more;
@@ -144,11 +148,41 @@ public sealed class GameBack : FrameworkElement
         ClipToBounds = true;
         RenderOptions.SetBitmapScalingMode(_v, BitmapScalingMode.HighQuality);
         AddVisualChild(_v);
-        SizeChanged += (_, _) => Draw();
+        AddVisualChild(_was);
+        // While the window is being pulled larger, a 4K picture is only scaled quickly; properly once it stands still.
+        _calm = new(System.Windows.Threading.DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(180) };
+        _calm.Tick += (_, _) => { _calm.Stop(); RenderOptions.SetBitmapScalingMode(_v, BitmapScalingMode.HighQuality); };
+        SizeChanged += (_, _) =>
+        {
+            RenderOptions.SetBitmapScalingMode(_v, BitmapScalingMode.Linear);
+            _calm.Stop(); _calm.Start();
+            Forget();
+            Draw();
+        };
     }
 
-    protected override int VisualChildrenCount => 1;
-    protected override Visual GetVisualChild(int i) => _v;
+    protected override int VisualChildrenCount => 2;
+    protected override Visual GetVisualChild(int i) => i == 0 ? _v : _was;
+
+    /// <summary>The next change fades over instead of being there at once.</summary>
+    public bool Fades;
+    int _fade;
+
+    void Forget() { _fade++; using var dc = _was.RenderOpen(); }
+
+    void FadeFrom(int ms)
+    {
+        Forget();
+        if (_v.Drawing is not { } old) return;
+        int me = _fade;
+        var gone = new System.Windows.Media.Animation.DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(ms)) { EasingFunction = new System.Windows.Media.Animation.SineEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseInOut } };
+        gone.Completed += (_, _) => { if (_fade == me) Forget(); };
+        _was.Offset = _v.Offset;
+        using var dc = _was.RenderOpen();
+        dc.PushOpacity(1, gone.CreateClock());
+        dc.DrawDrawing(old.CloneCurrentValue());
+        dc.Pop();
+    }
 
     public GameArt? Art => _art;
     public How Now => _art == null ? How.None : _how;
@@ -157,7 +191,12 @@ public sealed class GameBack : FrameworkElement
     public void Show(GameArt? art, How how, double strip, Color bg)
     {
         if (_art == art && _how == how && Math.Abs(_tall - strip) < .5 && _bg == bg) return;
-        if (_art != art || _how != how) (_reach, _more) = (.55, 0);
+        if (_art != art || _how != how)
+        {
+            if (Fades && ActualWidth > 0) FadeFrom(_art != art && _art != null ? 1100 : 300); else Forget();
+            Fades = false;
+            (_reach, _more) = (.55, 0);
+        }
         (_art, _how, _tall, _bg) = (art, how, strip, bg);
         Draw();
     }

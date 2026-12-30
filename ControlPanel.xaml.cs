@@ -191,14 +191,12 @@ public partial class ControlPanel : Window
         PageHome.Visibility = NavHome.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         PageSaves.Visibility = NavSaves.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         PageClean.Visibility = NavClean.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
-        PageLight.Visibility = NavLight.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         PageAssist.Visibility = NavAssist.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         if (NavAssist.IsChecked == true) BuildAssist();
         if (NavHome.IsChecked == true) BuildHome();
         if (NavSaves.IsChecked == true) BuildSaves();
         if (NavClean.IsChecked == true) { BuildClean(); UpdateShaderInfo(); }
         if (NavBoard.IsChecked == true) BuildBoard();
-        if (NavLight.IsChecked == true) LookForLights();
         if (NavWall.IsChecked == true) BuildWall();
         if (NavWidgets.IsChecked == true) BuildWidgets();
         PageAlerts.Visibility = NavAlerts.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
@@ -231,7 +229,7 @@ public partial class ControlPanel : Window
         (page switch
         {
             "theme" => NavTheme, "look" => NavLook, "wall" => NavWall, "widgets" => NavWidgets, "gpu" => NavGpu, "library" => NavLibrary, "board" => NavBoard,
-            "home" => NavHome, "saves" => NavSaves, "clean" => NavClean, "light" => NavLight, "assist" => NavAssist, "alerts" => NavAlerts, "general" => NavGeneral,
+            "home" => NavHome, "saves" => NavSaves, "clean" => NavClean, "assist" => NavAssist, "alerts" => NavAlerts, "general" => NavGeneral,
             "boost" => NavBoost, "check" => NavCheck, "sessions" => NavSessions,
             "lab" => NavLab, "health" => NavHealth, "net" => NavNet, "tools" => NavTools, "phone" => NavPhone, "apps" => NavApps, _ => NavHome,
         }).IsChecked = true;
@@ -445,7 +443,6 @@ public partial class ControlPanel : Window
         ShowBattery.IsChecked = S.ShowBattery;
         ShowWidget.IsChecked = S.ShowWidget;
         BatteryAlertSwitch.IsChecked = S.BatteryAlert;
-        WelcomeLightSwitch.IsChecked = S.WelcomeLight;
         foreach (RadioButton rb in FpsWarnPanel.Children) rb.IsChecked = (int)rb.Tag == S.FpsWarn;
         foreach (RadioButton rb in PingWarnPanel.Children) rb.IsChecked = (int)rb.Tag == S.PingWarnMs;
         PingHostBox.Text = S.PingHost;
@@ -806,38 +803,6 @@ public partial class ControlPanel : Window
         sp.Children.Add(new TextBlock { Text = value, FontSize = 17, FontWeight = FontWeights.Medium, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 3, 0, 0), FlowDirection = UiExt.DirectionOf(value), HorizontalAlignment = HorizontalAlignment.Left });
         if (sub != null) sp.Children.Add(new TextBlock { Text = sub, FontSize = 13, Foreground = (Brush)FindResource("Dim"), TextWrapping = TextWrapping.Wrap, FlowDirection = UiExt.DirectionOf(sub), HorizontalAlignment = HorizontalAlignment.Left });
         return sp;
-    }
-
-    // ---------- Welcome lightning (Tools page) ----------
-
-    void WelcomeLight_Click(object sender, RoutedEventArgs e)
-    {
-        S.WelcomeLight = WelcomeLightSwitch.IsChecked == true;
-        _host.SettingsChanged(false);
-    }
-
-    /// <summary>Asked each time the page opens: is there anything here to light up?</summary>
-    async void LookForLights()
-    {
-        var (server, devices) = await Task.Run(TestLights ?? WelcomeLight.Look);
-        LightFound.Children.Clear();
-        LightFound.Children.Add(devices.Count > 0
-            ? Fixable(Tf($"بيقدر يتحكم بـ{devices.Count}: ") + string.Join(Tr("، "), devices.Distinct()), null)
-            : server || Drivers.Laptop ? Fixable(Tr("ما في إضاءة ARGB بيقدر يتحكم فيها على هالجهاز."), null)
-            : Fixable(Tr("OpenRGB مو شغّال. إذا عندك إضاءة ARGB نزّله، وإذا ما عندك ما في داعي."), Drivers.OpenRgb));
-        WelcomeTestButton.Visibility = devices.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        WelcomeLightSwitch.IsEnabled = devices.Count > 0 || !server || S.WelcomeLight; // OpenRGB may start later, with Windows
-    }
-
-    /// <summary>For --drivertest.</summary>
-    public static Func<(bool, List<string>)>? TestLights;
-
-    async void WelcomeTest_Click(object sender, RoutedEventArgs e)
-    {
-        WelcomeTestButton.IsEnabled = false;
-        WelcomeStatus.Text = Tr("تطلّع على الكيس…");
-        WelcomeStatus.Text = await Task.Run(() => WelcomeLight.Play(false));
-        WelcomeTestButton.IsEnabled = true;
     }
 
     // ---------- Device batteries (Health page) ----------

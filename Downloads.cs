@@ -285,6 +285,8 @@ public sealed class DownloadWatcher
         static readonly Regex Started = new(@"update started : download (\d+)/(\d+)", RegexOptions.Compiled);
         static readonly Regex Ts = new(@"^\[(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)\]", RegexOptions.Compiled);
 
+        static readonly Regex Rate = new(@"\] Current download rate: ([\d.]+) Mbps", RegexOptions.Compiled);
+
         public sealed record Dl(string Title, long Done, long? Total, string State, bool Downloading);
 
         string? _logPath;
@@ -295,6 +297,7 @@ public sealed class DownloadWatcher
         long _baseDone, _total, _bytesSince;
         string _state = "";
         bool _downloading;
+        DateTime _at, _rateAt; // the time of the last line read, and up to when the speeds are added up
         public string? JustFinished;
         readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> _names = new();
         readonly HashSet<string> _asked = new();
@@ -311,6 +314,7 @@ public sealed class DownloadWatcher
             }
             if (_app == null) return null;
             long done = Math.Min(_total > 0 ? _total : long.MaxValue, _baseDone + (_downloading ? _bytesSince : 0));
+            if (_downloading && done == _total) done = (long)(_total * .995); // it still comes in, so that wasn't all
             return new Dl(NameOf(_app), done, _total > 0 ? _total : null, _state, _downloading);
         }
 
@@ -323,7 +327,7 @@ public sealed class DownloadWatcher
             if (fs.Length < _pos) _pos = 0; // log rotated
             bool firstRead = !_readOnce;
             _readOnce = true;
-            if (firstRead) _pos = Math.Max(0, fs.Length - 512 * 1024); // starting up: only the recent part matters
+            if (firstRead) _pos = Math.Max(0, fs.Length - 8 * 1024 * 1024); // starting up: a large game may have begun yesterday
             if (fs.Length == _pos) return;
             fs.Seek(_pos, SeekOrigin.Begin);
             var bytes = new byte[fs.Length - _pos];
@@ -333,10 +337,23 @@ public sealed class DownloadWatcher
             _pos += lastNl + 1;
             foreach (var raw in Encoding.UTF8.GetString(bytes, 0, lastNl).Split('\n'))
                 Handle(raw.TrimEnd('\r'), firstRead);
+            if (!firstRead || _app == null) return;
+            // Steam writes its speed every minute while it downloads: a log that ends long ago was left by a Steam that was closed.
+            if (DateTime.Now - _at > (_downloading ? TimeSpan.FromMinutes(30) : TimeSpan.FromHours(12))) { _app = null; _downloading = false; }
+            else if (AcfDownloaded(_app) is long saved && saved > _baseDone) _baseDone = saved;
         }
 
         void Handle(string line, bool replay)
         {
+            if (replay && Ts.Match(line) is { Success: true } ts && DateTime.TryParseExact(ts.Groups[1].Value, "yyyy-MM-dd HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var at)) _at = at;
+            if (replay && _app != null && _downloading && Rate.Match(line) is { Success: true } r)
+            {
+                // The download was going before Vitrio started. Steam writes down nowhere how far it is, only how fast, once a minute.
+                double secs = Math.Clamp((_at - _rateAt).TotalSeconds, 0, 150);
+                _baseDone += (long)(secs * double.Parse(r.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture) * 1e6 / 8);
+                _rateAt = _at;
+                return;
+            }
             var m = Line.Match(line);
             if (!m.Success) return;
             string app = m.Groups[1].Value, rest = m.Groups[2].Value;
@@ -346,10 +363,7 @@ public sealed class DownloadWatcher
                 _baseDone = long.Parse(st.Groups[1].Value);
                 _total = long.Parse(st.Groups[2].Value);
                 _bytesSince = 0;
-                if (replay && Ts.Match(line) is { Success: true } ts && DateTime.TryParseExact(ts.Groups[1].Value, "yyyy-MM-dd HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var at) && (DateTime.Now - at).TotalHours > 12)
-                    _app = null; // an old entry from a log we're reading for the first time
-                else if (replay && AcfDownloaded(app) is long acf && acf > _baseDone)
-                    _baseDone = acf; // the download was already going before Vitrio started; Steam saved its progress here
+                _rateAt = _at;
                 return;
             }
             if (app != _app) return;
@@ -364,6 +378,7 @@ public sealed class DownloadWatcher
                 }
                 bool wasDownloading = _downloading;
                 _downloading = flags.Contains("Downloading");
+                if (!wasDownloading) _rateAt = _at;
                 if (wasDownloading && !_downloading) { _baseDone += _bytesSince; _bytesSince = 0; }
                 _state = _downloading ? Tr("عم ينزّل")
                        : flags.Contains("Committing") ? Tr("عم يركّب")

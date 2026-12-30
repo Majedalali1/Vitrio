@@ -49,20 +49,19 @@ public partial class App
             Is("and still fine", Hw.GpuTemp is > 0 && Hw.CpuLoad != null);
 
             // Three other PCs, made up. What Windows says about them is all that's different.
-            var tests = new (string Pc, bool Laptop, bool Nvidia, (bool, List<string>) Lights, DeviceState[] Devices)[]
+            var tests = new (string Pc, bool Laptop, bool Nvidia, DeviceState[] Devices)[]
             {
-                ("fresh", false, false, (false, new()), new DeviceState[] { new("Microsoft Basic Display Adapter", "Display", @"PCI\VEN_10DE&DEV_2489\1", 28, true), new("Ethernet Controller", "", @"PCI\VEN_10EC&DEV_8125\2", 28),
+                ("fresh", false, false, new DeviceState[] { new("Microsoft Basic Display Adapter", "Display", @"PCI\VEN_10DE&DEV_2489\1", 28, true), new("Ethernet Controller", "", @"PCI\VEN_10EC&DEV_8125\2", 28),
                     new("SM Bus Controller", "", @"PCI\VEN_8086&DEV_43A3\3", 28), new("", "", @"USB\VID_1&PID_2\4", 28), new("USB Audio", "MEDIA", @"USB\VID_3&PID_4\5", 10), new("Switched off", "MEDIA", @"USB\VID_9\6", 22),
                     new("Software thing", "System", @"ROOT\X\7", 28), new("Headset that's away", "Bluetooth", @"BTHENUM\8", 28), new("Camera", "Camera", @"USB\VID_5\9", 43) }),
-                ("laptop", true, false, (false, new()), Array.Empty<DeviceState>()),
-                ("plain", false, true, (true, new()), Array.Empty<DeviceState>()),
+                ("laptop", true, false, Array.Empty<DeviceState>()),
+                ("plain", false, true, Array.Empty<DeviceState>()),
             };
             var press = new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent);
             List<Button> Fixes() => All<Button>(p).Where(b => b.IsVisible && b.Content as string == Lang.Tr("إصلاح")).ToList();
             string Words() => string.Join("\n", All<TextBlock>(p).Where(x => x.IsVisible).Select(x => x.Text));
             foreach (var pc in tests)
             {
-                ControlPanel.TestLights = () => pc.Lights;
                 typeof(GpuTuner).GetProperty("Available")!.SetValue(Gpu, pc.Nvidia);
                 Drivers.Ask = () => (pc.Devices.ToList(), pc.Laptop);
                 p.ShowPage("net"); Drivers.Look(true); await Task.Delay(1300);
@@ -78,7 +77,7 @@ public partial class App
                     // five of the six, in the list; the sixth is behind "show all"
                     Is("fresh: each button opens its own page", sites.Count == 5 && sites.Count(x => x.Contains("nvidia")) == 1 && sites.Count(x => x.Contains("intel")) == 1 && sites.Count(x => x == Drivers.Windows) == 3, string.Join(" ", sites));
                 }
-                foreach (var page in new[] { "gpu", "board", "light", "check" })
+                foreach (var page in new[] { "gpu", "board", "check" })
                 {
                     p.ShowPage(page); await Task.Delay(700);
                     if (page == "check") { if (p.RunCheckButton.IsEnabled) p.RunCheckButton.RaiseEvent(press); await Until(() => p.RunCheckButton.IsEnabled, 25); await Task.Delay(300); }
@@ -87,7 +86,6 @@ public partial class App
                     int fixes = Fixes().Count;
                     if (page == "gpu") Is($"{pc.Pc}: the card's page", pc.Nvidia == w.Contains(Lang.Tr("البروفايلات")) && (pc.Pc != "fresh" || fixes == 1), fixes);
                     if (page == "board") Is($"{pc.Pc}: the board's page says why there's nothing", fixes == 0 && (w.Contains(Abilities.NoBoardFans(true, pc.Laptop, 0)!) || BoardFans.Any(x => x.Controllable)));
-                    if (page == "light") Is($"{pc.Pc}: the lights' page", fixes == (pc.Pc == "fresh" ? 1 : 0) && !p.WelcomeTestButton.IsVisible, fixes);
                     if (page == "check") Is($"{pc.Pc}: the check lists it", w.Contains(Lang.Tr("التحكم بالكرت")) && w.Contains(Lang.Tr("التعريفات كلها مثبّتة")) == (need == 0) && w.Contains(Abilities.NoBoardFans(true, true, 0)!) == pc.Laptop, fixes);
                 }
             }

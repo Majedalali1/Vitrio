@@ -240,8 +240,7 @@ public partial class App : Application, IHudHost
 
     Abilities Can()
     {
-        var (server, lights) = (ControlPanel.TestLights ?? WelcomeLight.Look)();
-        return new(Hw.GpuName, Gpu.Available, Gpu.CanPower, Gpu.CanCore || Gpu.CanMem, Gpu.Fans > 0, PawnIoInstalled, Drivers.Ask().Laptop, BoardSeen ? BoardFans.Count(x => x.Controllable) : null, server, lights.Count);
+        return new(Hw.GpuName, Gpu.Available, Gpu.CanPower, Gpu.CanCore || Gpu.CanMem, Gpu.Fans > 0, PawnIoInstalled, Drivers.Ask().Laptop, BoardSeen ? BoardFans.Count(x => x.Controllable) : null);
     }
 
     public void ShowReport(SessionStats s)
@@ -271,10 +270,12 @@ public partial class App : Application, IHudHost
         if (wp >= 0 && wp + 1 < e.Args.Length && int.TryParse(e.Args[wp + 1], out int oldPid))
             try { using var old = Process.GetProcessById(oldPid); old.WaitForExit(15000); } catch { }
 
-        string[] testModes = { "--eyetest", "--handtest", "--drivertest", "--behindtest", "--smoothtest", "--shots", "--nettest", "--boosttest", "--dualtest", "--phonetest", "--updatetest", "--dltest", "--remotetest", "--ctltest", "--battest", "--welcometest", "--widgetshots", "--panelshots", "--stresstest", "--scantest", "--aitest", "--chattest", "--themetest", "--backuptest", "--wallbench", "--walltest", "--walllive", "--walljobs", "--wallmake", "--greettest", "--greetlive", "--filmtest", "--wallfilm", "--glasstest", "--docshots", "--praytest", "--reporttest", "--buddytest", "--booktest", "--maptest" };
+        string[] testModes = { "--eyetest", "--handtest", "--drivertest", "--behindtest", "--smoothtest", "--shots", "--nettest", "--boosttest", "--dualtest", "--phonetest", "--updatetest", "--dltest", "--remotetest", "--ctltest", "--battest", "--motiontest", "--widgetshots", "--panelshots", "--stresstest", "--scantest", "--aitest", "--chattest", "--themetest", "--backuptest", "--wallbench", "--walltest", "--walllive", "--walljobs", "--wallmake", "--greettest", "--greetlive", "--filmtest", "--wallfilm", "--glasstest", "--docshots", "--praytest", "--reporttest", "--buddytest", "--booktest", "--maptest" };
         string? testMode = e.Args.FirstOrDefault(testModes.Contains);
         bool testRun = testMode != null;
         _testRun = testRun;
+        ControlPanel.Still = testRun && testMode is not ("--motiontest" or "--smoothtest");
+        GamePictures.Off = testRun && Environment.GetEnvironmentVariable("VITRIO_FETCH") == null;
         if (testRun) GlassBehind.Only = new(); // a test never looks at the user's windows
         else Pace.Set(false);
         if (testRun) EtwService.SessionName = "Vitrio-Test" + testMode + Environment.GetEnvironmentVariable("VITRIO_SIDE");   // different tests may run side by side
@@ -307,7 +308,6 @@ public partial class App : Application, IHudHost
             FanGuard.Begin();                   // fans a crash left as we had set them, before we touch any
             GameBoost.ResumeLeftovers();        // in case we were closed while apps were frozen
             DownloadWatcher.ResumeLeftovers();  // …or while a store download was paused
-            if (_settings.WelcomeLight) StartWelcomeLight();
             StartGpuProfile();
         }
         _boost = new GameBoost(_settings);
@@ -400,17 +400,6 @@ public partial class App : Application, IHudHost
                     log.AppendLine($"{DateTime.Now:HH:mm:ss} " + string.Join(" | ", _batteries.Current.Select(b => $"{b.Icon} {b.Name} [{b.Kind}/{b.Source}] {b.Text} approx={b.Approx} asleep={b.Asleep}")));
                 }
                 File.WriteAllText(Path.Combine(dir, "battest.txt"), log.ToString());
-                await Dispatcher.InvokeAsync(ExitApp);
-            });
-            return;
-        }
-        int wl = Array.IndexOf(e.Args, "--welcometest");
-        if (wl >= 0 && wl + 1 < e.Args.Length)
-        {
-            string file = e.Args[wl + 1];
-            _ = Task.Run(async () =>
-            {
-                File.WriteAllText(file, WelcomeLight.Play(false));
                 await Dispatcher.InvokeAsync(ExitApp);
             });
             return;
@@ -534,6 +523,8 @@ public partial class App : Application, IHudHost
         if (bh >= 0 && bh + 1 < e.Args.Length) { _timer.Stop(); Settings.NoSave = true; _ = BehindTest(e.Args[bh + 1]); return; }
         int drv = Array.IndexOf(e.Args, "--drivertest");
         if (drv >= 0 && drv + 1 < e.Args.Length) { _timer.Stop(); Settings.NoSave = true; _ = DriverTest(e.Args[drv + 1]); return; }
+        int mo = Array.IndexOf(e.Args, "--motiontest");
+        if (mo >= 0 && mo + 1 < e.Args.Length) { _ = MotionTest(e.Args[mo + 1]); return; }
         int sm = Array.IndexOf(e.Args, "--smoothtest");
         if (sm >= 0 && sm + 1 < e.Args.Length) { _timer.Stop(); Settings.NoSave = true; _ = SmoothTest(e.Args[sm + 1]); return; }
         int gl = Array.IndexOf(e.Args, "--glasstest");
@@ -3421,16 +3412,6 @@ public partial class App : Application, IHudHost
     /// (then there's no "exit" click): unfreeze apps and downloads, save the session and play time,
     /// give Windows its proxy settings back.
     /// </summary>
-    /// <summary>Lightning on the PC's lights, once per boot, when Vitrio starts with Windows.</summary>
-    static void StartWelcomeLight()
-    {
-        if (Environment.TickCount64 > 10 * 60_000) return;   // not a fresh start (e.g. restarted after an update)
-        string mark = Path.Combine(Path.GetTempPath(), "Vitrio-welcome.txt");
-        string boot = DateTime.Now.AddMilliseconds(-Environment.TickCount64).ToString("yyyyMMddHHmm");
-        try { if (File.Exists(mark) && File.ReadAllText(mark) == boot) return; File.WriteAllText(mark, boot); } catch { }
-        _ = Task.Run(() => WelcomeLight.Play(true));
-    }
-
     void Cleanup()
     {
         // Never leave the fans stuck at a fixed speed with nobody running the curve.

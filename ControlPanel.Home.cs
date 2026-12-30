@@ -113,8 +113,8 @@ public partial class ControlPanel
     /// <summary>The running game, or the one played or installed last. A new game brings its own picture along.</summary>
     void FillHomeGame()
     {
-        var g = _games == null ? null : GameLibrary.Current(_games, _runningGames);
-        string? file = g == null ? null : new[] { g.Hero, g.Cover }.FirstOrDefault(f => f != null && System.IO.File.Exists(f));
+        var g = _games == null ? null : GameLibrary.Current(_games, _runningGames, S.HomeGame);
+        string? file = HomePicture(g);
         if (_games != null) UseArt(file);
         if (_homeGame == null) return;
         _hero = new StackPanel { MaxWidth = _glass ? 400 : 480, HorizontalAlignment = HorizontalAlignment.Left };
@@ -163,6 +163,7 @@ public partial class ControlPanel
                 _hero.Children.Add(_heroPlay);
             }
             under.Children.Add(Link(Tr("كل الألعاب"), () => ShowPage("library")).WithMargin(0, 0, 24, 0));
+            under.Children.Add(Link(S.HomeGame == g.Key ? Tr("شيل التثبيت") : Tr("ثبّتها هون"), () => KeepHome(g)).WithMargin(0, 0, 24, 0));
             if (file == null) under.Children.Add(Link(Tr("حط صورة"), () => PickPicture(g)).WithMargin(0, 0, 24, 0));
             var menu = NewMenu();
             PictureItems(menu, g);

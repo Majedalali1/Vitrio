@@ -12,7 +12,7 @@ public sealed record DriverNeed(string Id, string Text, string Site);
 /// <summary>Every device in the PC without a driver, or with one that doesn't work. Only looks; a click opens the page that has it.</summary>
 public static class Drivers
 {
-    public const string PawnIo = "https://pawnio.eu", OpenRgb = "https://openrgb.org", Windows = "ms-settings:windowsupdate-optionalupdates";
+    public const string PawnIo = "https://pawnio.eu", Windows = "ms-settings:windowsupdate-optionalupdates";
     const string Nvidia = "https://www.nvidia.com/en-us/drivers/", Amd = "https://www.amd.com/en/support/download/drivers.html",
         Intel = "https://www.intel.com/content/www/us/en/support/detect.html";
 
@@ -89,7 +89,7 @@ public static class Drivers
 }
 
 /// <summary>What this PC lets Vitrio do. Null: not known (yet).</summary>
-public sealed record Abilities(string Card, bool CardTunes, bool Power, bool Clocks, bool CardFans, bool Driver, bool Laptop, int? BoardFans, bool LightServer, int Lights)
+public sealed record Abilities(string Card, bool CardTunes, bool Power, bool Clocks, bool CardFans, bool Driver, bool Laptop, int? BoardFans)
 {
     /// <summary>Why there's nothing to set on the board's page, or null when there is.</summary>
     public static string? NoBoardFans(bool driver, bool laptop, int? fans) =>
@@ -119,8 +119,6 @@ public sealed record Abilities(string Card, bool CardTunes, bool Power, bool Clo
         if (CardFans) parts.Add(Tr("مراوح الكرت"));
         Row(Tr("التحكم بالكرت"), NoCard(Card, CardTunes, parts.Count > 0), Tr("بيقدر يغيّر: ") + string.Join(Tr("، "), parts) + ".");
         Row(Tr("مراوح الكيس والمضخة"), NoBoardFans(Driver, Laptop, BoardFans), Tf($"بيقدر يتحكم بـ{BoardFans ?? 0} منها."), Driver || Laptop ? null : SystemCheck.Open(Drivers.PawnIo));
-        Row(Tr("الإضاءة"), Lights > 0 ? null : LightServer || Laptop ? Tr("ما في إضاءة ARGB بيقدر يتحكم فيها على هالجهاز.") : Tr("OpenRGB مو شغّال. إذا عندك إضاءة ARGB نزّله، وإذا ما عندك ما في داعي."),
-            Tf($"بيقدر يتحكم بـ{Lights} قطع إضاءة."), LightServer || Laptop ? null : SystemCheck.Open(Drivers.OpenRgb));
         return list;
     }
 }

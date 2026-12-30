@@ -98,9 +98,10 @@ public static class GameLibrary
         try { return Directory.Exists(dir) ? Directory.GetCreationTime(dir) : null; } catch (Exception) { return null; }
     }
 
-    /// <summary>The game for the home page: the one that's running, else the one played or installed last.</summary>
-    public static LibraryGame? Current(IEnumerable<LibraryGame> games, ISet<string> running)
+    /// <summary>The game for the home page: the one the user keeps there, as long as it's on the PC; else the one that's running, else the one played or installed last.</summary>
+    public static LibraryGame? Current(IEnumerable<LibraryGame> games, ISet<string> running, string? kept = null)
     {
+        if (kept != null && games.FirstOrDefault(g => g.Key == kept && !g.Missing) is { } stays) return stays;
         static DateTime At(LibraryGame g) => (g.LastPlayed ?? DateTime.MinValue) > (g.Installed ?? DateTime.MinValue) ? g.LastPlayed!.Value : g.Installed ?? DateTime.MinValue;
         return games.Where(g => !g.Missing && (At(g) > DateTime.MinValue || running.Contains(g.Key))).OrderByDescending(g => running.Contains(g.Key)).ThenByDescending(At).FirstOrDefault();
     }

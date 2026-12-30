@@ -18,6 +18,7 @@ This program will not transfer any information to other networked systems unless
 | Speed test (empty data) | Only when you start it | Cloudflare |
 | The city's name, or an approximate location if you press "Find my location" | Only when you set up prayer times | Open-Meteo, BigDataCloud, GeoJS |
 | The secret phone link | Only when you switch it on | Cloudflare |
+| A Steam game's number, to get its large pictures for the home page | **By itself**, once per game shown there; not while "The game's picture in the background" is switched off | Steam |
 | A game's number, to learn its name | Once per game, only if the name isn't on your PC | Steam |
 
 To point at things on the game's own map, Vitrio looks at the screen while a game it knows is in front: one small spot, and the map itself when it's open. These pictures are compared on your PC, not saved and not sent. It can be switched off.
